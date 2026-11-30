@@ -3,7 +3,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/nav_graph"
-    app:startDestination="@id/mainFragment">
+    app:startDestination="@id/workoutFragment">
+
+    <fragment
+        android:id="@+id/workoutFragment"
+        android:name="com.winnix.base.ui.workout.WorkoutFragment"
+        android:label="Nhật ký vận động"
+        tools:layout="@layout/fragment_workout" />
 
 
     <fragment

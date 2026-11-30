@@ -1,0 +1,7 @@
+**/node_modules/
+**/dist/
+**/.env
+**/.env.local
+back_end/data/
+test-results/
+*.log
