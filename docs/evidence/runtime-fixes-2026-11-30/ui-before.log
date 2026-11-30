@@ -1,0 +1,5 @@
+R01 default shopping weekly-plan HTTP=422
+R04 draft after 422="111.000000"
+R05 refresh response from old week, visible new-week quantity=111.000000
+R05 update response from old week, visible new-week quantity=111.000000
+BASELINE observations captured

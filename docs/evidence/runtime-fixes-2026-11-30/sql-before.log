@@ -1,0 +1,59 @@
+▶ runtime regressions: transaction source, archived purchase, decimal payloads and D reader
+  ✖ R02 source reads share the C write transaction and retain source locks until commit (29.4311ms)
+  ✖ R03 archive retains purchase state, quantity and contributions; restoration still needs review (83.7656ms)
+  ✔ R07 numeric decimals fail 422 and equivalent string decimals succeed (65.1665ms)
+  ✔ R06 internal readPlan has the documented nested plan and separate historical revision (8.7133ms)
+✖ runtime regressions: transaction source, archived purchase, decimal payloads and D reader (1226.6085ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1623.5672
+
+✖ failing tests:
+
+test at back_end\test\sql\regressions.test.ts:39:13
+✖ R02 source reads share the C write transaction and retain source locks until commit (29.4311ms)
+  AssertionError [ERR_ASSERTION]: FoodReader.get must receive the active C write transaction
+      at Object.get (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/test/sql/regressions.test.ts:49:18)
+      at file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/modules/recipes/recipe-nutrition.ts:68:37
+      at Array.map (<anonymous>)
+      at calculateRecipeNutrition (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/modules/recipes/recipe-nutrition.ts:67:81)
+      at RecipeService.preview (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/modules/recipes/recipe-service.ts:17:12)
+      at RecipeService.prepare (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/modules/recipes/recipe-service.ts:21:32)
+      at RecipeService.create (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/modules/recipes/recipe-service.ts:39:67)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/test/sql/regressions.test.ts:60:23)
+      at async Test.run (node:internal/test_runner/test:1409:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at back_end\test\sql\regressions.test.ts:68:13
+✖ R03 archive retains purchase state, quantity and contributions; restoration still needs review (83.7656ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'PURCHASED'
+  
+      at TestContext.<anonymous> (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/test/sql/regressions.test.ts:77:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async TestContext.<anonymous> (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/test/sql/regressions.test.ts:68:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'PURCHASED',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

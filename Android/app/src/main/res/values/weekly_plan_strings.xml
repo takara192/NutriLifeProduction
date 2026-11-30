@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="week_plan_title">Thực đơn tuần</string>
+    <string name="week_plan_back">Quay lại</string>
+    <string name="week_plan_previous">Tuần trước</string>
+    <string name="week_plan_current">Hiện tại</string>
+    <string name="week_plan_next">Tuần sau</string>
+    <string name="week_plan_retry">Thử lại</string>
+    <string name="week_plan_sign_in">Đăng nhập để xem thực đơn.</string>
+    <string name="week_plan_load_error">Không thể tải thực đơn. Vui lòng thử lại.</string>
+    <string name="week_plan_empty">Tuần này chưa có thực đơn.</string>
+    <string name="week_plan_revision">Phiên bản %1$d</string>
+    <string name="week_plan_range">%1$s – %2$s</string>
+    <string name="week_plan_breakfast">Bữa sáng</string>
+    <string name="week_plan_lunch">Bữa trưa</string>
+    <string name="week_plan_dinner">Bữa tối</string>
+    <string name="week_plan_snack">Bữa phụ</string>
+    <string name="week_plan_slot_empty">Trống</string>
+    <string name="week_plan_unknown">—</string>
+    <string name="week_plan_day_summary">Dự kiến %1$s kcal · P %2$s · C %3$s · F %4$s g</string>
+    <string name="week_plan_target">Mục tiêu %1$s kcal</string>
+    <string name="week_plan_missing_target">Chưa có mục tiêu</string>
+    <string name="week_plan_actual">Đã ghi %1$s kcal</string>
+    <string name="week_plan_dish">%1$s · %2$s phần · %3$s kcal</string>
+    <string name="week_plan_dish_logged">%1$s · Đã ghi</string>
+</resources>

@@ -1,0 +1,19 @@
+✔ C1 API persists isolated, versioned recipes in MySQL and preserves published history (1291.306ms)
+▶ runtime regressions: transaction source, archived purchase, decimal payloads and D reader
+  ✔ R02 source reads share the C write transaction and retain source locks until commit (154.3909ms)
+  ✔ R03 archive retains purchase state, quantity and contributions; restoration still needs review (90.2066ms)
+  ✔ R07 numeric decimals fail 422 and equivalent string decimals succeed (46.257ms)
+  ✔ R06 internal readPlan has the documented nested plan and separate historical revision (8.9088ms)
+✔ runtime regressions: transaction source, archived purchase, decimal payloads and D reader (1227.4966ms)
+✔ MySQL supports bindings, Knex migrations and seeds, decimal round trips, and transaction rollback (119.91ms)
+Unhandled request error: Error
+Unhandled request error: Error
+✔ C2/C3 plans, shopping reconciliation, stale sources and concurrent writes on MySQL (1674.3162ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4753.8771

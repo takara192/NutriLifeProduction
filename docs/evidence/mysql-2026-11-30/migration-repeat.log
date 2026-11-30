@@ -1,0 +1,4 @@
+$ pnpm --filter @nutrimate/backend db:migrate
+$ pnpm run build && node --env-file-if-exists=.env dist/db/run.js migrate
+$ node scripts/prepare-build.mjs && tsc -p tsconfig.build.json
+Migration batch 1 applied 0 migration(s).

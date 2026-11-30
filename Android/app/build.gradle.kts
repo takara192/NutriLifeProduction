@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ksp)
@@ -6,6 +8,15 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.room)
     id("kotlin-parcelize")
+}
+
+val memberCApiUrl = providers.gradleProperty("NUTRIMATE_API_BASE_URL")
+    .orElse("https://api.example.com/").get()
+val memberCApiUri = URI(memberCApiUrl)
+require(memberCApiUri.scheme == "https" && !memberCApiUri.host.isNullOrBlank()
+    && memberCApiUri.rawUserInfo == null && memberCApiUri.rawQuery == null
+    && memberCApiUri.rawFragment == null && memberCApiUri.rawPath == "/") {
+    "NUTRIMATE_API_BASE_URL must be an HTTPS origin ending in /, without credentials, query or fragment."
 }
 
 android {
@@ -21,7 +32,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "BASE_URL", "\"https://api.example.com/\"")
+        buildConfigField("String", "BASE_URL", "\"$memberCApiUrl\"")
     }
 
     buildTypes {

@@ -19,11 +19,12 @@ class MainFragment : BaseFragment<FragmentMainBinding>(FragmentMainBinding::infl
     private val adapter = SampleItemAdapter()
 
     override val insetStrategy: WindowInsetStrategy by lazy {
-        WindowInsetStrategy.ManualHandle { top, bottom -> binding.rvItems.updatePadding(top = top, bottom = bottom) }
+        WindowInsetStrategy.ManualHandle { top, bottom -> binding.root.updatePadding(top = top, bottom = bottom) }
     }
 
     override fun setupView() {
         binding.rvItems.adapter = adapter
+        binding.openWeeklyPlan.setOnClickListener { navController.navigate(R.id.weeklyPlanFragment) }
     }
 
     override fun onDestroyView() {

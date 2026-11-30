@@ -1,0 +1,4 @@
+PASS: MySQL Compose YAML parses with the expected service and data volume.
+PASS: no C1/C2/C3 application tables remain in the test database after down migrations.
+PASS: isolated MySQL instance shut down; existing MySQL80 service was not touched.
+PASS: unchanged temporary env files moved out of the repository; no credentials written to evidence.

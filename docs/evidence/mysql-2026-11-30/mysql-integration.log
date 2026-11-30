@@ -1,0 +1,15 @@
+$ pnpm --filter @nutrimate/backend test:sql
+$ node --env-file-if-exists=.env.test --test --test-isolation=none "test/sql/*.test.ts"
+✔ C1 API persists isolated, versioned recipes in MySQL and preserves published history (1288.4924ms)
+✔ MySQL supports bindings, Knex migrations and seeds, decimal round trips, and transaction rollback (74.7259ms)
+Unhandled request error: Error
+Unhandled request error: Error
+✔ C2/C3 plans, shopping reconciliation, stale sources and concurrent writes on MySQL (1402.5484ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3332.1622

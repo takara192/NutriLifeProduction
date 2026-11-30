@@ -1,0 +1,5 @@
+PASS: browser demo login, rule-based preview and save persist 21 plan items through API/MySQL
+PASS: C3 refresh, override and purchase save to MySQL; no-op refresh keeps quantity, purchase and revision
+PASS: changing a planned portion makes the list stale, refresh requires review, clearing override restores computed demand
+PASS: MySQL-backed shopping renders at 390px without horizontal overflow
+PASS: two accounts are isolated and Unicode recipe search succeeds; no browser runtime errors

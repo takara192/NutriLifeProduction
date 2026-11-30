@@ -12,4 +12,18 @@
         android:label="fragment_main"
         tools:layout="@layout/fragment_main" />
 
+    <fragment
+        android:id="@+id/weeklyPlanFragment"
+        android:name="com.winnix.base.ui.weeklyplan.WeeklyPlanFragment"
+        android:label="@string/week_plan_title"
+        tools:layout="@layout/fragment_weekly_plan" />
+
+    <fragment
+        android:id="@+id/shoppingListFragment"
+        android:name="com.winnix.base.ui.shopping.ShoppingListFragment"
+        android:label="@string/shopping_title"
+        tools:layout="@layout/fragment_shopping_list">
+        <argument android:name="planId" app:argType="string" />
+    </fragment>
+
 </navigation>
