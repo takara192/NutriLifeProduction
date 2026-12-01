@@ -484,3 +484,14 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 - Mô hình 3B trên CPU: lý do còn chung chung, ý tưởng có thể chưa hợp loại bữa; ý tưởng chưa kiểm thành phần cần tránh (giao diện ghi rõ). GPU GT 1030 2 GB không dùng được.
 - Chưa có test SQL/HTTP cho preview AI với mô hình giả; ca thật chạy thủ công trên DB dev (đã lưu tuần 2026-12-14 của Demo 1 trong `NutriMateDev`). Chưa chạy Android cho phần này (Android chỉ xem thực đơn).
 - Rà soát tài liệu sau commit: đồng bộ thêm SPEC (mục mở đầu, API 435–436, 24, 24.1, 25.3, 26.1, kết luận), IMPLEMENTATION_PLAN, INTEGRATION_HANDOFF (cấu hình AI khi vận hành) và DECISIONS (cách kiểm phương án). PDF gốc và các mục lịch sử trong PROGRESS/CONSISTENCY_REVIEW giữ nguyên.
+
+## 2026-12-01 — Tích hợp nhánh nhóm
+
+- Đã fetch các nhánh `dat`, `feat/hoang-nutrimate-module-a`, `ft/tri` và `hiếu` từ `origin`.
+- Tích hợp phần C (công thức/thực đơn/mua sắm), A (tài khoản/hồ sơ/mục tiêu/nhắc lịch), B (danh mục/AI/nhật ký ăn-nước), D (vận động/camera/Health Connect) cùng Android Kotlin vào nhánh tích hợp.
+- Do các nhánh có runtime, framework và DB khác nhau, tổ chức workspace thành bốn service/API với cổng riêng, web riêng cho workout/nutrition, Expo cho tài khoản và Android Kotlin cho thực đơn/mua sắm/vận động. Xem `docs/INTEGRATION_GUIDE.md`.
+- Gộp navigation Android để từ màn hình chính mở thực đơn tuần và workout; màn thực đơn đã liên kết danh sách mua sắm.
+- Thêm điều hướng dev trên web chính tới nutrition, workout và Expo; đồng bộ mô tả cấu hình/run command và loại `.env`, SQLite, `.venv`, cache/build khỏi Git.
+- `pnpm install --lockfile-only --ignore-scripts` hoàn tất bằng pnpm 12.23.0; môi trường hiện tại dùng Node 22.17.0 trong khi workspace yêu cầu Node 24.x. Chưa chạy build hoặc test cho lượt tích hợp này.
+- Figma community file không mở được từ trình duyệt tích hợp; giao diện được giữ theo hướng wellness/fitness trong mô tả link (thẻ tiến độ, chỉ số sức khỏe, bề mặt sáng, điều hướng responsive), không xác nhận pixel-perfect với file gốc.
+- Production vẫn cần một adapter auth/session chung và migration/schema chia sẻ A/B/C/D; các demo token không phải đăng nhập production. Các integration thật của Ollama, Google/SMTP, Health Connect phụ thuộc cấu hình ngoài.

@@ -4,9 +4,10 @@ Monorepo nhóm cho dinh dưỡng, thực đơn, mua sắm, tài khoản và vậ
 
 ## Thành phần
 
-- `front_end/`: web React/Vite cho công thức, thực đơn tuần và mua sắm; nhật ký dinh dưỡng, trợ lý AI và màn vận động được tích hợp trong cùng web.
-- `back_end/`: API TypeScript/MySQL cho công thức, thực đơn và mua sắm; các dịch vụ tích hợp riêng cho nhật ký dinh dưỡng, vận động và tài khoản.
+- `front_end/`: web React/Vite cho công thức, thực đơn và mua sắm, kèm các app nutrition (`nutrition/`) và workout (`workout/`); Expo app tài khoản nằm trong `account/`.
+- `back_end/`: API TypeScript/MySQL cho công thức, thực đơn và mua sắm; Express/MySQL cho dinh dưỡng; Express/SQLite cho vận động; FastAPI/SQLite cho tài khoản.
 - `Android/`: ứng dụng Kotlin cho thực đơn tuần, mua sắm và nhật ký vận động/camera.
+- `front_end/account/`: Expo app cho đăng nhập, hồ sơ, mục tiêu và lịch nhắc.
 - `docs/`: đặc tả, hợp đồng API, bàn giao và bằng chứng hiện có từ các nhánh.
 
 ## Chạy web và dịch vụ chính
@@ -36,4 +37,4 @@ Giao diện dùng kit fitness/wellness được gửi làm tham chiếu: dashboa
 
 - C1–C3 và hợp đồng module: `docs/DECISIONS.md`, `docs/INTEGRATION_HANDOFF.md`.
 - Tích hợp chức năng và cách chạy từng dịch vụ: `docs/INTEGRATION_GUIDE.md`.
-- Vận động/Health Connect: README trong nhánh phần D được giữ dưới `docs/workout/`.
+- Vận động/Health Connect: `back_end/workout/README.md`.

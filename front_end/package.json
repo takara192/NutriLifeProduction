@@ -11,10 +11,12 @@
     "build:workout": "vite build --root workout --config workout/vite.config.js",
     "dev:nutrition": "vite --host 127.0.0.1 --root nutrition --config nutrition/vite.config.js",
     "build:nutrition": "vite build --root nutrition --config nutrition/vite.config.js",
-    "test:workout": "node --test test/*.test.js",
-    "test:workout:smoke": "node test/smoke.cjs",
-    "test:workout:interop": "node test/verify-android.cjs",
-    "test:workout:nine": "node test/nine-package-smoke.cjs"
+    "dev:account": "npm --prefix account run web",
+    "build:account": "npm --prefix account run build:web",
+    "test:workout": "node --test workout/test/*.test.js",
+    "test:workout:smoke": "node workout/test/smoke.cjs",
+    "test:workout:interop": "node workout/test/verify-android.cjs",
+    "test:workout:nine": "node workout/test/nine-package-smoke.cjs"
   },
   "dependencies": {
     "axios": "^1.21.1",

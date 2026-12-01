@@ -21,6 +21,11 @@ function App() {
         <NavLink to="/recipes">Công thức</NavLink>
         <NavLink to="/weekly-plans">Thực đơn tuần</NavLink>
         <NavLink to="/shopping">Mua sắm</NavLink>
+        {import.meta.env.DEV && <>
+          <a href="http://127.0.0.1:5175" target="_blank" rel="noreferrer">Dinh dưỡng</a>
+          <a href="http://127.0.0.1:5174" target="_blank" rel="noreferrer">Vận động</a>
+          <a href="http://localhost:8081" target="_blank" rel="noreferrer">Tài khoản</a>
+        </>}
       </nav>
       {import.meta.env.DEV && <details className="dev-menu">
         <summary>Đổi tài khoản demo</summary>
