@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "pnpm -r --parallel run dev",
     "build": "pnpm -r run build",
+    "build:apps": "pnpm --filter @nutrimate/web build:nutrition && pnpm --filter @nutrimate/web build:workout && pnpm --filter @nutrimate/web build:account",
     "typecheck": "pnpm -r run typecheck",
     "dev:workout:api": "pnpm --filter @nutrimate/backend dev:workout",
     "dev:nutrition:api": "pnpm --filter @nutrimate/backend dev:nutrition",
     "dev:workout:web": "pnpm --filter @nutrimate/web dev:workout",
     "dev:nutrition:web": "pnpm --filter @nutrimate/web dev:nutrition",
+    "dev:account:web": "pnpm --filter @nutrimate/web dev:account",
     "test": "pnpm --filter @nutrimate/backend test",
     "test:sql": "pnpm --filter @nutrimate/backend test:sql",
     "db:setup:local": "pnpm --filter @nutrimate/backend db:setup:local",

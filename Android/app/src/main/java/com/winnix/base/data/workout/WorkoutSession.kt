@@ -17,7 +17,7 @@ class WorkoutSessionManager @Inject constructor(@ApplicationContext context: Con
     private val preferences = context.getSharedPreferences("workout_development", Context.MODE_PRIVATE)
     private val mutable = MutableStateFlow<WorkoutSession?>(
         if (BuildConfig.DEBUG) preferences.getString("token", null)?.takeIf { it.isNotBlank() }?.let {
-            WorkoutSession(preferences.getString("baseUrl", "http://10.0.2.2:3000/")!!, it)
+            WorkoutSession(preferences.getString("baseUrl", "http://10.0.2.2:3002/")!!, it)
         } else null
     )
     val session = mutable.asStateFlow()
