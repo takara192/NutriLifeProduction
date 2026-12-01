@@ -1,0 +1,21 @@
+# Dependencies and generated output
+**/node_modules/
+**/dist/
+**/build/
+**/.gradle/
+
+# Local environment files and secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Temporary files and logs
+/tmp/
+*.log
+*.local
+
+# Editor settings
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
