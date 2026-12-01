@@ -1,0 +1,22 @@
+$ pnpm -r run typecheck
+Scope: 2 of 3 workspace projects
+back_end typecheck$ tsc --noEmit
+front_end typecheck$ tsc --noEmit
+front_end typecheck: Done
+back_end typecheck: Done
+$ pnpm -r run build
+Scope: 2 of 3 workspace projects
+back_end build$ node scripts/prepare-build.mjs && tsc -p tsconfig.build.json
+front_end build$ vite build
+front_end build: vite v8.4.0 building client environment for production...
+front_end build: transforming...
+front_end build: ✓ 32 modules transformed.
+front_end build: rendering chunks...
+front_end build: computing gzip size...
+front_end build: dist/index.html                   0.39 kB │ gzip:  0.26 kB
+front_end build: dist/assets/index-T2CvZz3E.css   10.01 kB │ gzip:  2.79 kB
+front_end build: dist/assets/index-BGAMOU3U.js   301.72 kB │ gzip: 93.44 kB
+front_end build: 
+front_end build: ✓ built in 156ms
+front_end build: Done
+back_end build: Done

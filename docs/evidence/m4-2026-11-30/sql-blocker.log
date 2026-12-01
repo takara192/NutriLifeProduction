@@ -1,0 +1,59 @@
+$ pnpm --filter @nutrimate/backend test:sql
+$ node --env-file-if-exists=.env.test --test --test-isolation=none "test/sql/*.test.ts"
+.env.test not found. Continuing without it.
+✖ C1 API persists isolated, versioned recipes in SQL Server and preserves published history (1.0035ms)
+✖ SQL Server supports bindings, Knex migrations and seeds, decimal round trips, and transaction rollback (0.2639ms)
+✖ C2/C3 plans, shopping reconciliation, stale sources and concurrent writes on SQL Server (0.7953ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 441.0612
+
+✖ failing tests:
+
+test at test\sql\recipes.test.ts:22:1
+✖ C1 API persists isolated, versioned recipes in SQL Server and preserves published history (1.0035ms)
+  Error: Missing environment variable DB_HOST.
+      at required (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/config.ts:7:29)
+      at readDatabaseConfig (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/config.ts:41:13)
+      at TestContext.<anonymous> (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/test/sql/recipes.test.ts:23:18)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at test\sql\server.test.ts:7:1
+✖ SQL Server supports bindings, Knex migrations and seeds, decimal round trips, and transaction rollback (0.2639ms)
+  Error: Missing environment variable DB_HOST.
+      at required (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/config.ts:7:29)
+      at readDatabaseConfig (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/config.ts:41:13)
+      at TestContext.<anonymous> (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/test/sql/server.test.ts:8:18)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test\sql\weekly-plans.test.ts:23:1
+✖ C2/C3 plans, shopping reconciliation, stale sources and concurrent writes on SQL Server (0.7953ms)
+  Error: Missing environment variable DB_HOST.
+      at required (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/config.ts:7:29)
+      at readDatabaseConfig (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/src/config.ts:41:13)
+      at TestContext.<anonymous> (file:///C:/Users/Lenovo/OneDrive/Desktop/%C4%90%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/NutriLifeProduction/back_end/test/sql/weekly-plans.test.ts:24:18)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+[ELIFECYCLE] Command failed with exit code 1.
+Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+
+  × "pnpm recursive run" failed in C:\Users\Lenovo\OneDrive\Desktop\Đồ án tốt nghiệp\NutriLifeProduction\back_end
+
+[ELIFECYCLE] Command failed with exit code 1.

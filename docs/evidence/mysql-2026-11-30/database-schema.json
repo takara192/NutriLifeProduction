@@ -1,0 +1,150 @@
+{
+  "serverVersion": "8.0.46",
+  "port": 3307,
+  "testedDatabase": "NutriMateTest",
+  "applicationTablesAfterRollback": [],
+  "devTables": [
+    {
+      "name": "knex_migrations",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "knex_migrations_lock",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "planitemhistory",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "planitems",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "planrequests",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "recipecreaterequests",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "recipeingredients",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "recipes",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "recipeversions",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "shoppingitems",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "shoppinglists",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    },
+    {
+      "name": "weeklyplans",
+      "engine": "InnoDB",
+      "collation": "utf8mb4_0900_as_cs"
+    }
+  ],
+  "sampleColumns": [
+    {
+      "tableName": "knex_migrations",
+      "columnName": "id",
+      "columnType": "int unsigned"
+    },
+    {
+      "tableName": "planitems",
+      "columnName": "id",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "planrequests",
+      "columnName": "responseJson",
+      "columnType": "longtext"
+    },
+    {
+      "tableName": "recipecreaterequests",
+      "columnName": "responseJson",
+      "columnType": "longtext"
+    },
+    {
+      "tableName": "recipeingredients",
+      "columnName": "id",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "recipeingredients",
+      "columnName": "foodId",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "recipes",
+      "columnName": "id",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "recipes",
+      "columnName": "createdAt",
+      "columnType": "datetime(3)"
+    },
+    {
+      "tableName": "recipeversions",
+      "columnName": "id",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "recipeversions",
+      "columnName": "createdAt",
+      "columnType": "datetime(3)"
+    },
+    {
+      "tableName": "shoppingitems",
+      "columnName": "id",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "shoppingitems",
+      "columnName": "foodId",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "shoppingitems",
+      "columnName": "computedQty",
+      "columnType": "decimal(18,6)"
+    },
+    {
+      "tableName": "shoppinglists",
+      "columnName": "id",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "weeklyplans",
+      "columnName": "id",
+      "columnType": "char(36)"
+    },
+    {
+      "tableName": "weeklyplans",
+      "columnName": "createdAt",
+      "columnType": "datetime(3)"
+    }
+  ]
+}

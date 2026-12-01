@@ -1,0 +1,24 @@
+{
+  "name": "nutrimate",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "build": "pnpm -r run build",
+    "build:apps": "pnpm --filter @nutrimate/web build:nutrition && pnpm --filter @nutrimate/web build:workout && pnpm --filter @nutrimate/web build:account",
+    "typecheck": "pnpm -r run typecheck",
+    "dev:workout:api": "pnpm --filter @nutrimate/backend dev:workout",
+    "dev:nutrition:api": "pnpm --filter @nutrimate/backend dev:nutrition",
+    "dev:workout:web": "pnpm --filter @nutrimate/web dev:workout",
+    "dev:nutrition:web": "pnpm --filter @nutrimate/web dev:nutrition",
+    "dev:account:web": "pnpm --filter @nutrimate/web dev:account",
+    "test": "pnpm --filter @nutrimate/backend test",
+    "test:sql": "pnpm --filter @nutrimate/backend test:sql",
+    "db:setup:local": "pnpm --filter @nutrimate/backend db:setup:local",
+    "db:migrate": "pnpm --filter @nutrimate/backend db:migrate",
+    "db:seed": "pnpm --filter @nutrimate/backend db:seed",
+    "db:seed:c1-demo": "pnpm --filter @nutrimate/backend db:seed:c1-demo",
+    "db:seed:c2-demo": "pnpm --filter @nutrimate/backend db:seed:c2-demo"
+  }
+}

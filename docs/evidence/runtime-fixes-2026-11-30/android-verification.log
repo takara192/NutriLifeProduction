@@ -1,0 +1,17 @@
+Android JUnit tests=12 failures=0
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+
+Hash
+----
+E5944B575C7FC38DEE325176E530CA0DA32AB46E4566BFA8BBEEC68B7F96A641
+List of devices attached
+
+

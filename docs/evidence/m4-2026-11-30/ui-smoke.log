@@ -1,0 +1,6 @@
+PASS: contributions, archive warning and six-decimal override/review acknowledgement
+PASS: validation error persists after reloading the list
+PASS: revision conflict remains visible, stale source disables writes, refresh re-enables
+PASS: archive filter is read-only; 390px viewport has no horizontal overflow
+PASS: 401 login state and network error/retry do not masquerade as an empty plan
+PASS: an older, slower week response cannot overwrite the selected week; no browser runtime errors

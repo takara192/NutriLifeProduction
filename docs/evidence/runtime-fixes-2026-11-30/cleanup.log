@@ -1,0 +1,14 @@
+Stopped isolated Node listener 3008
+Stopped isolated Node listener 5178
+MySQL 8.0.46
+Test application/fixture tables after rollback=0
+Dev database migration 004 column present
+Shut down only isolated MySQL port 3308; temporary data/config retained outside repo.
+
+ Status Name
+ ------ ----
+Running MySQL80
+Runtime versions:
+v24.21.0
+12.23.0
+

@@ -1,0 +1,52 @@
+Node 24.21.0; pnpm 12.23.0; Windows x64; worktree contains uncommitted changes.
+4000aa21bbe241102f8a1853bb6973205e2819dc
+$ pnpm -r run typecheck
+Scope: 2 of 3 workspace projects
+back_end typecheck$ tsc --noEmit
+front_end typecheck$ tsc --noEmit
+front_end typecheck: Done
+back_end typecheck: Done
+$ pnpm --filter @nutrimate/backend test
+$ node --test --test-isolation=none "test/*.test.ts"
+✔ local configuration defaults to loopback API and a bounded encrypted SQL pool (1.4479ms)
+✔ invalid settings fail without including credential values in errors (0.4633ms)
+✔ F-GEN provides date-scoped goals, food restrictions, and three recipe inputs (0.2739ms)
+✔ F-INT contains two plan quantities and two actual portions with the same meal source (0.1934ms)
+✔ F-INT keeps private food and confirmed meal lines scoped to the owner (0.1471ms)
+✔ C2 uses date-only Monday normalization across month and timezone boundaries (11.3035ms)
+✔ F-GEN fills 21 slots, selects 1.5 portions, totals 12,600 kcal and respects an avoid rule (7.8809ms)
+✔ C2 ranks with decimal scores, then weekly usage, version and portion (2.3062ms)
+✔ C2 subtracts distinct confirmed lines and only kept unlogged items (1.5976ms)
+✔ recipe nutrition converts units and divides totals without floating-point rounding (2.4791ms)
+✔ missing input and nutrients stay null while a genuine zero remains zero (0.4222ms)
+✔ C3 F-GEN groups 21 meals into 3,150 g of each of three ingredients (1.5613ms)
+✔ C3 F-INT derives egg demand from 3 to 4 when the dinner source changes (0.3305ms)
+✔ C3 groups 150 g and 0.2 kg using the pinned conversion and keeps different foods separate (0.323ms)
+✔ C3 keeps a unit with missing conversion separate instead of treating it as grams or zero (0.239ms)
+✔ C3 rounds after aggregating three thirds and rejects totals overflowing DECIMAL(18,6) (0.5932ms)
+✔ C3 fingerprint ignores ordering and unrelated dishes but detects replacing an equal-quantity source (0.5975ms)
+✔ C3 preserves purchased/review status on identical sources and requires review when changed or restored (0.1751ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 169.3095
+$ pnpm -r run build
+Scope: 2 of 3 workspace projects
+back_end build$ node scripts/prepare-build.mjs && tsc -p tsconfig.build.json
+front_end build$ vite build
+front_end build: vite v8.4.0 building client environment for production...
+front_end build: transforming...
+front_end build: ✓ 32 modules transformed.
+front_end build: rendering chunks...
+front_end build: computing gzip size...
+front_end build: dist/index.html                   0.39 kB │ gzip:  0.26 kB
+front_end build: dist/assets/index-T2CvZz3E.css   10.01 kB │ gzip:  2.79 kB
+front_end build: dist/assets/index-CTgDLB72.js   300.89 kB │ gzip: 93.09 kB
+front_end build: 
+front_end build: ✓ built in 158ms
+front_end build: Done
+back_end build: Done

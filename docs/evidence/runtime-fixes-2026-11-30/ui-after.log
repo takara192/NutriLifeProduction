@@ -1,0 +1,7 @@
+R08 old web route redirects to recipes; current documented route is /shopping?week=...
+R01 default shopping weekly-plan HTTP=200
+R04 draft after 422="1000000000000"
+R05 refresh response from old week, visible new-week quantity=222.000000
+R05 update response from old week, visible new-week quantity=222.000000
+R03 archived UI retains PURCHASED, 6-decimal purchase quantity and recipe contribution
+PASS shopping regression checks against API/MySQL (response delay only; no mock payloads)

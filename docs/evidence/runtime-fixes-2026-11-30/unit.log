@@ -1,0 +1,28 @@
+✔ MySQL configuration preserves decimals, Unicode, UTC dates and a bounded pool (2.5109ms)
+✔ invalid settings fail without including credential values in errors (0.6633ms)
+✔ F-GEN provides date-scoped goals, food restrictions, and three recipe inputs (0.5466ms)
+✔ F-INT contains two plan quantities and two actual portions with the same meal source (0.2999ms)
+✔ F-INT keeps private food and confirmed meal lines scoped to the owner (0.1898ms)
+✔ C2 uses date-only Monday normalization across month and timezone boundaries (12.68ms)
+✔ F-GEN fills 21 slots, selects 1.5 portions, totals 12,600 kcal and respects an avoid rule (10.3385ms)
+✔ C2 ranks with decimal scores, then weekly usage, version and portion (1.2012ms)
+✔ C2 subtracts distinct confirmed lines and only kept unlogged items (1.5221ms)
+✔ recipe nutrition converts units and divides totals without floating-point rounding (3.0224ms)
+✔ missing input and nutrients stay null while a genuine zero remains zero (0.6063ms)
+✔ C3 F-GEN groups 21 meals into 3,150 g of each of three ingredients (3.0161ms)
+✔ C3 F-INT derives egg demand from 3 to 4 when the dinner source changes (0.4593ms)
+✔ C3 groups 150 g and 0.2 kg using the pinned conversion and keeps different foods separate (0.5886ms)
+✔ C3 keeps a unit with missing conversion separate instead of treating it as grams or zero (0.4346ms)
+✔ C3 rounds after aggregating three thirds and rejects totals overflowing DECIMAL(18,6) (0.6925ms)
+✔ C3 fingerprint ignores ordering and unrelated dishes but detects replacing an equal-quantity source (0.7324ms)
+✔ C3 preserves purchased/review status on identical sources and requires review when changed or restored (0.2594ms)
+✔ MySQL retries the whole transaction after a deadlock, at most three attempts (0.5098ms)
+✔ MySQL never replays validation, duplicate-key, or uncertain connection errors (0.1967ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 187.0301

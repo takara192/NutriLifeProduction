@@ -1,0 +1,19 @@
+{
+  "name": "@nutrimate/nutrition-api",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=../.env src/app.js",
+    "dev": "node --watch --env-file-if-exists=../.env src/app.js"
+  },
+  "dependencies": {
+    "axios": "^1.21.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "mysql2": "^3.24.6"
+  },
+  "devDependencies": { "nodemon": "^3.1.14" }
+}

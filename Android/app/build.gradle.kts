@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ksp)
@@ -8,9 +10,23 @@ plugins {
     id("kotlin-parcelize")
 }
 
+val memberCApiUrl = providers.gradleProperty("NUTRIMATE_API_BASE_URL")
+    .orElse("https://api.example.com/").get()
+val memberCApiUri = URI(memberCApiUrl)
+require(memberCApiUri.scheme == "https" && !memberCApiUri.host.isNullOrBlank()
+    && memberCApiUri.rawUserInfo == null && memberCApiUri.rawQuery == null
+    && memberCApiUri.rawFragment == null && memberCApiUri.rawPath == "/") {
+    "NUTRIMATE_API_BASE_URL must be an HTTPS origin ending in /, without credentials, query or fragment."
+}
+
 android {
     namespace = "com.winnix.base"
     compileSdk = 37
+    flavorDimensions += "healthSupport"
+    productFlavors {
+        create("core") { dimension="healthSupport";minSdk=24 }
+        create("full") { dimension="healthSupport";minSdk=26 }
+    }
 
     defaultConfig {
         applicationId = "com.winnix.base"
@@ -21,7 +37,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "BASE_URL", "\"https://api.example.com/\"")
+        buildConfigField("String", "BASE_URL", "\"$memberCApiUrl\"")
     }
 
     buildTypes {
@@ -55,6 +71,7 @@ android {
         getByName("release").kotlin.srcDir("src/prod/java")
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -73,6 +90,12 @@ android {
 }
 
 dependencies {
+    add("fullImplementation",libs.health.connect)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.mediapipe.vision)
+    coreLibraryDesugaring(libs.desugar.jdk)
     // Android Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

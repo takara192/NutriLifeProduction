@@ -1,0 +1,21 @@
+<resources>
+    <string name="shopping_title">Danh sách mua sắm</string>
+    <string name="shopping_open">Mở danh sách mua sắm</string>
+    <string name="shopping_refresh">Làm mới từ thực đơn</string>
+    <string name="shopping_stale">Thực đơn đã thay đổi. Làm mới trước khi đánh dấu đã mua.</string>
+    <string name="shopping_current">Nguồn thực đơn %1$d · Danh sách %2$d</string>
+    <string name="shopping_empty">Chưa có nguyên liệu cần mua.</string>
+    <string name="shopping_load_error">Không thể tải danh sách. Hãy thử lại.</string>
+    <string name="shopping_sign_in">Phiên đăng nhập đã hết hạn.</string>
+    <string name="shopping_review">Cần xem lại thay đổi kế hoạch</string>
+    <string name="shopping_pending">Cần mua</string>
+    <string name="shopping_purchased">Đã mua</string>
+    <string name="shopping_retry">Tải lại danh sách</string>
+    <string name="shopping_conflict">Dữ liệu vừa thay đổi. Đã tải lại danh sách; hãy xem lại trước khi cập nhật.</string>
+    <string name="shopping_archived">%1$d nguyên liệu đã được bỏ khỏi thực đơn.</string>
+    <string name="shopping_changed">Lượng tính trước: %1$s → hiện tại: %2$s %3$s. Kiểm tra lượng mua trước khi xác nhận.</string>
+    <string name="shopping_confirm_pending">Đã xem lại, vẫn cần mua</string>
+    <string name="shopping_archived_item">Đã lưu trữ: %1$s</string>
+    <string name="shopping_archive_unknown">Không có snapshot trạng thái mua trước khi lưu trữ.</string>
+    <string name="shopping_archive_snapshot">Trước lưu trữ: %1$s · Lượng mua %2$s %3$s</string>
+</resources>

@@ -1,0 +1,14 @@
+▶ runtime regressions: transaction source, archived purchase, decimal payloads and D reader
+  ✔ R02 source reads share the C write transaction and retain source locks until commit (164.0802ms)
+  ✔ R03 archive retains purchase state, quantity and contributions; restoration still needs review (83.182ms)
+  ✔ R07 numeric decimals fail 422 and equivalent string decimals succeed (42.8376ms)
+  ✔ R06 internal readPlan has the documented nested plan and separate historical revision (6.098ms)
+✔ runtime regressions: transaction source, archived purchase, decimal payloads and D reader (1200.679ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1575.174

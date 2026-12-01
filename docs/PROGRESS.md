@@ -1,0 +1,497 @@
+# Tiến độ thực hiện
+
+## Trạng thái bàn giao
+
+| Mốc | Trạng thái hiện tại |
+| --- | --- |
+| M0 · Khảo sát | Hoàn tất đối chiếu repository, đặc tả và báo cáo nhóm. |
+| M1 · Nền tảng | Workspace TypeScript, pnpm, React/Vite, Express đã chuyển sang MySQL/MySQL2 theo yêu cầu mới. Migration/seed và giao dịch đã kiểm chứng trên MySQL 8.0.46. |
+| M2 · Công thức C1 | Web/API/repository và migration chạy trên MySQL; SQL suite xác minh dinh dưỡng, nháp/công bố/lưu trữ và phiên bản bất biến với adapter dev/test. |
+| M3 · Thực đơn C2 | Web/API/MySQL đã kiểm thử lại, gồm revision/history, idempotency và cạnh tranh xác nhận B. Android giữ API hiện có; APK đã build/xác minh chữ ký ở lượt trước. |
+| M4 · Mua sắm C3 | Đã sửa và kiểm tra runtime web/API/MySQL, bảo toàn snapshot archive; APK debug và 12 unit test Android đạt. Chưa chạy app trên thiết bị với phiên thật. |
+| M5 · Tích hợp | Đã có composition C1–C3, reader B/D, CSRF/Bearer và FK opt-in. FoodReader.get(..., trx?) đã được người dùng xác nhận; kiểm tra khóa nguồn C1 qua fixture MySQL đạt. Chưa có adapter/migration/điểm gọi thật A/B/D. |
+| M6 · Nghiệm thu | Đã lưu log tái hiện/sửa trước–sau, unit/SQL/UI/build và bàn giao. Chưa nghiệm thu toàn hệ thống tích hợp A/B/D thật. |
+
+## Bản bàn giao hiện hành — 2026-11-30
+
+> Đây là snapshot ưu tiên cho phiên Codex tiếp theo. Các nhật ký có ngày phía dưới giữ lại lịch sử; nếu chúng nói SQL Server còn là blocker thì thông tin đó đã cũ. Chuẩn hiện hành là MySQL theo [DECISIONS.md](DECISIONS.md), và phần kiểm thử MySQL cuối tài liệu là bằng chứng mới nhất.
+
+> **Chỉ đạo hiện hành:** người dùng yêu cầu tái hiện runtime và sửa bug/xung đột, thay chỉ đạo bỏ test của lượt trước; đã xác nhận bổ sung FoodReader.get(..., trx?). Đã sửa các phát hiện và kiểm tra lại trên môi trường riêng. M5/M6 vẫn chưa thể được coi là tích hợp/nghiệm thu với module thật A/B/D.
+
+> **Kết quả mới nhất:** R01–R11 đã được xử lý; build phát hiện thêm R12 (Gradle URI) và đã sửa. [CONSISTENCY_REVIEW.md](CONSISTENCY_REVIEW.md) có bảng đối chiếu trước/sau. Bằng chứng mới nằm ở [runtime-fixes-2026-11-30](evidence/runtime-fixes-2026-11-30/); các nhật ký SQL Server/bỏ test phía dưới là lịch sử.
+
+### Chức năng đã hoàn thành
+
+- **M1, workspace và nền tảng:** workspace pnpm cho React/Vite và Express/TypeScript; cấu hình Knex/MySQL, migration/seed, adapter dev/test và fixture tổng hợp.
+- **M2, C1 công thức:** API/web tạo, tìm, xem, lưu nháp, công bố và lưu trữ công thức; tính dinh dưỡng phía backend, giữ snapshot/version và quyền sở hữu. Lưu nháp của bản sửa không thay bản công bố đang dùng.
+- **M3, C2 thực đơn:** lập tay hoặc gợi ý rule-based cho tuần, preview rồi xác nhận, sửa/bỏ món theo revision, lịch sử và idempotency; có luồng nháp “Ghi đã ăn” cho adapter B.
+- **M4, C3 mua sắm:** gộp nguyên liệu, refresh/revision, override, trạng thái/review và snapshot archive. Đã sửa query tuần mặc định, mất draft khi 422 và phản hồi mutation tuần cũ. Web/API/MySQL đã chạy hồi quy; Android đã build và chạy unit test, còn chờ thiết bị/phiên thật.
+- Backend C1–C3 đã chuyển từ SQL Server sang MySQL. Ba migration gốc đã kiểm chứng khi chuyển nền tảng; migration 004 mới thêm snapshot archive và đã chạy up/down cùng SQL suite. Không có dữ liệu SQL Server cũ để xuất/nhập. REST decimal/UUID giữ dạng chuỗi, phản hồi mua sắm bổ sung archivedSnapshot nullable.
+
+### File đã tạo hoặc chỉnh sửa
+
+- **Workspace/vận hành:** `.gitignore`, `.node-version`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `compose.yaml`, `README.md`.
+- **Backend:** `back_end/package.json`, `.env.example`, `.env.test.example`, `tsconfig.json`, `tsconfig.build.json`; `back_end/db/**`, `back_end/dev/**`, `back_end/scripts/**`, `back_end/src/**`, `back_end/test/**`. Điểm chính: `src/config.ts`, `src/db/transaction.ts`, `src/db/decimal-columns.ts`, `src/modules/recipes/**`, `src/modules/weekly-plans/**`, `src/modules/shopping/**`, `db/migrations/001_create_recipes.ts`, `002_create_weekly_plans.ts`, `003_create_shopping_lists.ts`.
+- **Web:** `front_end/package.json`, `index.html`, `vite.config.ts`, `tsconfig.json`, `src/main.tsx`, `src/main.css`, `src/recipes/**`, `src/weekly-plans/**`, `src/shopping/**`.
+- **Android:** `data/remote/weeklyplan/WeeklyPlanApi.kt`, `ui/weeklyplan/{WeeklyPlanFragment,WeeklyPlanViewModel}.kt`, `ui/shopping/{ShoppingListFragment,ShoppingListViewModel}.kt`, `ui/main/MainFragment.kt` dưới `Android/app/src/main/java/com/winnix/base/`; tài nguyên `res/layout/{fragment_main,fragment_weekly_plan,item_weekly_plan_day,fragment_shopping_list}.xml`, `res/navigation/nav_graph.xml`, `res/values/{weekly_plan_strings,shopping_strings}.xml`.
+- **Tài liệu/bằng chứng:** `README.md`, `docs/PROJECT_CONTEXT.md`, `docs/DECISIONS.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/SPEC_C_V2.md`, tài liệu này và `docs/evidence/mysql-2026-11-30/**`. Danh sách chi tiết theo milestone vẫn có trong các nhật ký bên dưới.
+
+### Quyết định kỹ thuật mới đã xác nhận
+
+- Ngày 2026-11-30, người dùng yêu cầu dùng **MySQL cho toàn bộ phần đang triển khai**. Chuẩn: MySQL/InnoDB, Knex `mysql2`, MySQL2 `3.24.6`, MySQL 8.x; Compose dùng dòng MySQL 8.4 LTS. Không dùng migration MySQL trên database SQL Server cũ.
+- IDs liên mô-đun là UUID dạng chuỗi ở API và `CHAR(36)` ở DB; bảng C dùng `utf8mb4_0900_as_cs`, `DECIMAL(18,6)` được giữ dạng chuỗi, `DATE` là ngày nghiệp vụ và `DATETIME(3)` lưu UTC. Dữ liệu dinh dưỡng và mua sắm được tính ở backend.
+- Production bắt buộc TLS và kiểm tra chứng chỉ/hostname. Transaction nghiệp vụ dùng InnoDB; chỉ retry deadlock `ER_LOCK_DEADLOCK`, tối đa ba lần. Migration DDL tắt transaction do MySQL implicit commit.
+- Phạm vi sở hữu vẫn là C1–C3. Adapter A/B hiện chỉ dành cho dev/test; chưa tự tạo hoặc thay đổi nghiệp vụ/bảng của A/B/D. Hợp đồng tích hợp và chi tiết khóa nằm trong [DECISIONS.md](DECISIONS.md).
+
+### Kiểm thử hiện hành sau sửa runtime
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Node 24.21.0 / pnpm 12.23.0: typecheck và build | Đạt backend/web; log `evidence/runtime-fixes-2026-11-30/typecheck-build.log`. |
+| Unit backend | 20/20 đạt; `unit.log`. |
+| SQL trên MySQL 8.0.46 riêng cổng 3308 | 8/8 test (gồm parent và 4 ca con hồi quy), 4 tệp SQL; `sql-all.log`. Hai dòng lỗi trigger cố ý thuộc ca rollback, không phải suite fail. |
+| Chrome → API → MySQL thật | 6 nhóm đạt: route tài liệu, tuần mặc định, giữ draft 422, race refresh, race update, archive snapshot/UI 6 số lẻ. Chỉ trì hoãn response thật cho race; `ui-before.log`, `ui-after.log`, `shopping-after.png`. |
+| Android JDK 17 / SDK 37 | AssembleDebug + testDebugUnitTest đạt, 12 test hiện có; APK qua chữ ký v2. Log `android-before.log`, `android-after.log`. Chưa có thiết bị trong adb. |
+
+### Bằng chứng trước lượt sửa runtime (lịch sử)
+
+| Lệnh/kiểm tra | Kết quả đã ghi nhận |
+| --- | --- |
+| `pnpm install --frozen-lockfile --store-dir .pnpm-store` | Cài theo lockfile đạt; policy kiểm chứng 160/160 package. Graph cài đặt không còn Tedious. |
+| `pnpm -r run typecheck`; `pnpm -r run build` | Đạt cho backend và web. [Log](evidence/mysql-2026-11-30/typecheck-build.log). |
+| `pnpm test` | **20/20 đạt.** [Log](evidence/mysql-2026-11-30/unit.log). |
+| `pnpm test:sql` | **3/3 suite đạt trên MySQL Community Server 8.0.46 thật**, instance test riêng ở cổng 3307. Bao gồm C1, C2/C3, migration, decimal, seed, transaction và race. Hai dòng `Unhandled request error: Error` là trigger cố ý để xác nhận rollback/HTTP 500; suite vẫn đạt. [Log](evidence/mysql-2026-11-30/mysql-integration.log). |
+| `pnpm db:setup:local`, `pnpm db:migrate` chạy hai lần, `pnpm db:seed:c2-demo` chạy hai lần | Đạt; migration lần hai không áp dụng thêm, seed lặp không nhân bản công thức demo. [Log migration lặp](evidence/mysql-2026-11-30/migration-repeat.log). |
+| Chrome + Vite + API + MySQL, không intercept HTTP | **5 nhóm E2E đạt**: tạo tuần 21 món, refresh/override/đã mua, stale/review, viewport 390 px, cách ly hai tài khoản và tìm kiếm Unicode; không có lỗi runtime trình duyệt. [Log](evidence/mysql-2026-11-30/web-e2e.log), [ảnh](evidence/mysql-2026-11-30/shopping-mobile.png). |
+| Android | Build APK và xác minh chữ ký v2 đã đạt ở lượt M4 trước; chưa có thiết bị/emulator nên chưa xác minh đăng nhập/phiên Bearer và API thật trên app. Không chạy lại APK trong lượt chuyển MySQL. |
+| Compose/TLS production | Compose YAML đã parse; chưa chạy container do máy không có Docker. Cấu hình TLS có unit test nhưng chưa thử với chứng chỉ production thật. |
+| Dọn kiểm chứng | Test DB đã rollback các bảng C; instance MySQL kiểm thử và API/Vite đã dừng. Service MySQL80 hiện có trên cổng 3306 không bị thay đổi. [Log](evidence/mysql-2026-11-30/environment-cleanup.log). |
+
+### Lỗi chưa xử lý, giới hạn và blocker
+
+- Các phát hiện R01–R12 đã được sửa/làm rõ và các ca thực chạy hiện hành đạt. Không tuyên bố không còn lỗi ngoài phạm vi các ca đã chạy. Archive cũ chưa có snapshot không thể phục dựng trạng thái mua đã mất.
+- Chưa có adapter, middleware, migration nguồn thực tế của A/B và điểm gọi phía D trong checkout. C đã cung cấp reader/type PlanReadResult. FK C tới `Users(id)`/`Foods(id)` và kiểm thử với auth thật chỉ làm sau khi có migration/adapter của chủ sở hữu. Adapter A/B hiện là dev/test, không dùng làm production.
+- Android chưa chạy trên thiết bị với phiên thật. Đã tìm và dùng SDK trong thư mục tạm, build bằng JDK 17, nhưng adb chưa có thiết bị. API URL vẫn mặc định mẫu; A chưa cấp login/restore/phiên thật để ghép với ApiSession.
+- Chưa chạy Compose MySQL 8.4; DB đã xác minh là 8.0.46. Chưa xác minh TLS với chứng chỉ production. Chưa có quy trình/chạy chuyển dữ liệu từ SQL Server cũ sang MySQL; migration hiện tạo schema mới.
+- Môi trường kiểm chứng dùng cấu hình tạm ngoài repo; `back_end/.env` và `.env.test` không được giữ trong repo. Khi chạy lại, tạo từ file `.example` với database test riêng và thông tin truy cập được cấp; không đưa secret vào Git/log.
+
+### Công việc còn dang dở và nhiệm vụ phiên tiếp theo
+
+1. **M4:** cung cấp HTTPS API URL và nối login/restore/logout của A với `ApiSession`; chạy app trên thiết bị khi có thiết bị/phiên thật. APK build mới đã đạt.
+2. **M5:** A/B cung cấp triển khai `MemberCAdapters` và migration nguồn, D nhận `MemberCReaders` qua composition chung hoặc `connectMemberC`; đưa FK opt-in vào chuỗi migration chung sau đối soát dữ liệu. Xem `INTEGRATION_HANDOFF.md`.
+3. **M6:** dùng tài liệu bàn giao và bằng chứng runtime mới; nghiệm thu tích hợp sau khi có module thật A/B/D. Giữ các ca hồi quy để chạy lại khi ghép nguồn thật.
+
+**Bắt đầu phiên mới tại đây:** dùng snapshot này và `INTEGRATION_HANDOFF.md`. Yêu cầu runtime đã thay chỉ đạo bỏ test; các lỗi trong báo cáo rà soát đã được sửa/kiểm tra. Công việc còn lại là adapter/migration/phiên thật A/B/D, đặc biệt B phải tuân khóa nguồn qua trx của FoodReader; không dùng fixture production hoặc coi test adapter dev là nghiệm thu nguồn thật.
+
+Thành viên C phụ trách C1–C3 và đã ủy quyền chốt các công cụ, kiểu dữ liệu và hợp đồng kỹ thuật còn mở. Đọc [AGENTS.md](../AGENTS.md), [ngữ cảnh dự án](PROJECT_CONTEXT.md), [quyết định V1](DECISIONS.md), [kế hoạch](IMPLEMENTATION_PLAN.md) và các mục C3 được dẫn trong phần bàn giao. Nhật ký M0–M2 bên dưới mô tả trạng thái tại thời điểm thực hiện.
+
+**Chuẩn hiện hành từ yêu cầu mới ngày 2026-11-30: MySQL/InnoDB, Knex và MySQL2.** Các nhật ký SQL Server và log cũ bên dưới được giữ làm lịch sử kiểm chứng; không dùng để cấu hình hoặc đánh giá bản MySQL hiện tại.
+
+## Mẫu cập nhật sau mỗi nhiệm vụ
+- Ngày / nhiệm vụ / milestone:
+- File thay đổi:
+- Quyết định hoặc giả định mới:
+- Lệnh đã chạy, kết quả thực tế:
+- Blocker / rủi ro:
+- Việc tiếp theo:
+
+## 2026-11-30 — M0 · Khảo sát repository và bàn giao C1–C3
+
+- Đã đọc `agent.md`, năm tệp Markdown bàn giao và đối chiếu hai PDF trong `docs/`. Repository hiện có `agent.md` viết thường. Không tìm thấy `AGENTS.md` ở thư mục dự án hoặc thư mục cha.
+- `main` đang ở `4000aa2` và cùng commit với `origin/main` theo ref cục bộ. Trước khảo sát đã có thay đổi ở `agent.md`, `.vscode/` và `docs/`. `front_end/` và `back_end/` mỗi thư mục có một `readme.txt` rỗng. `Android/` có khung `BaseAndroid` với màn hình và API mẫu, Kotlin, Gradle, Hilt, Room, Retrofit và test mẫu. Chưa thấy React, Express, migration SQL Server hay hiện thực C1–C3 trong checkout. Tệp duy nhất sửa trong nhiệm vụ là `docs/PROGRESS.md`.
+- Đã xác nhận từ `DECISIONS.md` phạm vi C1–C3 end-to-end, xây mới nghiệp vụ, stack React/Express/SQL Server và Android Kotlin cho app chung, gợi ý V1 theo quy tắc. Kiến trúc, schema, hợp đồng API và các tham số gợi ý chi tiết vẫn theo đề xuất trong đặc tả.
+- Luồng nghiệp vụ để bảo toàn qua các mốc. C1 lưu phiên bản công thức và ảnh chụp định lượng/dinh dưỡng. C2 dùng phiên bản đó để tạo mục thực đơn, xem trước rồi xác nhận theo revision. B xác nhận bữa thực tế độc lập và trả dữ liệu đã ghi theo dòng món. C3 tính từ kế hoạch đã xác nhận, lưu lượng chỉnh riêng và đánh dấu xem lại khi nguồn hoặc lượng thay đổi.
+- Rủi ro ưu tiên. A cần thống nhất auth, kiểu ID, timezone, mục tiêu hiệu lực và ý nghĩa dữ liệu cần tránh. B cần chốt danh mục và quyền đọc, quy đổi, độ đầy đủ của nhãn, liên kết `MealItem`–`PlanItem` và chính sách xác nhận đồng thời với đổi món. Bảng 2.31 của báo cáo nhóm minh họa một `planItemId` cho cả yêu cầu, còn mục 2.6.1 và báo cáo C v2 yêu cầu đối chiếu theo dòng khi một bữa có nhiều món. D cần chốt cách đọc kế hoạch hiện tại và lịch sử theo revision cho báo cáo.
+- Điểm cần chốt nội bộ C. Khi sửa một công thức `ACTIVE` rồi lưu nháp, cần xác định bản đang công bố có tiếp tục xuất hiện trong bộ chọn hay không. B và C cần thống nhất đơn vị chuẩn ổn định theo từng thực phẩm để khóa gộp mua sắm nhất quán giữa các phiên bản công thức.
+- Thứ tự bàn giao từng đề xuất ở M0, đã được thay bằng thứ tự tại `IMPLEMENTATION_PLAN.md`. M1 chốt quy ước repo, auth, ID, DB và hợp đồng A/B tối thiểu cho C1. M2 hoàn tất C1. M3 làm lịch tuần, lập tay, revision và lịch sử. M4 làm gợi ý theo quy tắc và kết nối nháp B. M5 làm C3 và kiểm thử hòa giải/refresh đồng thời. M6 tích hợp A/B/D và thu bằng chứng nghiệm thu. Phạm vi Android và lịch nhắc có thể xác nhận riêng với nhóm, không chặn C1 web.
+- Kiểm chứng thực tế. Đã dùng `git status`, `git ls-files`, `rg --files`, `pdftotext` và `pdftoppm` để kiểm tra checkout và đối chiếu tài liệu. Đã kiểm tra số học fixture bằng Python `Decimal`: F-GEN có 21 mục, 1,5 phần/mục, 12.600 kcal/tuần và 3.150 g mỗi nguyên liệu. F-INT có 300 kcal đã ghi và lượng mua 3 → 4 quả khi đổi P2. Đây là kiểm tra dữ liệu thiết kế. Chưa có suite ứng dụng C để chạy và chưa kiểm chứng bản build Android.
+
+## 2026-11-30 — M1 · Xác nhận phạm vi và chuẩn bị adapter phát triển
+
+- Người dùng xác nhận đây là repository chung, web/backend dùng TypeScript và C phát triển với fixture khi A/B chưa có schema, API mẫu hoặc nhánh tích hợp. Phạm vi Android dự kiến của C gồm xem thực đơn tuần, xem danh sách mua sắm và đánh dấu đã mua. Web đảm nhiệm đủ bảy mục trong bảng tại `docs/DECISIONS.md`.
+- `AGENTS.md` hiện là tệp chỉ dẫn tại root. Trạng thái xóa `agent.md` đã có trước khi bắt đầu nhiệm vụ này.
+- Thêm `FoodReader` tại `back_end/src/modules/recipes/food-reader.ts` và `GoalReader`, `MealReader` tại `back_end/src/modules/weekly-plans/planning-readers.ts`. Đây là dạng dữ liệu nội bộ để C phát triển. Kiểu ID được truyền vào interface; giá trị thập phân dùng chuỗi và dữ liệu thiếu dùng `null`. Quy ước này chưa chốt kiểu SQL hay định dạng HTTP của nhóm.
+- Thêm F-GEN và F-INT trong `back_end/test/fixtures/member-c.ts`, kèm ba ca kiểm tra ở `back_end/test/member-c-fixtures.test.ts`. Fixture sử dụng dữ liệu tổng hợp, nằm trong cây test và chưa được nối vào runtime Express.
+- `node --test --test-isolation=none back_end/test/member-c-fixtures.test.ts` trên Node v24.21.0 chạy đạt 3/3 ca. Kiểm tra được mục tiêu theo ngày, dữ liệu và hệ số nguyên liệu, phạm vi tài khoản, cùng dữ liệu nguồn bữa trước/sau khi chỉnh khẩu phần. Chưa chạy kiểm tra kiểu bằng `tsc`, test API hoặc kết nối SQL Server.
+- M1 còn mở ở cấu hình workspace, package manager, driver/ORM, runner migration/test và hợp đồng auth/ID thật. Hành vi giữ bản công bố khi có bản nháp chỉnh sửa cần xác nhận trước khi chốt vòng đời C1. Phần lịch và mua sắm Android sẽ dùng cùng API với web khi triển khai C2–C3.
+
+## 2026-11-30 — M1 · Kiểm tra stack SQL Server đề xuất và cập nhật C1
+
+- Cập nhật `docs/DECISIONS.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/PROJECT_CONTEXT.md`, `docs/SPEC_C_V2.md` và tệp tiến độ này. Stack pnpm, Knex, Tedious, Repository Pattern và Modular Monolith kết hợp Layered Architecture đang chờ nhóm duyệt. Mã nguồn và cấu hình phụ thuộc trong repository không đổi trong lượt này.
+- Người dùng xác nhận **Lưu nháp** khi đang sửa công thức đã công bố giữ bản công bố hiện tại trong bộ chọn C2. Bản mới dùng cho lần chọn tiếp theo sau khi công bố thành công. Các mục đã lưu giữ tham chiếu cũ. Thêm ca nghiệm thu C1-06 vào đặc tả.
+- Kiểm tra tài liệu và mã nguồn chính thức của pnpm, Knex và Tedious. `corepack pnpm@12.23.0 install` cài được Knex `3.3.0` và Tedious `20.4.3` trong workspace tạm trên Node `24.21.0`. Smoke test chạy bằng Node xác nhận nạp driver qua dialect `mssql`, khởi tạo pool, chuyển cấu hình TLS, biên dịch SQL có bindings, biên dịch `DECIMAL(18,6)` và tạo mẫu migration/seed `.ts`. Kiểm tra cũng xác nhận dialect MSSQL từ chối `.onConflict()`.
+- Chạy lại `node --test --test-isolation=none back_end/test/member-c-fixtures.test.ts`, đạt 3/3 ca. Đã kiểm tra liên kết Markdown nội bộ trong năm tài liệu cập nhật.
+- Chưa có SQL Server thử nghiệm được chỉ định. Kết nối thật, truy vấn, commit/rollback, migration, seed và đọc/ghi `DECIMAL` qua driver cần chạy trên môi trường mục tiêu. Danh sách quyết định cần chốt và các bước nghiệm thu nằm trong `docs/IMPLEMENTATION_PLAN.md`.
+
+## 2026-11-30 — M1 · Đề xuất cấu hình thực tế cho đồ án
+
+- Phương án đưa ra để nhóm duyệt. Dùng Node 24 LTS và bộ pnpm/Knex/Tedious đã thử ở mốc trước làm điểm xuất phát. Một pnpm workspace ở root giữ `front_end/` và `back_end/`. Web dùng React 19, Vite và TypeScript. Backend dùng Express 5, TypeScript ESM `NodeNext`, `tsc` và `node:test`. Knex chạy migration/seed từ một cây JavaScript đã biên dịch. Android chạy Gradle riêng.
+- Đề xuất SQL Server 2022 Developer cho dev/test và demo. Dùng Docker Compose trên máy x86-64 hoặc một máy chủ x86-64 có database riêng cho từng môi trường/người dùng. Thử một pool Knex với `min: 0, max: 5`, cấu hình qua biến môi trường và xác thực chứng chỉ khi kết nối máy chủ. Một thư mục migration theo thứ tự phụ thuộc và seed có thể chạy lặp trên dữ liệu thử.
+- Đề xuất dữ liệu và tích hợp. Dùng schema `dbo`, UUID dạng chuỗi trên REST và `UNIQUEIDENTIFIER` trong SQL Server nếu A/B thống nhất. Dùng `DECIMAL(18,6)` và chuỗi thập phân ở biên repository/API, `DATE` theo lịch người dùng, timestamp UTC. REST dùng `/api/v1`, mã lỗi có cấu trúc và revision khi sửa. A sở hữu phiên SQL theo thiết bị và cung cấp `req.auth.userId` cho mô-đun. B cung cấp tra cứu nguyên liệu và dòng bữa xác nhận có tham chiếu phiên bản kế hoạch.
+- Chạy lại `node --test --test-isolation=none back_end/test/member-c-fixtures.test.ts`, đạt 3/3 ca. Trong workspace tạm, Knex CLI nạp được `knexfile.js` dạng ESM và tạo mẫu qua `migrate:make` và `seed:make`. Chưa chạy trên SQL Server thật. Chỉ thay đổi `docs/PROGRESS.md` trong repository ở lượt này. Các đề xuất chưa được chuyển thành quyết định chung.
+
+## 2026-11-30 — M1 · Triển khai nền tảng workspace
+
+- Triển khai trong checkout cục bộ theo yêu cầu của thành viên C. `package.json`, `pnpm-workspace.yaml` và `pnpm-lock.yaml` quản lý hai package TypeScript. Tạo web React/Vite và API Express. Vite proxy `/api` tới backend và trang web hiển thị trạng thái API/SQL Server. Android tiếp tục dùng workspace Gradle của dự án.
+- `back_end/src/config.ts` kiểm tra cấu hình môi trường và thiết lập pool Knex/Tedious. `compose.yaml` dùng image SQL Server 2022 Developer đã ghim theo digest. `back_end/db/` có lệnh chuẩn bị database dev/test, runner migration và seed. `back_end/test/sql/` có migration/seed kiểm thử độc lập với schema A/B. Cấu hình mẫu và hướng dẫn vận hành ở `README.md` và `back_end/.env*.example`.
+- Đã chạy kiểm tra từ lockfile bằng `pnpm install --offline --frozen-lockfile`. `pnpm typecheck`, `pnpm build` đều đạt ở cả hai package. `pnpm test` đạt 5/5 ca. Kiểm tra thấy build backend chỉ chứa `src/` và `db/`, fixture A/B nằm trong cây test.
+- Kiểm chứng trên SQL Server 2022 Developer `16.0.4325.4` từ đúng digest trong `compose.yaml`, chạy tạm qua Bubblewrap trên x86-64 vì máy không có Docker Compose. YAML đã được kiểm tra cú pháp. SQL Server, API và web thử nghiệm đã dừng sau kiểm chứng.
+- Script chuẩn bị DB tạo được `NutriMateDev` và `NutriMateTest`. `pnpm db:migrate` và `pnpm db:seed` chạy thành công với cấu hình app. Ở M1 các thư mục migration/seed nghiệp vụ chưa có tệp. `pnpm test:sql` chạy thành công hai lần liên tiếp trên DB riêng, bao gồm truy vấn có binding, migration lên/xuống, seed hai lần, commit/rollback nhiều lệnh và đọc ghi chính xác `999999999999.999999`.
+- `pnpm dev` khởi động cả web lẫn API. Đã gọi `/api/v1/ready` qua proxy Vite và nhận `200`. Khi dừng SQL Server, API readiness trả `503`, liveness vẫn trả `200`.
+- Nền tảng M1 đã kiểm chứng cục bộ. Nhóm cần xác nhận áp dụng chung và chốt hợp đồng auth, kiểu ID cùng bảng `Users`/`Foods` trước khi gắn khóa ngoại và tích hợp dữ liệu thật. M2 sẽ triển khai nghiệp vụ C1.
+
+## 2026-11-30 — M2 · Hoàn thành công thức món ăn C1
+
+- Thành viên C đặt chuẩn tích hợp và giao quyền quyết định phần kỹ thuật còn mở. Chốt Node 24, pnpm, React/Vite, Express, Knex/Tedious, schema `dbo`, UUID dạng chuỗi, decimal dạng chuỗi, `/api/v1`, `req.auth.userId` và các reader A/B. Cập nhật `AGENTS.md`, `DECISIONS.md`, `PROJECT_CONTEXT.md`, `IMPLEMENTATION_PLAN.md`, `SPEC_C_V2.md` và hướng dẫn tại `README.md`.
+- Migration C1 tạo `Recipes`, `RecipeVersions`, `RecipeIngredients` và `RecipeCreateRequests`. API có tra cứu danh mục, danh sách, chi tiết, lịch sử phiên bản, preview, tạo, lưu nháp, công bố và lưu trữ. Knex ghi và đọc decimal tường minh. Version và snapshot bất biến. Khi lưu nháp, `publishedVersionId` giữ nguyên. Ghi chính thức kiểm quyền, revision và requestId, rồi cập nhật trong giao dịch.
+- React có danh sách tìm kiếm/lọc/phân trang, trang chi tiết và phiên bản, biểu mẫu chọn nguyên liệu và bảng dinh dưỡng. Adapter và phiên demo nằm trong `back_end/dev/`, chạy trên loopback. `pnpm db:seed:c1-demo` nạp hai công thức mẫu, đã kiểm tra chạy lặp.
+- `pnpm typecheck`, `pnpm build` đạt cho cả hai package. `pnpm test` đạt 7/7. Trên SQL Server 2022 Developer thật, bộ tích hợp M1 và C1 đạt 2/2. C1 kiểm được lỗi trường, ngăn đọc/sửa chéo tài khoản, replay đồng thời cùng requestId, từ chối preview cũ, hai lần sửa cùng revision, bảo toàn bản công bố và lịch sử khi lưu trữ, cùng migration/rollback.
+- Chromium chạy thành công từ Vite qua API và SQL Server cho luồng đăng nhập demo, xem mẫu, tìm nguyên liệu, tạo, preview, công bố, lưu nháp, công bố lại, lưu trữ và đổi tài khoản. Đã kiểm tra trang chi tiết ở 390 px. Trong lúc thử đã sửa cấu hình `UNIQUE` thành constraint để SQL Server chấp nhận FK kết hợp. Bỏ Node `--watch` ở lệnh backend dev sau khi kiểm tra thấy watcher lỗi lúc dừng tiến trình. Vite vẫn tải lại web khi sửa giao diện.
+- Mốc tiếp theo là M3 gồm toàn bộ C2. A/B triển khai adapter thật theo chuẩn đã chốt. FK tới `dbo.Users(id)` và `dbo.Foods(id)` nằm ở đợt tích hợp khi có migration nguồn. M2 chỉ tạo bảng thuộc C.
+
+## 2026-11-30 — M3 · Thực đơn tuần C2
+
+### Chức năng đã hoàn thành
+
+- Web `/weekly-plans` có lịch bảy ngày, lập tay, gợi ý cả tuần theo mục tiêu, xem tổng dự kiến, thêm/đổi/bỏ món, chỉnh khẩu phần, xem lịch sử theo revision và mở bản nháp nhật ký B. Lịch chuyển sang bố cục theo ngày trên màn hình nhỏ.
+- Android có màn hình chỉ đọc. `WeeklyPlanApi` dùng Retrofit chung để gọi `GET /api/v1/weekly-plans` và hiển thị ngày, bữa, khẩu phần và tổng dinh dưỡng.
+- SQL Server lưu `WeeklyPlans`, `PlanItems`, `PlanItemHistory` và `PlanRequests`. C2 cung cấp `PlanService.readForDraft` cho B và `readPlan` cho D. Phiên, mục tiêu, nháp và bữa xác nhận demo chạy bằng adapter dev. Thực đơn demo được lưu trong SQL Server.
+- Đã đối chiếu mục 6–8, 12, 14–17 và 24–29 trong đặc tả với sơ đồ tuần tự C.3, ERD C.9 và Bảng 2.33 trong hai PDF.
+
+### Các file đã tạo hoặc chỉnh sửa ở M3
+
+| Khu vực | Tạo mới | Chỉnh sửa |
+| --- | --- | --- |
+| SQL và backend | `back_end/db/migrations/002_create_weekly_plans.ts`, `back_end/src/db/decimal-columns.ts`. Trong `back_end/src/modules/weekly-plans/`: `planning-input.ts`, `planning-rules.ts`, `plan-repository.ts`, `plan-service.ts`, `plan-controller.ts`. | `back_end/src/modules/weekly-plans/planning-readers.ts`. Trong `back_end/src/modules/recipes/`: `recipe-input.ts`, `recipe-repository.ts`. |
+| Demo | `back_end/dev/plan-fixtures.ts` | `back_end/dev/recipe-api.ts`, `back_end/dev/seed.ts`, `back_end/dev/seed-recipes.ts`, `package.json`, `back_end/package.json`. |
+| Web | Trong `front_end/src/weekly-plans/`: `weekly-plans-page.tsx`, `item-editor.tsx`, `types.ts`, `demo-meal-draft.tsx`. | `front_end/src/main.tsx`, `front_end/src/main.css`, `front_end/src/recipes/shared.tsx`. |
+| Android Kotlin | Dưới `Android/app/src/main/java/com/winnix/base/`: `data/remote/weeklyplan/WeeklyPlanApi.kt`, `ui/weeklyplan/WeeklyPlanFragment.kt`, `ui/weeklyplan/WeeklyPlanViewModel.kt`. | `Android/app/src/main/java/com/winnix/base/ui/main/MainFragment.kt`. |
+| Tài nguyên Android | Dưới `Android/app/src/main/res/`: `layout/fragment_weekly_plan.xml`, `layout/item_weekly_plan_day.xml`, `values/weekly_plan_strings.xml`. | `Android/app/src/main/res/layout/fragment_main.xml`, `Android/app/src/main/res/navigation/nav_graph.xml`. |
+| Kiểm thử và tài liệu | `back_end/test/planning-rules.test.ts`, `back_end/test/sql/weekly-plans.test.ts`. | `README.md`, `docs/PROJECT_CONTEXT.md`, `docs/DECISIONS.md`, `docs/SPEC_C_V2.md`, `docs/PROGRESS.md`. |
+
+### Quyết định kỹ thuật mới
+
+- Giữ một kế hoạch mỗi tài khoản mỗi tuần, từ thứ Hai đến Chủ nhật theo timezone hồ sơ. Cho lưu tuần chưa đủ bữa, tối đa 200 món đang hoạt động. Giữ ID món và `recipeVersionId` khi xem lại lịch sử. Mục tiêu và nhật ký vẫn đọc từ A/B hiện hành khi xem revision cũ.
+- Giữ các quy ước V1 dùng cho M4. REST dưới `/api/v1`, lấy chủ sở hữu từ `req.auth.userId`, UUID chữ thường và giá trị decimal dạng chuỗi. SQL Server dùng `dbo`, `DATE` cho ngày nghiệp vụ và `DECIMAL(18,6)` cho định lượng. Dùng `decimal.js` và làm tròn half-up ở ngưỡng lưu.
+- Tạo tuần và thêm món chống lặp bằng `requestId` trong cùng giao dịch ghi. Sửa/bỏ dùng `expectedPlanRevision`. Các luồng ghi khóa kế hoạch trước, kiểm phiên bản rồi ghi lịch sử và tăng revision. Gợi ý kiểm lại `sourceToken` khi xác nhận.
+- Ngân sách điều chỉnh bằng mục tiêu ngày trừ kcal bữa đã xác nhận và kcal các món dự kiến chưa ghi còn giữ. C2 đối chiếu từng dòng món B. Món đã ghi giữ nguyên trong kế hoạch. Lập tay vẫn khả dụng khi thiếu mục tiêu.
+- Khi B xác nhận nháp, gọi `PlanService.readForDraft(userId, planItemId, expectedPlanRevision, trx)` trước khi khóa và ghi bảng B. D đọc tuần theo `readPlan(userId, week, revision?)`. C3 so `ShoppingLists.sourceRevision` với `WeeklyPlans.revision` để xác định cần làm mới. Chi tiết tại [hợp đồng C2](DECISIONS.md#hợp-đồng-c2-đã-triển-khai-ở-m3).
+
+### Kết quả kiểm thử thực tế
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `pnpm typecheck`, `pnpm build` | Đạt cả backend và web tại M3. |
+| `pnpm test` | 11/11. F-GEN sinh 21 món, 1,5 phần mỗi món và 12.600 kcal dự kiến cả tuần. |
+| Tích hợp HTTP trên SQL Server 2022 Developer `16.0.4325.4` | 3/3 trên database test riêng. Có migration/rollback, thay mục tiêu giữa tuần, thành phần cần tránh, hai lệnh sửa đồng thời, replay, gợi ý cũ trả `409`, nháp B và cạnh tranh xác nhận B với sửa C. Ca rollback chủ động gây lỗi giữa giao dịch. |
+| Chromium qua Vite, API và SQL Server | Đạt luồng C1 và C2, gồm xem trước rồi lưu, gợi ý/hủy/điều chỉnh, nháp B với khẩu phần thực tế khác, lịch sử, xung đột revision, bỏ món, lập tay, hai tài khoản và giao diện ở 390 px. Seed `pnpm db:seed:c2-demo` chạy lặp thành công. |
+| Android `bash ./gradlew :app:assembleDebug` | Đạt với JDK 17 và SDK Platform 37.0. `apksigner verify` xác minh chữ ký APK trong `Android/app/build/outputs/apk/debug/`. Đây là kiểm tra build và đóng gói. |
+
+Môi trường SQL Server thử nghiệm dùng image đã ghim trong `compose.yaml`, chạy tạm trên loopback. Web, API và SQL Server tạm đã dừng sau khi kiểm thử. Cấu hình `back_end/.env.test` theo mẫu để chạy `pnpm test:sql` trên database test riêng. [Hướng dẫn kiểm thử](../README.md#kiểm-tra)
+
+Lượt bàn giao ngày 2026-11-30 đã chạy lại kiểm tra kiểu và 11/11 ca của `pnpm test` trên Node `24.21.0`. Số liệu build, Chromium, SQL Server và APK trong bảng là kết quả đã ghi nhận ở lượt triển khai M3. Lượt bàn giao cập nhật `docs/PROGRESS.md`.
+
+### Lỗi chưa xử lý và giới hạn kiểm chứng
+
+- Chưa phát hiện lỗi chức năng C2 còn mở trong các ca M3 đã chạy. Android còn thiếu bằng chứng chạy trên thiết bị với phiên Bearer và API thật. Gradle báo cảnh báo deprecation của cấu hình sẵn có nhưng đã tạo APK thành công.
+- Sandbox của lượt bàn giao chặn ghi cache Corepack mặc định bằng lỗi `EROFS`. Đã chạy lại thành công với `COREPACK_HOME=/tmp/nutrimate-stack.bjbfffW8/corepack`. Nếu cache tạm đã hết vòng đời, dùng một thư mục có quyền ghi cho Corepack và cài pnpm theo phiên bản ghim trong `package.json`.
+
+### Công việc còn dang dở
+
+- M4 đã có hiện thực C3; typecheck/build/unit test và APK build/signature verification đạt. Còn thiếu SQL Server integration và API/UI end-to-end; APK chưa chạy trên thiết bị. Chi tiết và bước tiếp theo ở nhật ký M4 phía dưới.
+- M5 cần nối middleware của A, `FoodCatalogReader`, `GoalReader`, `MealReader`, `MealDraftWriter`, khóa ngoại tới `dbo.Users(id)` và `dbo.Foods(id)` khi có migration nguồn, nguồn đọc cho D và phiên thật trên Android. Entrypoint production hiện khởi động với health/readiness. Router C1/C2 được gắn trong composition dev. Fixture nằm trong `back_end/dev/`.
+- M6 cần chạy nghiệm thu sau khi tích hợp, lưu kết quả và ảnh màn hình, cập nhật báo cáo. Phạm vi V1 vẫn dùng gợi ý theo quy tắc.
+
+## 2026-11-30 — M4 · Triển khai C3 mua sắm
+
+### Đã triển khai
+
+- Thêm migration `003_create_shopping_lists.ts` cho `ShoppingLists` và `ShoppingItems`. Lưu `computedQty`, `overrideQty`, lượng trước khi đổi, trạng thái, fingerprint và JSON đóng góp theo từng món. Không tạo FK sang `dbo.Foods` vì migration B chưa có trong checkout; quyền đọc vẫn qua chủ sở hữu của `WeeklyPlan`.
+- Thêm `ShoppingService`: đọc và báo `STALE` khi revision nguồn lệch; refresh khóa kế hoạch rồi danh sách, đọc `PlanItems` và snapshot `RecipeVersions` đã ghim, tính bằng decimal, gộp theo `foodId` và đơn vị chuẩn, giữ đơn vị gốc khi thiếu hệ số. Fingerprint chỉ phụ thuộc các đóng góp của dòng. Refresh không tăng revision khi dữ liệu đã đồng bộ và không đổi; thay đổi nguồn/lượng chuyển dòng sang `NEEDS_REVIEW`; dòng hết nhu cầu thành `ARCHIVED`.
+- Nối ba route C3 trong router C2 và composition dev. Lệnh chỉnh lượng/trạng thái kiểm chủ sở hữu, revision list, trạng thái đồng bộ và không cho sửa dòng archived. Cập nhật `expectedListRevision` sau mỗi lần ghi.
+- Thêm trang web `/shopping`, truy vết từng món, lọc trạng thái, chỉnh hoặc xóa override, đánh dấu mua và khóa thao tác khi `STALE`. Có liên kết từ tuần hiện hành sang danh sách của tuần đó.
+- Thêm API/DTO và màn Android để xem danh sách, làm mới từ thực đơn và đánh dấu/bỏ đánh dấu đã mua. Android chỉ cho thao tác khi list đồng bộ.
+- Thêm test số học F-GEN, F-INT và tách đơn vị; mở rộng SQL integration C2 để kiểm trạng thái stale, giữ override, hòa giải `NEEDS_REVIEW`, đóng góp và cách ly người dùng.
+
+### Kiểm tra đã thực hiện trong lượt này
+
+| Lệnh | Kết quả thực tế |
+| --- | --- |
+| `git diff --check` | Đạt; Git chỉ cảnh báo line ending CRLF của một số tệp Android đã có thay đổi từ trước. |
+| `node --check` trên các tệp backend/test TypeScript mới và đã sửa | Đạt kiểm tra cú pháp cho migration, service, route và test. |
+| PowerShell `[xml]` trên navigation/layout/strings Android liên quan | Đạt phân tích cú pháp XML. |
+| `pnpm install --frozen-lockfile --trust-lockfile --store-dir .pnpm-store` | Đạt với pnpm 12.23.0; cài dependency theo lockfile. Runtime hiện là Node 26.13.1, repo yêu cầu Node 24.x. |
+| `pnpm typecheck` | Đạt backend và web sau khi sửa TS1294 ở constructor `ShoppingService`. |
+| `pnpm build` | Đạt backend và web; Vite 8.4.0 tạo bundle production. |
+| `pnpm test` | Đạt 14/14, gồm F-GEN/F-INT và tách đơn vị C3. |
+| `pnpm test:sql` | Không đạt 0/3: không có `back_end/.env.test`, thiếu `DB_HOST`; không có Docker/Podman/SQL Server cục bộ và 127.0.0.1:1433 không lắng nghe. Không có database test riêng để chạy integration. |
+| Android `:app:assembleDebug` qua Gradle Wrapper 9.8.2 | Lần đầu chưa build được do thiếu SDK. Đã cài SDK Platform 37.0/Build Tools trong thư mục tạm và build thành công từ bản sao mã nguồn ASCII bằng Java 25; APK debug được `apksigner verify` xác nhận dùng APK Signature Scheme v2. Chưa có xác minh chạy trên thiết bị. |
+| Lệnh lint | Workspace chưa khai báo script lint. |
+
+### File tạo/chỉnh sửa thuộc phần M4
+
+- Backend: `back_end/db/migrations/003_create_shopping_lists.ts`; `back_end/src/modules/shopping/shopping-rules.ts`; `back_end/src/modules/shopping/shopping-service.ts`; `back_end/src/modules/weekly-plans/plan-controller.ts`; `back_end/dev/recipe-api.ts`; `back_end/test/shopping-rules.test.ts`; `back_end/test/sql/weekly-plans.test.ts`.
+- Web: `front_end/src/shopping/shopping-page.tsx`; `front_end/src/main.tsx`; `front_end/src/main.css`; `front_end/src/weekly-plans/weekly-plans-page.tsx`.
+- Android: `Android/app/src/main/java/com/winnix/base/data/remote/weeklyplan/WeeklyPlanApi.kt`; `Android/app/src/main/java/com/winnix/base/ui/shopping/ShoppingListFragment.kt`; `Android/app/src/main/java/com/winnix/base/ui/shopping/ShoppingListViewModel.kt`; `Android/app/src/main/java/com/winnix/base/ui/weeklyplan/WeeklyPlanFragment.kt`; `Android/app/src/main/java/com/winnix/base/ui/weeklyplan/WeeklyPlanViewModel.kt`; `Android/app/src/main/java/com/winnix/base/ui/main/MainFragment.kt`; `Android/app/src/main/res/layout/fragment_shopping_list.xml`; `Android/app/src/main/res/layout/fragment_weekly_plan.xml`; `Android/app/src/main/res/layout/item_weekly_plan_day.xml`; `Android/app/src/main/res/layout/fragment_main.xml`; `Android/app/src/main/res/navigation/nav_graph.xml`; `Android/app/src/main/res/values/shopping_strings.xml`; `Android/app/src/main/res/values/weekly_plan_strings.xml`.
+- Hỗ trợ môi trường/tài liệu: `.gitignore` (loại `.gradle/` và `.pnpm-store/` khỏi Git); `docs/PROGRESS.md`. Android SDK, APK và Gradle cache dùng khi kiểm tra nằm trong thư mục tạm ngoài repository.
+
+### Quyết định kỹ thuật mới
+
+- Không có quyết định nhóm mới được xác nhận trong M4; không cập nhật `docs/DECISIONS.md`.
+- Lựa chọn triển khai M4 theo hợp đồng hiện có: danh sách mua dùng `WeeklyPlans.revision` làm `sourceRevision`; refresh khóa kế hoạch trước rồi danh sách; lượng tính và override lưu riêng; chỉ gộp cùng `foodId` khi đơn vị có thể quy đổi; thiếu conversion giữ đơn vị riêng; thay đổi đóng góp chuyển dòng sang `NEEDS_REVIEW`. Migration chưa thêm FK tới `dbo.Foods`, vì migration B không có trong checkout. Đây là lựa chọn triển khai có giới hạn hiện tại, không phải thay đổi hợp đồng nhóm.
+- Để vượt hạn chế đường dẫn Unicode/SDK trên máy, Android build chạy trên bản sao tạm của source tree; không thay đổi thiết lập build trong repo vì lý do môi trường này.
+
+### Kết quả kiểm thử thực tế
+
+| Lệnh/kiểm tra | Kết quả |
+| --- | --- |
+| `pnpm typecheck` | Đạt cho backend và web. |
+| `pnpm build` | Đạt cho backend và web; Vite tạo production bundle. |
+| `pnpm test` | Đạt 14/14 unit test, gồm F-GEN, F-INT và đơn vị C3. |
+| `pnpm test:sql` | 0/3 chạy được. Cả ba test dừng ở bước đọc config do thiếu `DB_HOST` (`back_end/.env.test` không tồn tại); chưa chạy assertion/migration trên SQL Server. Máy không có SQL Server service, Docker/Podman, WSL hoặc listener `127.0.0.1:1433`. Đây là thiếu môi trường, chưa xác định là lỗi assertion của test. |
+| Android `:app:assembleDebug` (Gradle Wrapper 9.8.2) | `BUILD SUCCESSFUL`; SDK Platform 37.0. APK debug trong thư mục tạm được `apksigner verify --verbose` xác minh: 1 signer, APK Signature Scheme v2. Dùng Java `25.0.5.1`, chưa dùng đúng JDK 17 và chưa cài/chạy APK trên thiết bị/emulator. |
+| `git diff --check` | Đạt; có cảnh báo Git về LF/CRLF trên ba tệp Android đã sửa (`MainFragment.kt`, `fragment_main.xml`, `nav_graph.xml`). |
+| Lint | Chưa chạy: workspace không khai báo script lint. |
+
+Các lệnh pnpm chạy với Node `26.13.1`; `package.json` yêu cầu Node `24.x`, pnpm phát cảnh báo unsupported engine. Trước đây `node --check` với các tệp backend/test liên quan và PowerShell XML parse các tài nguyên Android đều đạt.
+
+### Lỗi chưa xử lý và blocker
+
+- Chưa có SQL Server 2022 Developer cùng database test riêng `NutriMateTest`; không thể xác minh migration C3, rollback/concurrency và các ca SQL integration. Không tạo `.env.test` giả và không dùng DB development/production thay cho DB test.
+- Chưa chạy API/UI end-to-end cho luồng mua sắm trên SQL Server; UI acceptance của M4 vì vậy chưa được xác nhận đầy đủ.
+- APK đã build nhưng chưa có bằng chứng chạy trên thiết bị/emulator. Build được xác minh với Java 25 thay vì JDK 17; cần lặp lại bằng toolchain dự án nếu môi trường kế tiếp có sẵn.
+- Mismatch Node 26/24 là cảnh báo môi trường; typecheck/build/unit test vẫn đạt trên Node 26, nhưng nên lặp lại trên Node 24.
+
+### Công việc còn dang dở và nhiệm vụ phiên tiếp theo
+
+1. Giữ phạm vi tại M4. Kiểm tra trạng thái repo và tài liệu; không xóa/ghi đè các thay đổi đang có. Khi mở phiên mới, đọc phần bàn giao này cùng `AGENTS.md`, `docs/PROJECT_CONTEXT.md`, `docs/DECISIONS.md`, `docs/IMPLEMENTATION_PLAN.md` và các mục C3/acceptance 20–21, 23–29 trong `docs/SPEC_C_V2.md`.
+2. Chuẩn bị SQL Server 2022 Developer và database riêng, sạch `NutriMateTest`; tạo `back_end/.env.test` cục bộ theo `back_end/.env.test.example` (file này bị ignore, không commit secret), rồi chạy `pnpm test:sql`. Ghi kết quả migration, test và cleanup thật vào đây.
+3. Nếu SQL suite đạt, chạy API/UI end-to-end trên DB test, đặc biệt refresh, giữ override/PURCHASED khi nguồn không đổi, `NEEDS_REVIEW` khi nguồn đổi, `STALE`/revision race và cách ly hai người dùng. Chạy APK trên emulator/thiết bị nếu có; dùng Node 24 và JDK 17 nếu môi trường hỗ trợ.
+4. Sửa lỗi phát hiện, chạy lại typecheck/build/unit/SQL test và `git diff --check`; cập nhật trạng thái M4 theo bằng chứng. Nếu vẫn không thể có SQL Server hoặc môi trường thiết bị, giữ trạng thái M4 chưa nghiệm thu và báo blocker cụ thể.
+5. Người dùng đã chỉ đạo mới nhất: hoàn thành M4 thì dừng, **không làm M5**. Vì vậy dù M4 đạt sau này, không bắt đầu M5 nếu chưa có chỉ đạo mới.
+
+Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra typecheck/build/unit/APK đạt nhưng **chưa hoàn tất nghiệm thu** do blocker SQL/API/UI nêu trên. M5 chưa bắt đầu. Worktree còn các thay đổi/untracked khác ngoài danh sách M4 (bao gồm `agent.md` bị xóa và các tệp của workspace); phiên tiếp theo phải giữ nguyên, rà lại `git status` trước khi sửa.
+
+## 2026-11-30 — M4 · Tiếp tục kiểm chứng và sửa lỗi C3
+
+### Phạm vi và thay đổi
+
+- Đã đọc `AGENTS.md`, bốn tài liệu ngữ cảnh, các mục C3 và acceptance trong `SPEC_C_V2.md`; kiểm tra cấu trúc repo và Git trước khi sửa. Giữ các thay đổi có sẵn, gồm trạng thái xóa `agent.md`. Tiếp tục M4, không bắt đầu M5, không thay đổi hợp đồng A/B/D hoặc `DECISIONS.md`.
+- Tái hiện lỗi làm tròn: ba đóng góp `1 / 3` trước đây cho tổng `0.999999`. Tách `deriveShoppingGroups` và `reconcileShoppingItem` thành hàm thuần mà `ShoppingService` dùng trực tiếp. Cộng bằng decimal trước khi làm tròn tổng về 6 chữ số; ca này hiện trả `1.000000`. Giữ số lượng đóng góp hiển thị ở scale 6, nên tổng các số đã làm tròn để hiển thị có thể lệch tổng được tính chính xác ở chữ số cuối.
+- Bổ sung test chạy trên thuật toán thật cho F-GEN 21 món → 3 nhóm × 3.150 g, F-INT 3 → 4 quả, `150 g + 0,2 kg`, đơn vị thiếu conversion, giới hạn decimal, fingerprint ổn định khi đổi thứ tự hoặc món không liên quan, thay nguồn cùng lượng và trạng thái `NEEDS_REVIEW`/khôi phục. Chuẩn hóa ID danh sách sang chữ thường khi đọc và refresh.
+- Sửa web mua sắm: thông báo lỗi cập nhật không bị xóa khi tự tải lại; có loading, 401, lỗi mạng và retry; hủy/bỏ phản hồi tải cũ khi chuyển tuần; cảnh báo dòng archived ngay ở bộ lọc mặc định; đếm số món riêng và dùng ingredientId để tránh trùng React key; nhập override đến 6 chữ số thập phân.
+- Mở rộng SQL suite C2/C3: refresh không đổi không tăng revision, giữ PURCHASED/override, review bắt buộc, validation, hai chỉnh cùng revision, cạnh tranh refresh/chỉnh lượng, cách ly hai tài khoản, revision kế hoạch cũ, gom g/kg, đổi nguyên liệu không liên quan, archive/restore và rollback list/item khi trigger chủ động gây lỗi. **Các assertion SQL mới chưa chạy được** vì thiếu môi trường bên dưới.
+
+### File thay đổi trong lượt này
+
+- `back_end/src/modules/shopping/shopping-rules.ts`, `back_end/src/modules/shopping/shopping-service.ts`.
+- `back_end/test/shopping-rules.test.ts`, `back_end/test/sql/weekly-plans.test.ts`.
+- `front_end/src/shopping/shopping-page.tsx`.
+- `README.md`, `docs/PROGRESS.md`; log và ảnh trong `docs/evidence/m4-2026-11-30/`.
+
+### Kết quả thực chạy
+
+| Kiểm tra | Kết quả thực tế |
+| --- | --- |
+| Runtime | Tải Node `24.21.0` vào thư mục tạm, so SHA-256 với `SHASUMS256.txt` từ nodejs.org trước khi giải nén. Dùng pnpm `12.23.0` đã có trong thư mục công cụ tạm. Không đổi runtime toàn máy hoặc lockfile. |
+| `pnpm typecheck`, `pnpm build` | Đạt backend và web trên Node 24.21.0. |
+| `pnpm test` | Đạt **18/18**; trong đó 7 test C3. [Log kiểm tra](evidence/m4-2026-11-30/checks.log). |
+| Chrome + Vite + Playwright, API intercept bằng dữ liệu tổng hợp | Đạt 6 nhóm UI smoke: review/override đến 6 chữ số, giữ lỗi 422, 409 và khóa STALE/refresh, archived và bố cục 390 px, 401/lỗi mạng/retry, phản hồi tuần cũ không ghi đè tuần mới. Không phát hiện lỗi runtime/React key. Đây là kiểm tra giao diện với API giả lập, **không thay thế API/UI E2E trên SQL Server**. [Log UI](evidence/m4-2026-11-30/ui-smoke.log), [ảnh 390 px](evidence/m4-2026-11-30/shopping-mobile-api-fixture.png). Script chạy trong `%TEMP%/nutrimate-c3-ui/shopping-smoke.mjs`; Playwright chỉ cài trong thư mục tạm, không thêm dependency vào workspace. |
+| `pnpm test:sql` | Thất bại khi khởi tạo config: **0/3**, thiếu `DB_HOST` do `back_end/.env.test` chưa tồn tại. Chưa kết nối DB, chưa chạy migration/assertion/rollback trong lượt này. [Log blocker](evidence/m4-2026-11-30/sql-blocker.log). |
+| Android `gradlew.bat :app:assembleDebug --no-daemon --console=plain` | **BUILD SUCCESSFUL**, dùng Temurin `17.0.21.1`, SDK Platform 37, Gradle Wrapper 9.8.2. Build từ bản sao source ASCII mới trong `%TEMP%/nutrimate-c3-jdk17-4c8a383751d34b20aeee52480dc3f61e`. Có cảnh báo deprecation/cấu hình Android sẵn có. Không sửa source hoặc cấu hình Android trong repository. |
+| `apksigner verify --verbose app-debug.apk` | Đạt; 1 signer, APK Signature Scheme v2. SHA-256 APK: `25b352eda2b7f1c41f801f70171061c9f02564bd3a80cdf43a1c14716254e1fc`. APK trong `app/build/outputs/apk/debug/` của bản sao tạm nêu trên. |
+| `adb devices` | Không có thiết bị/emulator. Chưa cài/chạy APK hoặc xác minh phiên Bearer. ADB daemon và Vite tạm được dừng sau kiểm tra. |
+| `git diff --check` | Đạt; Git cảnh báo LF/CRLF ở ba tệp Android đã thay đổi trước lượt này. |
+
+### Blocker và bước tiếp theo
+
+- Máy chưa có SQL Server engine/service, Docker/Podman hoặc WSL hoạt động; không có listener ở `127.0.0.1:1433`. Thư mục Microsoft SQL Server hiện chỉ có log bootstrap installer; không phải server đã cài. Không có `.env.test` hoặc cấu hình DB được cấp. Không tạo cấu hình giả hay dùng DB dev/production để thay cho DB test.
+- Các hạn chế runtime Node 26/JDK 25 của lượt trước đã được kiểm tra lại bằng Node 24/JDK 17. M4 **vẫn chưa nghiệm thu**: còn SQL integration, API/UI E2E trên SQL và chạy app trên thiết bị. UI smoke dùng API giả lập chỉ xác minh hành vi giao diện.
+- Bước tiếp theo: cấp SQL Server 2022 Developer và DB riêng sạch `NutriMateTest`, cấu hình cục bộ `back_end/.env.test` theo mẫu rồi chạy `pnpm test:sql`; sửa các lỗi thực tế nếu có. Sau đó chạy luồng UI trên API/SQL thật, lưu bằng chứng và xác minh app trên thiết bị khi có môi trường. Chỉ đánh dấu M4 hoàn tất khi đủ bằng chứng; tiếp tục giữ M5 chưa bắt đầu.
+
+## 2026-11-30 — Chuyển toàn bộ backend C1–C3 sang MySQL
+
+### Yêu cầu đã xác nhận và phạm vi
+
+- Người dùng yêu cầu “chuyển tất cả sang sử dụng mysql”. Đây là xác nhận thay nền tảng SQL Server trước đây; đã cập nhật `DECISIONS.md`, tài liệu ngữ cảnh, kế hoạch, đặc tả Markdown và README theo MySQL. Các PDF và nhật ký trước giữ nguyên làm nguồn lịch sử.
+- Chuyển toàn bộ phần backend hiện có, migration, test SQL, cấu hình môi trường, dependency và Compose. Web/Android tiếp tục gọi cùng REST API; không thay đổi nghiệp vụ, payload hoặc tự tạo/sửa bảng của A/B/D. Không triển khai M5.
+- Phạm vi dữ liệu là database MySQL mới để phát triển/kiểm chứng. Không có nguồn dữ liệu SQL Server thật được cung cấp để xuất/nhập; không tuyên bố đã chuyển dữ liệu cũ. Service MySQL80 có sẵn trên cổng 3306 và dữ liệu của người dùng không bị chỉnh sửa; kiểm tra dùng instance riêng trên loopback cổng 3307 với data directory trong `%TEMP%`.
+
+### Hiện thực
+
+- Knex chuyển sang `client: 'mysql2'`, ghim `mysql2` `3.24.6`; bỏ Tedious và 62 snapshot dependency không còn dùng khỏi lockfile. Knex vẫn khai báo Tedious như một optional peer trong metadata gốc, nhưng không còn cài/nối driver đó. `pnpm install --frozen-lockfile` xác minh supply-chain policy và cài thành công graph mới.
+- Kết nối giữ DECIMAL dạng chuỗi (`decimalNumbers=false`), DATE dạng ngày thuần, DATETIME đọc UTC, Unicode `utf8mb4`. Pool đặt session UTC, `READ COMMITTED`, strict SQL mode và collation `utf8mb4_0900_as_cs`. Handshake dùng charset `utf8mb4`, sau đó đặt collation session để tránh lỗi mã collation lớn hơn giới hạn handshake của driver. TLS production bật xác minh CA và hostname; cấu hình được unit test, chưa kiểm chứng với chứng chỉ production thật.
+- Ba migration C và migration kiểm chứng chuyển sang InnoDB, `CHAR(36)`, `DATETIME(3)`, `DECIMAL(18,6)`, `VARCHAR`/`LONGTEXT`, FK không có tiền tố `dbo` và CHECK theo MySQL. JSON snapshot/phản hồi dùng LONGTEXT để tránh giới hạn 64 KiB của TEXT. Tắt transaction ở migration vì MySQL DDL implicit commit; rollback schema thực hiện bằng `down`. Các giao dịch DML nghiệp vụ vẫn nguyên tử.
+- Thay SQL đặc thù bằng `CAST`, `JSON_EXTRACT`, timestamp UTC và `FOR SHARE`/`FOR UPDATE`. Giữ thứ tự khóa plan → item/history → shopping. Tìm kiếm tên dùng bindings, `LOWER` và escape `!` để giữ tìm kiếm tiếng Việt không phân biệt hoa/thường và coi `%`, `_`, `!`, dấu gạch chéo, payload SQL như ký tự thường.
+- Idempotency C1/C2 reserve khóa bằng upsert không đổi payload, đọc response dưới khóa rồi lưu kết quả trong cùng transaction. `PlanRequests.responseJson` nullable trong lúc reserve chưa commit. Hai request khác ID cùng tuần bị chặn bởi unique key và trả `409 WEEK_ALREADY_EXISTS`. Deadlock InnoDB chỉ retry toàn bộ transaction tối đa 3 lần; không retry validation, duplicate-key, timeout hoặc lỗi kết nối không rõ kết quả.
+- Cập nhật `db:setup:local` tạo database bằng MySQL, `.env*.example` dùng cổng 3306/`DB_SSL`; Compose dùng MySQL 8.4 và volume `mysql-data`. Đây là volume mới, không chuyển hoặc xóa volume DB cũ.
+
+### File thay đổi
+
+- Cấu hình/dependency: `back_end/package.json`, `pnpm-lock.yaml`, `compose.yaml`, `back_end/.env.example`, `back_end/.env.test.example`, `back_end/src/config.ts`, `back_end/src/server.ts`, `back_end/db/setup-local.ts`.
+- Dữ liệu/nghiệp vụ C: `back_end/src/db/decimal-columns.ts`, thêm `back_end/src/db/transaction.ts`; `back_end/src/modules/recipes/recipe-repository.ts`, `back_end/src/modules/weekly-plans/plan-repository.ts`, `back_end/src/modules/shopping/shopping-service.ts`; ba file trong `back_end/db/migrations/`.
+- Test: `back_end/test/config.test.ts`, thêm `back_end/test/transaction.test.ts`, ba suite trong `back_end/test/sql/` và `back_end/test/sql/migrations/001_m1_quantities.ts`.
+- Tài liệu: `README.md`, `docs/DECISIONS.md`, `docs/PROJECT_CONTEXT.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/SPEC_C_V2.md`, `docs/PROGRESS.md`; log/ảnh mới ở `docs/evidence/mysql-2026-11-30/`.
+
+### Kết quả thực chạy
+
+| Lệnh/kiểm tra | Kết quả |
+| --- | --- |
+| Môi trường | Windows x64, Node `24.21.0`, pnpm `12.23.0`, Knex `3.3.0`, MySQL2 `3.24.6`, MySQL Community Server `8.0.46`, instance riêng cổng 3307. |
+| `pnpm install --frozen-lockfile --store-dir .pnpm-store` | Đạt; policy kiểm chứng 160/160 package; graph không còn nối Tedious. Không nâng các dependency khác của web/backend. |
+| `pnpm typecheck`, `pnpm build` | Đạt cả backend và web. [Log](evidence/mysql-2026-11-30/typecheck-build.log). |
+| `pnpm test` | **20/20 đạt**, gồm hai test mới về retry deadlock và không retry lỗi có kết quả ghi không chắc chắn. [Log](evidence/mysql-2026-11-30/unit.log). |
+| `pnpm test:sql` | **3/3 đạt trên MySQL thật**: M1 bindings/decimal tối đa/strict overflow/UTC/isolation/migration/seed/DML rollback; C1 quyền hai tài khoản, Unicode/literal search, replay đồng thời, snapshot; C2/C3 lịch sử, reserve idempotency đồng thời, stale source, refresh/edit race, plan/refresh race, override, archive/restore và rollback khi trigger gây lỗi. [Log SQL](evidence/mysql-2026-11-30/mysql-integration.log). Hai dòng `Unhandled request error: Error` là hai ca cố ý gây lỗi trigger để xác minh HTTP 500 và rollback. |
+| `pnpm db:setup:local` | Đạt trên instance riêng; giữ nguyên database đã có. |
+| `pnpm db:migrate` và chạy lại | Lần đầu áp dụng 3 migration; chạy lại áp dụng 0, không tạo lại schema. [Log chạy lại](evidence/mysql-2026-11-30/migration-repeat.log). |
+| `pnpm db:seed:c2-demo` hai lần | Cả hai lần đạt; không tạo trùng ba công thức mẫu. |
+| Chrome + Vite + API + MySQL | **5 nhóm E2E đạt**, không intercept/mock HTTP: đăng nhập demo, gợi ý và lưu 21 món; refresh/override/PURCHASED và giữ revision khi không đổi; đổi số phần → STALE → NEEDS_REVIEW → xóa override; hiển thị 390 px; U2 đọc/sửa U1 trả 404 và tìm công thức tiếng Việt. Dữ liệu A/B vẫn là adapter dev theo phạm vi hiện hành. [Log E2E](evidence/mysql-2026-11-30/web-e2e.log), [ảnh mobile](evidence/mysql-2026-11-30/shopping-mobile.png). |
+| Compose | Kiểm tra cú pháp YAML. Chưa chạy container MySQL 8.4 vì máy không có Docker; bản DB đã chạy kiểm chứng là MySQL 8.0.46. |
+| Schema và dọn môi trường | Xác minh không còn bảng ứng dụng C1–C3 trong DB test sau `down`; lưu kiểu cột/engine/collation của DB dev ở [schema](evidence/mysql-2026-11-30/database-schema.json). Dừng instance thử và chuyển cấu hình tạm ra ngoài repo; service MySQL80 cổng 3306 vẫn Running. [Log](evidence/mysql-2026-11-30/environment-cleanup.log). |
+| `git diff --check` | Đạt; chỉ có cảnh báo LF/CRLF ở ba tệp Android đã thay đổi từ trước. Các thay đổi/untracked có sẵn được giữ nguyên. |
+| Android | Không sửa mã Android vì REST contract giữ nguyên. Build JDK 17 và chữ ký ở lượt trước còn là bằng chứng build; lượt này không chạy lại APK/thiết bị. |
+
+### Giới hạn và bàn giao
+
+- Blocker thiếu SQL Server của M4 đã được thay bằng kết quả SQL/API/UI thật trên MySQL. Còn thiếu xác minh Android trên thiết bị với phiên thật và adapter/migration A/B/D cho M5. Không đánh dấu nghiệm thu toàn bộ M4 hoặc bắt đầu M5 trong lượt chuyển nền tảng này.
+- Chuẩn FK liên mô-đun mới là `CHAR(36)` cùng charset/collation, database chọn qua `DB_NAME`; cần A/B triển khai theo `DECISIONS.md`. Không chạy migration MySQL này lên database SQL Server cũ.
+- Cấu hình `.env`/`.env.test` chứa mật khẩu ngẫu nhiên chỉ phục vụ instance kiểm chứng, bị ignore và không được lưu vào Git/log. Khi dọn môi trường, bản cấu hình kiểm chứng được giữ ngoài repo trong data directory tạm; tệp env tạm trong repo chỉ được xóa nếu nội dung vẫn đúng bản đã tạo. Để dùng MySQL đang có, tạo cấu hình từ `.env*.example` với tài khoản được cấp.
+- API, Vite và instance MySQL kiểm chứng được dừng sau khi kiểm tra; không dừng hoặc thay cấu hình service MySQL80 của người dùng. Các log cũ trước lượt chuyển vẫn giữ nguyên ngày và nội dung để tránh ghi lại lịch sử sai.
+
+## 2026-11-30 — M4 · Kiểm tra điều kiện chạy Android
+
+- Đọc lại hướng dẫn repo, snapshot tiến độ, kế hoạch, quyết định và các mục C3/kiểm thử/REST trong đặc tả. Rà cấu trúc Android và trạng thái Git; giữ nguyên mọi thay đổi code hiện có.
+- Kiểm tra môi trường bằng `Get-Command adb`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` và `%LOCALAPPDATA%\Android\Sdk`: không tìm thấy `adb`, biến SDK hoặc SDK tại vị trí mặc định. Không thể chạy `adb devices`, cài APK, hoặc kiểm tra trên emulator/thiết bị trong môi trường hiện tại.
+- Rà `Android/app/build.gradle.kts` và `NetworkModule.kt`: `BASE_URL` vẫn là `https://api.example.com/`; chưa có cấu hình/interceptor `Authorization: Bearer`. `WeeklyPlanApi` và màn hình C2/C3 đã có các lệnh đọc/làm mới/đánh dấu mua, nhưng xác minh với phiên thật cần URL API và adapter phiên của A. Không tự đặt URL/token giả hoặc bật adapter mock cho production.
+- Kiểm tra `back_end/.env.test`: không tồn tại. Dịch vụ `MySQL80` đang chạy, nhưng không có cấu hình DB test riêng được cấp; không chạy SQL suite lên database không xác định. Không chạy build Android vì SDK chưa được cấu hình.
+- **Kết quả:** M4 vẫn chưa nghiệm thu; blocker là thiếu SDK/thiết bị, API base URL và phiên Bearer thật. M5 vẫn chờ migration/adapter A/B và nguồn đọc D; không có thay đổi hợp đồng hay bảng liên mô-đun nào được thực hiện. Tiếp tục từ đây khi các điều kiện đó sẵn sàng.
+- Kiểm tra tài liệu: `git diff --check` không báo lỗi whitespace; Git chỉ in cảnh báo LF/CRLF trên ba tệp Android đã sửa sẵn trước đó.
+
+## 2026-11-30 — M4–M6 · Triển khai không chạy test
+
+### Chỉ đạo và phạm vi
+
+- Người dùng yêu cầu hoàn thiện M4 rồi triển khai cả M5/M6, bỏ qua giai đoạn test; thay chỉ đạo dừng tại M4. Giữ quyền sở hữu C1–C3 và hợp đồng V1; không tự triển khai auth, hồ sơ, Foods hay nhật ký của A/B/D.
+- **M4:** bổ sung cấu hình HTTPS origin bằng Gradle property, `ApiSession` giữ Bearer trong bộ nhớ cho A cấp/thu hồi; interceptor chỉ gắn token cùng origin API, xóa phiên hiện hành khi 401 và không log body/header phiên. Request mua sắm chuyển sang ViewModel/SavedStateHandle; giữ qua tái tạo view, khóa gửi đồng thời, có retry/401/409 và không tự replay write. Hiển thị lượng cũ/mới, xác nhận NEEDS_REVIEW về PENDING hoặc PURCHASED, lượng tới 6 số lẻ và số dòng archived.
+- **M5:** thêm `createMemberCModule` nhận đầy đủ adapter thật, ghép C1/C2/C3 sau auth và write protection; xuất reader có validation cho B/D. Loader production nhận module ESM `createAdapters(database)` và hook `connectMemberC(readers)`; thiếu cấu hình/adapter bắt buộc sẽ dừng khởi động. Web có hook cấp header CSRF mỗi write. Chuẩn bị FK Users/Foods riêng ngoài thư mục migration standalone, kiểm tra kiểu/collation/unique/orphan và bảo toàn lịch sử bằng RESTRICT. Chưa áp dụng FK trên database nào.
+- **M6:** tạo `INTEGRATION_HANDOFF.md`, cập nhật README, kế hoạch, quyết định được người dùng xác nhận và snapshot tiến độ. Tài liệu có cách ghép auth/readers/writer, transaction xác nhận B, dữ liệu lịch sử D, FK, cấu hình Android, triển khai và giới hạn nghiệm thu.
+
+### File tạo/sửa trong lượt này
+
+- Android: `app/build.gradle.kts`, `app/src/main/java/com/winnix/base/app/di/NetworkModule.kt`, thêm `data/remote/weeklyplan/ApiSession.kt`, sửa `WeeklyPlanApi.kt`, `ui/shopping/ShoppingListViewModel.kt`, `ShoppingListFragment.kt`, `res/layout/fragment_shopping_list.xml`, `res/values/shopping_strings.xml`.
+- Backend: thêm `src/integration/member-c.ts`, `src/integration/load-api.ts`, `db/integration/member-c-foreign-keys.ts`; sửa `src/main.ts`, `src/server.ts`, `src/auth.ts`, `.env.example`.
+- Web: `front_end/src/recipes/api.ts`.
+- Tài liệu: `docs/INTEGRATION_HANDOFF.md`, `docs/DECISIONS.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, `README.md`. Giữ nguyên các thay đổi/untracked có sẵn, gồm `agent.md` bị xóa.
+
+### Lệnh và kết quả thực tế
+
+| Lệnh | Kết quả |
+| --- | --- |
+| Backend: `node node_modules/typescript/bin/tsc -p tsconfig.build.json` | Exit 0, biên dịch cả source và mã FK opt-in. Chạy lại sau khi hoàn thiện facade B/D vẫn exit 0. |
+| Web: `node node_modules/typescript/bin/tsc --noEmit` rồi `node node_modules/vite/bin/vite.js build` | Exit 0, Vite 8.4.0 tạo bundle production (32 modules). |
+| `node --version` | `v26.13.1`; chưa biên dịch lại bằng Node 24 chuẩn dự án trong lượt này. |
+| `git diff --check` | Exit 0 cho tracked diff; cảnh báo LF/CRLF ở các tệp Android. Phần lớn source workspace vẫn untracked như ban đầu. |
+| Unit/SQL/UI/E2E/thiết bị | **Không chạy theo yêu cầu người dùng.** Không tạo kết quả pass/fail mới. |
+| Android build / migration / API production | Chưa chạy: Android SDK chưa cấu hình; không có module adapter thật hoặc cấu hình DB tích hợp. Không có APK mới. |
+
+### Trạng thái và phần còn lại
+
+- Phần C đã có mã bổ sung M4, bộ ghép M5 và hồ sơ bàn giao M6. Không tuyên bố tích hợp toàn hệ thống hoặc nghiệm thu hoàn tất: checkout chưa có middleware/adapter/migration thật của A/B và điểm gọi của D. Không dùng fixture để thay thế các phần thiếu trong production.
+- Cần chủ sở hữu cung cấp `MemberCAdapters`, bảng `Users`/`Foods` đúng chuẩn và kết nối B/D; A ghép auth web/Android, URL HTTPS và login/restore/logout với `ApiSession`. Sau đó mới có thể vận hành bằng dữ liệu thật. Những phụ thuộc này không được giải quyết bằng việc bỏ qua test.
+- Mã Android và FK mới chưa được thực thi, và kết quả build TypeScript không chứng minh hành vi auth/transaction/E2E. Các log test trước đó được giữ nguyên, không áp dụng làm bằng chứng nghiệm thu cho thay đổi mới.
+
+## 2026-11-30 — Rà soát xung đột code và tài liệu
+
+- Yêu cầu: kiểm tra code và docs để tìm nội dung xung đột. Đã đọc hướng dẫn/ngữ cảnh, rà source backend/web/Android C, config và migration, khai báo test cùng toàn bộ Markdown trong docs. Trích chữ hai PDF gốc bằng pypdf; render và xem sơ đồ C.9/C.10 bằng pypdfium2 để đối chiếu mô hình. Không thay đổi PDF hoặc nhật ký bằng chứng cũ.
+- Phát hiện: 11 điểm (7 P2 liên quan chức năng/hợp đồng, 4 P3 lệch tài liệu). Chi tiết nguồn, tình huống và đề xuất nằm trong `CONSISTENCY_REVIEW.md`. Các vấn đề chính: query week rỗng, nguồn công thức đọc ngoài transaction, mất dấu PURCHASED khi archive, mất input khi 422, phản hồi mutation cũ chưa được chặn, shape reader D và ví dụ REST sai kiểu decimal.
+- Chỉ tạo `docs/CONSISTENCY_REVIEW.md` và cập nhật `docs/PROGRESS.md`. Chưa sửa code hoặc đổi hợp đồng A/B/D. Các hướng sửa cần thay hợp đồng được ghi dưới dạng đề xuất.
+- Công cụ thực dùng: git status/diff, rg/Get-Content, pypdf để trích chữ 31/63 trang và pypdfium2 render hai trang sơ đồ C. Thử import PyMuPDF không có module fitz, đã dùng các thư viện PDF khác có sẵn; không cài thêm dependency.
+- Không chạy test, build, API hoặc migration trong lượt này. Tình huống lỗi là kết luận từ đọc tĩnh, không ghi pass/fail hoặc tuyên bố đã tái hiện runtime. Việc tiếp theo: xử lý các phát hiện theo thứ tự được ghi trong báo cáo khi có yêu cầu sửa.
+
+## 2026-11-30 — Tái hiện runtime và sửa R01–R12
+
+### Yêu cầu và xác nhận
+
+- Người dùng yêu cầu tái hiện runtime và sửa bug/xung đột. Sau khi được hỏi theo AGENTS.md, người dùng xác nhận bổ sung `FoodReader.get(userId, foodId, trx?)`; adapter B phải đọc/khóa nguồn và quyền trong transaction được cấp đến commit. Đã ghi xác nhận vào DECISIONS.md. Giữ phạm vi C, không thêm/sửa bảng hoặc nghiệp vụ A/B/D.
+- Đã kiểm tra Git/ngữ cảnh trước khi sửa và giữ các thay đổi/untracked có sẵn. Tìm thấy Node 24, SDK 37 và JDK 17 dùng được, dù SDK/adb không có trong PATH của các lượt trước. Không tiếp tục dùng nhận định “không có SDK” làm blocker build.
+
+### Tái hiện trước sửa
+
+- Chrome → API development → MySQL riêng: /shopping mặc định trả 422; draft override sai bị mất sau 422; response refresh/update tuần A được trì hoãn làm tuần B hiện lượng 111 của A thay vì 222. Không dùng payload HTTP giả lập.
+- SQL hồi quy trên schema sạch: R02 không nhận trx trong FoodReader.get; R03 không có dấu PURCHASED trước archive. R06/R07 chạy HTTP/facade xác nhận shape lồng plan và decimal bắt buộc string để sửa tài liệu đúng mã đang dùng.
+- Android build phát hiện thêm R12: Gradle Kotlin DSL báo Unresolved reference net ở `java.net.URI(...)`.
+
+### Sửa code và tài liệu
+
+- C1: FoodReader nhận trx tùy chọn; service truyền prepare callback vào transaction repository, tính lại snapshot/kiểm sourceToken và ghi trong cùng transaction. Create giữ reserve idempotency trước prepare; update khóa/revision trước prepare. Preview vẫn chỉ đọc. Adapter demo có nguồn bất biến; adapter B thật phải triển khai khóa theo hợp đồng mới.
+- C3: migration `004_preserve_archived_shopping_snapshot.ts` thêm LONGTEXT nullable; lưu status, lượng tính/chỉnh/mua và contributions trước archive. Refresh không đổi giữ snapshot; restore vẫn NEEDS_REVIEW. Không bịa dữ liệu cho archive cũ. Web và DTO/UI Android hiển thị snapshot cũ, lượng tới 6 số lẻ.
+- Web: bỏ week query khi rỗng; state mua sắm tách theo key tuần, callback sau unmount bị bỏ qua; giữ draft số lượng ở trang, 422 không tải lại/xóa form. Các lỗi có kết quả ghi chưa chắc chắn vẫn tải lại nguồn, không tự replay write.
+- Reader D: thêm type PlanReadResult, giữ nguyên shape REST/facade và ghi rõ revision hiện hành/snapshot trong spec/handoff. Sửa decimal trong ví dụ, route web, schema/index, quyết định V1 và phạm vi dev/test.
+- Android: import java.net.URI và dùng URI(...), sửa lỗi script Gradle; build lại thành công. Không sửa mã A/B/D hoặc bật HTTP/mock ở production.
+
+### File sửa/thêm
+
+- Backend: `src/modules/recipes/{food-reader,recipe-nutrition,recipe-service,recipe-repository}.ts`, `src/modules/shopping/shopping-service.ts`, `src/modules/weekly-plans/plan-service.ts`; thêm `db/migrations/004_preserve_archived_shopping_snapshot.ts` và `test/sql/regressions.test.ts`.
+- Web: `front_end/src/shopping/shopping-page.tsx`; thêm `front_end/scripts/shopping-regressions.mjs`.
+- Android: `app/build.gradle.kts`, `data/remote/weeklyplan/WeeklyPlanApi.kt`, `ui/shopping/ShoppingListFragment.kt`, `res/values/shopping_strings.xml`.
+- Tài liệu: README, PROJECT_CONTEXT, DECISIONS, SPEC_C_V2, IMPLEMENTATION_PLAN, INTEGRATION_HANDOFF, CONSISTENCY_REVIEW, PROGRESS và `docs/evidence/runtime-fixes-2026-11-30/`. Không thay PDF hoặc log lịch sử.
+
+### Kiểm chứng thực chạy
+
+| Lệnh/kiểm tra | Kết quả |
+| --- | --- |
+| Node 24.21.0, pnpm 12.23.0 | Dùng công cụ tạm đã có. Vài lần gọi pnpm ban đầu lỗi đường dẫn launcher/PATH; đã dùng pnpm.mjs và đưa .bin/Node 24 vào PATH của tiến trình kiểm tra. Không đổi PATH toàn máy. |
+| `node --test --test-isolation=none "back_end/test/*.test.ts"` | 20/20 đạt. |
+| `node --env-file=<tmp>/test.env --test --test-isolation=none "back_end/test/sql/*.test.ts"` | 8/8 đạt trên MySQL 8.0.46 riêng cổng 3308, 4 tệp SQL. Ca hồi quy C1 xác minh writer nguồn bị chặn đến commit và tạo/sửa đều nhận trx; C3 archive/restore và no-op refresh đạt. Hai lỗi trigger in log là cố ý để xác minh rollback. |
+| `pnpm typecheck`, `pnpm build` | Đạt backend/web trên Node 24. |
+| `node front_end/scripts/shopping-regressions.mjs` với EXPECT_FIXED=true | 6 nhóm đạt: route cũ/route đúng, tuần mặc định HTTP 200, giữ input sau 422, hai race giữ tuần mới, archive UI có dấu mua/đóng góp và 6 số lẻ. Đã xem ảnh shopping-after.png. |
+| `gradlew.bat :app:assembleDebug :app:testDebugUnitTest --no-daemon --console=plain` | BUILD SUCCESSFUL từ bản sao ASCII `%TEMP%/nutrimate-runtime-android-5bb92c7ed60b497d973049536bf7a039`, Temurin 17.0.21, SDK 37. XML kết quả: 12 test hiện có, 0 failure. Có cảnh báo Gradle/sourceSets và native strip không chặn build. |
+| `apksigner verify --verbose` | Đạt, v2, 1 signer; hash APK trong android-verification.log. Không có thiết bị trong adb; chưa chạy APK với phiên thật. |
+| Chạy lại migration sau 004 | 0 migration mới. |
+| Dọn môi trường | DB test không còn bảng ứng dụng/fixture sau down; dừng API 3008, Vite 5178, MySQL 3308 bằng SHUTDOWN và ADB daemon đã mở. MySQL80 của người dùng vẫn Running; config/mật khẩu/data kiểm tra giữ ngoài repo trong thư mục tạm. |
+| `git diff --check` | Đạt với tracked diff; cảnh báo LF/CRLF Android. Nhiều source/docs vẫn untracked như trước lượt sửa. |
+
+### Trạng thái và giới hạn còn lại
+
+- R01–R11 đã xử lý và R12 mới đã sửa; báo cáo rà soát có bảng trước/sau. Cần áp dụng migration 004 trước khi dùng API mới với database hiện có. Archive cũ thiếu dấu mua không thể khôi phục từ dữ liệu đang có.
+- Bảng nguồn khóa trong ca C1 là fixture riêng của test, không phải schema B. A/B/D thật, FK liên mô-đun và phiên Android vẫn chờ chủ sở hữu cung cấp; kết quả dev/test không phải nghiệm thu production. Chưa chạy Compose 8.4 hoặc TLS production; DB thực chạy là MySQL 8.0.46.
+
+## 2026-12-01 — C2 · Gợi ý kết hợp AI cục bộ và thuật toán
+
+### Yêu cầu và xác nhận
+
+- Người dùng yêu cầu gợi ý thực đơn dùng AI kết hợp thuật toán và dữ liệu dinh dưỡng; chọn thay luôn V1, mô hình cục bộ, dữ liệu tối thiểu ẩn danh, AI được đề xuất món mới. Ghi tại DECISIONS.md 2026-12-01. Đây là đổi tiêu chí nghiệm thu C2 so với báo cáo nhóm, cần thông báo nhóm.
+
+### Thay đổi
+
+- Backend: `planning-rules.ts` tách `weekCandidates` (tối đa 4 công thức/ô, khẩu phần tốt nhất), `pickByRule`, `matchesSlotCandidates`; bỏ thuật toán greedy cũ. Thêm `menu-ai.ts` (client Ollama `/api/chat` ép JSON schema, prompt ẩn danh, kiểm tra đầu ra, dự phòng). `plan-service.ts` gọi AI ở preview tuần và gợi ý từng món; xác nhận tuần kiểm tập ứng viên thay vì so khớp kết quả. Cấu hình `MENU_AI_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `MENU_AI_TIMEOUT_MS` trong `config.ts`; nối ở `member-c.ts` và `dev/recipe-api.ts`.
+- Web: nhãn AI và lý do trên món, ghi chú giới hạn, khung ý tưởng món mới dẫn sang tạo công thức, trạng thái chờ.
+- Test: `test/menu-ai.test.ts` (6 ca, model giả chỉ trong test), tách `test/fixtures/planning.ts`.
+- Tài liệu: DECISIONS, PROJECT_CONTEXT, SPEC_C_V2 (1.4, 23, 24.3, C2-14…C2-17), README, AGENTS, `.env.example`.
+
+### Kiểm chứng thực chạy (Ubuntu, Node 24.21.0, MySQL Community 26.10.0 cục bộ)
+
+| Lệnh/kiểm tra | Kết quả |
+| --- | --- |
+| `pnpm typecheck`, `pnpm build` | Đạt backend/web. |
+| `pnpm test` | 26/26 đạt (20 cũ + 6 AI). |
+| `pnpm test:sql` | 8/8 đạt; hai log lỗi trigger là cố ý. |
+| Ollama 0.40.19 (cài trong `~/.local/ollama`, không sudo, checksum SHA-256 khớp), `qwen2.5:3b`, CPU | Preview tuần demo: 200, `ai.status=USED`; lần đầu 106 giây khi gửi mọi ô, sau khi chỉ gửi ô ≥ 2 ứng viên còn 42 giây. Lưu tuần AI với sourceToken: 201. Gợi ý một món: 200 sau 25 giây. |
+| `git diff --check` | Đạt. |
+
+### Giới hạn còn lại
+
+- Mô hình 3B trên CPU: lý do còn chung chung, ý tưởng có thể chưa hợp loại bữa; ý tưởng chưa kiểm thành phần cần tránh (giao diện ghi rõ). GPU GT 1030 2 GB không dùng được.
+- Chưa có test SQL/HTTP cho preview AI với mô hình giả; ca thật chạy thủ công trên DB dev (đã lưu tuần 2026-12-14 của Demo 1 trong `NutriMateDev`). Chưa chạy Android cho phần này (Android chỉ xem thực đơn).
+- Rà soát tài liệu sau commit: đồng bộ thêm SPEC (mục mở đầu, API 435–436, 24, 24.1, 25.3, 26.1, kết luận), IMPLEMENTATION_PLAN, INTEGRATION_HANDOFF (cấu hình AI khi vận hành) và DECISIONS (cách kiểm phương án). PDF gốc và các mục lịch sử trong PROGRESS/CONSISTENCY_REVIEW giữ nguyên.
+
+## 2026-12-01 — Tích hợp nhánh nhóm
+
+- Đã fetch các nhánh `dat`, `feat/hoang-nutrimate-module-a`, `ft/tri` và `hiếu` từ `origin`.
+- Tích hợp phần C (công thức/thực đơn/mua sắm), A (tài khoản/hồ sơ/mục tiêu/nhắc lịch), B (danh mục/AI/nhật ký ăn-nước), D (vận động/camera/Health Connect) cùng Android Kotlin vào nhánh tích hợp.
+- Do các nhánh có runtime, framework và DB khác nhau, tổ chức workspace thành bốn service/API với cổng riêng, web riêng cho workout/nutrition, Expo cho tài khoản và Android Kotlin cho thực đơn/mua sắm/vận động. Xem `docs/INTEGRATION_GUIDE.md`.
+- Gộp navigation Android để từ màn hình chính mở thực đơn tuần và workout; màn thực đơn đã liên kết danh sách mua sắm.
+- Thêm điều hướng dev trên web chính tới nutrition, workout và Expo; đồng bộ mô tả cấu hình/run command và loại `.env`, SQLite, `.venv`, cache/build khỏi Git.
+- `pnpm install --lockfile-only --ignore-scripts` hoàn tất bằng pnpm 12.23.0; môi trường hiện tại dùng Node 22.17.0 trong khi workspace yêu cầu Node 24.x. Chưa chạy build hoặc test cho lượt tích hợp này.
+- Figma community file không mở được từ trình duyệt tích hợp; giao diện được giữ theo hướng wellness/fitness trong mô tả link (thẻ tiến độ, chỉ số sức khỏe, bề mặt sáng, điều hướng responsive), không xác nhận pixel-perfect với file gốc.
+- Production vẫn cần một adapter auth/session chung và migration/schema chia sẻ A/B/C/D; các demo token không phải đăng nhập production. Các integration thật của Ollama, Google/SMTP, Health Connect phụ thuộc cấu hình ngoài.

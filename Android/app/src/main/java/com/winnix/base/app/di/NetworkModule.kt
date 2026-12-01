@@ -3,6 +3,7 @@ package com.winnix.base.app.di
 import com.winnix.base.BuildConfig
 import com.winnix.base.data.remote.json.TolerantListConverterFactory
 import com.winnix.base.data.remote.sample.SampleApi
+import com.winnix.base.data.remote.weeklyplan.ApiSession
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -10,6 +11,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -34,10 +36,24 @@ object NetworkModule {
     /** One client for the API and every image download, so they share a connection pool. */
     @Provides
     @Singleton
-    fun provideOkHttpClient(): OkHttpClient = OkHttpClient.Builder().apply {
+    fun provideOkHttpClient(session: ApiSession): OkHttpClient = OkHttpClient.Builder().apply {
+        val origin = BuildConfig.BASE_URL.toHttpUrl()
+        addInterceptor { chain ->
+            val request = chain.request()
+            val isApi = request.url.scheme == origin.scheme && request.url.host == origin.host && request.url.port == origin.port
+            val token = if (isApi) session.currentToken() else null
+            val authenticated = if (token == null) request else request.newBuilder()
+                .header("Authorization", "Bearer $token").build()
+            chain.proceed(authenticated).also { response ->
+                if (isApi && token != null && response.code == 401) session.clearIfCurrent(token)
+            }
+        }
         if (BuildConfig.ENABLE_LOG) {
             val logging = HttpLoggingInterceptor { message -> Timber.tag("OkHttp").d(message) }
-            addInterceptor(logging.setLevel(HttpLoggingInterceptor.Level.BODY))
+            logging.redactHeader("Authorization")
+            logging.redactHeader("Cookie")
+            logging.redactHeader("Set-Cookie")
+            addInterceptor(logging.setLevel(HttpLoggingInterceptor.Level.BASIC))
         }
     }.build()
 
