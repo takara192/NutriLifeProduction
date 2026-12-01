@@ -12,9 +12,9 @@ __pycache__/
 *.sqlite3*
 .pytest_cache/
 data/
-frontend/node_modules/
-frontend/.expo/
-frontend/dist/
-frontend/dist-native/
-frontend/.env.local
+front_end/node_modules/
+front_end/.expo/
+front_end/dist/
+front_end/dist-native/
+front_end/.env.local
 .npm-cache/

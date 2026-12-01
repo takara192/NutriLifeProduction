@@ -374,5 +374,5 @@ def test_push_payload_key_matches_what_the_app_reads(client, headers):
     sender = FakePush()
     run(client, due_utc(), sender)
     [(_, _, _, data)] = sender.calls
-    assert list(data) == ["notification_id"]  # frontend/push.native.js reads data.notification_id
+    assert list(data) == ["notification_id"]  # front_end/push.native.js reads data.notification_id
     assert len(data["notification_id"]) == 32 and data["notification_id"].isalnum()

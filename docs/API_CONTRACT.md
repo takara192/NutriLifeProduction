@@ -22,7 +22,7 @@ Danh sách đầy đủ và schema chính xác của phần đã chạy luôn c�
   - **Mobile:** header `Authorization: Bearer <token>` (token lấy từ `POST /auth/login` với `"client": "mobile"`).
   - **Web:** cookie HttpOnly do server đặt. Với request không phải GET/HEAD/OPTIONS phải thêm header `X-Nutrimate-Client: web`, nếu không server trả 403.
 - Thiếu hoặc hết hạn phiên: **401** kèm header `WWW-Authenticate: Bearer`. Client phải quay về màn hình đăng nhập.
-- Module viết **trong cùng ứng dụng FastAPI** không cần gọi HTTP: dùng dependency có sẵn trong `nutrimate/dependencies.py`: `Depends(current)` cho phiên, `Depends(current_user)` cho user. Chỉ dùng `GET /auth/me` khi gọi từ ngoài (app, service riêng).
+- Module viết **trong cùng ứng dụng FastAPI** không cần gọi HTTP: dùng dependency có sẵn trong `back_end/nutrimate/dependencies.py`: `Depends(current)` cho phiên, `Depends(current_user)` cho user. Chỉ dùng `GET /auth/me` khi gọi từ ngoài (app, service riêng).
 
 ### 1.2 Định danh
 
@@ -260,7 +260,7 @@ A đổi ngày của lần nhắc sang tuần bằng lịch ISO (`date.isocalend
 - **Khi hàm kiểm tra lỗi: hoãn và thử lại trong cửa sổ 5 phút.** Scheduler không coi lỗi đọc trạng thái là chưa hoàn thành. Adapter tích hợp phải giới hạn thời gian truy vấn; sau cửa sổ này không gửi nhắc cũ. Lỗi kiểm tra được ghi vào log máy chủ.
 - A không lưu kết quả. Một nhắc có thể bị hỏi **lặp lại mỗi phút trong tối đa 5 phút** quanh giờ đến hạn (A bù cho trường hợp server tạm dừng), cho đến khi nó được gửi hoặc bị bỏ qua. Vì vậy các endpoint này phải **nhanh và rẻ**: một truy vấn đếm theo `user_id` + ngày, có chỉ mục.
 - Một nhắc đã gửi thì **không** bị thu hồi nếu người dùng ghi bữa ngay sau đó.
-- Phía A, điểm gắn là `conditions.register(kind, ham_kiem_tra)` trong `nutrimate/conditions.py`. Nếu B, C, D nằm cùng ứng dụng thì có thể đăng ký thẳng một hàm Python đọc dữ liệu của mình thay vì gọi HTTP; hàm nhận `(db, user_id, due_local)` và trả `True` nếu đã làm. Cho tới khi có hàm nào được đăng ký, **mọi nhắc đều được gửi**. Hợp đồng dữ liệu ở §3 vẫn là chuẩn để hai bên hiểu giống nhau.
+- Phía A, điểm gắn là `conditions.register(kind, ham_kiem_tra)` trong `back_end/nutrimate/conditions.py`. Nếu B, C, D nằm cùng ứng dụng thì có thể đăng ký thẳng một hàm Python đọc dữ liệu của mình thay vì gọi HTTP; hàm nhận `(db, user_id, due_local)` và trả `True` nếu đã làm. Cho tới khi có hàm nào được đăng ký, **mọi nhắc đều được gửi**. Hợp đồng dữ liệu ở §3 vẫn là chuẩn để hai bên hiểu giống nhau.
 
 ## Bổ sung Module A 1.1
 

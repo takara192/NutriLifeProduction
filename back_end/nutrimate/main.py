@@ -24,7 +24,7 @@ from .assistant import configuration
 from .dependencies import current
 
 log = logging.getLogger(__name__)
-WEB_BUILD = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+WEB_BUILD = Path(__file__).resolve().parents[2] / "front_end" / "dist"
 
 
 class OAuthAccessFilter(logging.Filter):

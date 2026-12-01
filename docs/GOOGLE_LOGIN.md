@@ -16,13 +16,13 @@ Mở [Google Cloud Console](https://console.cloud.google.com/) bằng tài kho�
 http://localhost:8000/api/auth/google/callback
 ```
 
-6. Sao chép **Client ID** và **Client Secret** vào `.env` ở thư mục gốc dự án. Không đưa secret vào chat, frontend hoặc biến `EXPO_PUBLIC_...`.
+6. Sao chép **Client ID** và **Client Secret** vào `back_end/.env`. Không đưa secret vào chat, frontend hoặc biến `EXPO_PUBLIC_...`.
 
 Thiết lập tham chiếu theo [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect). Luồng chỉ xin `openid email` để xác minh danh tính; không xin quyền đọc Gmail.
 
 ## 2. Cấu hình `.env`
 
-Thêm/sửa các dòng sau trong `D:\TN_PTIT\.env` đã có, giữ nguyên cấu hình Ollama và cơ sở dữ liệu:
+Thêm/sửa các dòng sau trong `back_end/.env` đã có, giữ nguyên cấu hình Ollama và cơ sở dữ liệu:
 
 ```dotenv
 GOOGLE_CLIENT_ID=client-id-cua-ban.apps.googleusercontent.com
@@ -74,9 +74,9 @@ Google được mở trong trình duyệt hệ thống bằng `expo-web-browser`
 SQLite tạo bảng mới khi khởi động. SQL Server cần migration 011 sau migrations 001–010. Phần Google dùng cùng bảng Sessions nên đăng xuất, thu hồi thiết bị và chính sách đổi/đặt lại mật khẩu hiện tại vẫn áp dụng.
 
 ```powershell
-py -3.11 -m pip install -r requirements.txt
-py -3.11 -m pytest tests/test_google_auth.py -q
-cd frontend
+py -3.11 -m pip install -r back_end/requirements.txt
+py -3.11 -m pytest back_end/tests/test_google_auth.py -q
+cd front_end
 npm.cmd test
 npm.cmd run build:web
 ```
