@@ -9,12 +9,15 @@
     "preview": "vite preview --host 127.0.0.1",
     "dev:workout": "vite --host 127.0.0.1 --root workout --config workout/vite.config.js",
     "build:workout": "vite build --root workout --config workout/vite.config.js",
+    "dev:nutrition": "vite --host 127.0.0.1 --root nutrition --config nutrition/vite.config.js",
+    "build:nutrition": "vite build --root nutrition --config nutrition/vite.config.js",
     "test:workout": "node --test test/*.test.js",
     "test:workout:smoke": "node test/smoke.cjs",
     "test:workout:interop": "node test/verify-android.cjs",
     "test:workout:nine": "node test/nine-package-smoke.cjs"
   },
   "dependencies": {
+    "axios": "^1.21.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.0.0"
