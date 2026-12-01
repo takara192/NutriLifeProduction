@@ -5,7 +5,7 @@ import { api, displayNumber } from "../recipes/api";
 import type { ApiError } from "../recipes/api";
 import { useRecipeData } from "../recipes/shared";
 import { formatDate, mealName } from "./types";
-import type { Choice, Dish, Options, Slot, Suggestions, Warning } from "./types";
+import type { AiStatus, Choice, Dish, DishIdea, Options, Slot, Suggestions, Warning } from "./types";
 
 export function PlanError({ error, reload }: { error: ApiError; reload?: () => void }) {
   return <div className="plan-error" role="alert">
@@ -22,6 +22,30 @@ export function WarningList({ warnings }: { warnings: Warning[] }) {
       <span>{warning.message}</span>
     </li>)}
   </ul>;
+}
+
+export function AiNote({ ai }: { ai?: AiStatus }) {
+  if (ai?.status !== "USED") return null;
+  return <p className="muted ai-note">AI cục bộ ({ai.model}) chọn trong các món đã qua kiểm tra ràng buộc. Số liệu dinh dưỡng do hệ thống tính.
+    Đây là hỗ trợ lập kế hoạch, không phải tư vấn y khoa.</p>;
+}
+
+export function AiReason({ selectedBy, reason }: { selectedBy?: "AI" | "RULE"; reason?: string | null }) {
+  if (selectedBy !== "AI") return null;
+  return <span className="ai-reason"><span className="pill ai">AI</span>{reason && <small>{reason}</small>}</span>;
+}
+
+export function IdeaList({ ideas }: { ideas?: DishIdea[] }) {
+  if (!ideas?.length) return null;
+  return <section className="ai-ideas" aria-label="Ý tưởng món mới">
+    <h2>Ý tưởng món mới từ AI</h2>
+    <p className="muted">Chưa có công thức nên chưa có số liệu dinh dưỡng và chưa được kiểm tra thành phần cần tránh. Tạo công thức để hệ thống tính và kiểm tra.</p>
+    <ul>{ideas.map((idea) => <li key={`${idea.mealType}-${idea.name}`}>
+      <strong>{idea.name}</strong> <span className="muted">· {mealName(idea.mealType)}</span>
+      <small>{idea.reason}</small>
+    </li>)}</ul>
+    <Link className="button secondary compact" to="/recipes/new">Tạo công thức</Link>
+  </section>;
 }
 
 export function Dialog({ title, children, close, busy = false }: {
@@ -77,19 +101,22 @@ export function ItemEditor({ slot, current, onClose, save, lookup, onConflict, b
     <p className="muted">{formatDate(slot.date)}{current && ` · ${current.title} · ${displayNumber(current.nutrients.energyKcal)} kcal`}</p>
     {lookup && <section className="plan-suggest">
       <button type="button" className="button secondary" disabled={busy || loadingSuggestions} onClick={() => void suggest()}>
-        {loadingSuggestions ? "Đang tính…" : "Gợi ý theo mục tiêu"}
+        {loadingSuggestions ? "AI đang xếp hạng…" : "Gợi ý theo mục tiêu"}
       </button>
+      {loadingSuggestions && <p role="status" className="muted">Mô hình chạy trên máy cục bộ, có thể mất vài chục giây.</p>}
       {lookupError && <PlanError error={lookupError} reload={onConflict} />}
       {suggestions && <>
         <p>Mục tiêu {displayNumber(suggestions.day.targetKcal)} kcal · Đã ghi {displayNumber(suggestions.day.actualKcal)} kcal ·
           Ngân sách cho món {displayNumber(suggestions.remainingKcal)} kcal</p>
         <WarningList warnings={suggestions.warnings} />
+        <AiNote ai={suggestions.ai} />
         <ul className="plan-options">{suggestions.candidates.map((item) =>
           <li key={`${item.recipeVersionId}-${item.portions}`}>
             <button className="button secondary" type="button" disabled={busy} onClick={() => {
               setChoice({ ...item, perServingKcal: null, sourceToken: suggestions.sourceToken });
               setPortions(item.portions);
             }}>Chọn {item.title} · {displayNumber(item.portions)} phần</button>
+            <AiReason selectedBy={item.selectedBy} reason={item.reason} />
             <span>{displayNumber(item.nutrients.energyKcal)} kcal · Cả ngày {displayNumber(item.projectedKcal)} kcal
               {item.changeKcal && ` · Thay đổi ${displayNumber(item.changeKcal)} kcal`}
               {item.differenceKcal && ` · Lệch mục tiêu ${displayNumber(item.differenceKcal)} kcal`}</span>
@@ -100,6 +127,7 @@ export function ItemEditor({ slot, current, onClose, save, lookup, onConflict, b
             </details>}
           </li>)}
         </ul>
+        <IdeaList ideas={suggestions.ideas} />
       </>}
     </section>}
     <form onSubmit={submit} className="plan-pick-form">

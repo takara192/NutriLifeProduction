@@ -196,16 +196,29 @@ const warningMessages = {
   SLOT_ALREADY_PLANNED: "Bữa đã có món. Bạn có thể gợi ý thay từng món hoặc thêm món thủ công.",
   PLAN_ITEM_LOGGED: "Món đã được ghi vào nhật ký.",
   WEEK_ALREADY_EXISTS: "Tuần này đã có thực đơn. Hãy gợi ý cho từng món hoặc bữa còn trống.",
+  AI_UNAVAILABLE: "AI cục bộ chưa phản hồi hợp lệ. Gợi ý đang được chọn bằng thuật toán.",
 } as const;
 
 export function warning(date: string, code: keyof typeof warningMessages, mealType?: MealType): Warning {
   return { date, code, message: warningMessages[code], ...(mealType && { mealType }) };
 }
 
+export interface RankedDish {
+  recipe: PlanningRecipe;
+  item: PlannedDish;
+  score: Decimal;
+}
+
+function compareRanked(usage: ReadonlyMap<string, number>) {
+  return (a: RankedDish, b: RankedDish) => a.score.comparedTo(b.score)
+    || (usage.get(a.recipe.id) ?? 0) - (usage.get(b.recipe.id) ?? 0)
+    || a.recipe.id.localeCompare(b.recipe.id) || number(a.item.portions).comparedTo(b.item.portions);
+}
+
 export function rankRecipes(
   recipes: readonly PlanningRecipe[], day: DaySources, type: MealType,
-  budget: Decimal, target: Decimal, usage: ReadonlyMap<string, number>, exclude?: PlanItemInput | null,
-) {
+  budget: Decimal, target: Decimal, usage: ReadonlyMap<string, number>, exclude?: PlanItemInput | null, limit = 5,
+): RankedDish[] {
   const preferences = day.goal?.preferences ?? [];
   return recipes.flatMap((recipe) => {
     if (eligibility(recipe, type, day.goal)) return [];
@@ -218,15 +231,26 @@ export function rankRecipes(
       const score = number(item.nutrients.energyKcal!).minus(budget).abs().dividedBy(Exact.max(target, 1)).plus(penalty);
       return [{ recipe, item, score }];
     });
-  }).sort((a, b) => a.score.comparedTo(b.score)
-    || (usage.get(a.recipe.id) ?? 0) - (usage.get(b.recipe.id) ?? 0)
-    || a.recipe.id.localeCompare(b.recipe.id) || number(a.item.portions).comparedTo(b.item.portions)).slice(0, 5);
+  }).sort(compareRanked(usage)).slice(0, limit);
 }
 
-export function generateWeek(days: readonly DaySources[], recipes: readonly PlanningRecipe[]) {
-  const items: PlannedDish[] = [];
+/** Candidate set size per main-meal slot for week suggestions (distinct recipes, best portion each). */
+export const weekCandidateLimit = 4;
+
+export interface SlotCandidates {
+  date: string;
+  mealType: MealType;
+  budgetKcal: string;
+  candidates: RankedDish[];
+}
+
+/**
+ * Deterministic hard-constraint step: every candidate passed eligibility and has complete, bounded nutrition.
+ * The same inputs always give the same slots, so confirmation can recompute and check membership.
+ */
+export function weekCandidates(days: readonly DaySources[], recipes: readonly PlanningRecipe[]) {
+  const slots: SlotCandidates[] = [];
   const warnings: Warning[] = [];
-  const usage = new Map<string, number>();
   for (const day of days) {
     const budget = remainingEnergy(day, [], []);
     if (budget.code) {
@@ -241,16 +265,45 @@ export function generateWeek(days: readonly DaySources[], recipes: readonly Plan
         warnings.push(warning(day.date, "MEAL_RECORDED", type));
         continue;
       }
-      const best = rankRecipes(recipes, day, type, budget.remaining.times(fractions[type]).dividedBy(sum), budget.target, usage)[0];
-      if (!best) {
+      const mealBudget = budget.remaining.times(fractions[type]).dividedBy(sum);
+      const seen = new Set<string>();
+      const candidates = rankRecipes(recipes, day, type, mealBudget, budget.target, new Map(), null, Infinity)
+        .filter(({ recipe }) => !seen.has(recipe.id) && seen.add(recipe.id)).slice(0, weekCandidateLimit);
+      if (!candidates.length) {
         warnings.push(warning(day.date, "NO_CANDIDATES", type));
         continue;
       }
-      items.push(best.item);
-      usage.set(best.recipe.id, (usage.get(best.recipe.id) ?? 0) + 1);
+      slots.push({ date: day.date, mealType: type, budgetKcal: mealBudget.toFixed(6), candidates });
     }
   }
-  return { items, warnings };
+  return { slots, warnings };
+}
+
+/** Rule-based choice inside each slot: lowest score, then least used in the week so far. */
+export function pickByRule(slots: readonly SlotCandidates[]) {
+  const usage = new Map<string, number>();
+  return slots.map((slot) => {
+    const best = [...slot.candidates].sort(compareRanked(usage))[0];
+    usage.set(best.recipe.id, (usage.get(best.recipe.id) ?? 0) + 1);
+    return best.item;
+  });
+}
+
+export function matchesSlotCandidates(items: readonly PlanItemInput[], slots: readonly SlotCandidates[]) {
+  if (items.length !== slots.length) return false;
+  const used = new Set<SlotCandidates>();
+  return items.every((item) => {
+    const slot = slots.find((candidate) => candidate.date === item.date && candidate.mealType === item.mealType);
+    if (!slot || used.has(slot)) return false;
+    used.add(slot);
+    return slot.candidates.some(({ item: candidate }) => candidate.recipeVersionId === item.recipeVersionId
+      && number(candidate.portions).eq(item.portions));
+  });
+}
+
+export function generateWeek(days: readonly DaySources[], recipes: readonly PlanningRecipe[]) {
+  const { slots, warnings } = weekCandidates(days, recipes);
+  return { items: pickByRule(slots), warnings, slots };
 }
 
 export function ingredientDelta(

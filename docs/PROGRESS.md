@@ -455,3 +455,31 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 
 - R01–R11 đã xử lý và R12 mới đã sửa; báo cáo rà soát có bảng trước/sau. Cần áp dụng migration 004 trước khi dùng API mới với database hiện có. Archive cũ thiếu dấu mua không thể khôi phục từ dữ liệu đang có.
 - Bảng nguồn khóa trong ca C1 là fixture riêng của test, không phải schema B. A/B/D thật, FK liên mô-đun và phiên Android vẫn chờ chủ sở hữu cung cấp; kết quả dev/test không phải nghiệm thu production. Chưa chạy Compose 8.4 hoặc TLS production; DB thực chạy là MySQL 8.0.46.
+
+## 2026-12-01 — C2 · Gợi ý kết hợp AI cục bộ và thuật toán
+
+### Yêu cầu và xác nhận
+
+- Người dùng yêu cầu gợi ý thực đơn dùng AI kết hợp thuật toán và dữ liệu dinh dưỡng; chọn thay luôn V1, mô hình cục bộ, dữ liệu tối thiểu ẩn danh, AI được đề xuất món mới. Ghi tại DECISIONS.md 2026-12-01. Đây là đổi tiêu chí nghiệm thu C2 so với báo cáo nhóm, cần thông báo nhóm.
+
+### Thay đổi
+
+- Backend: `planning-rules.ts` tách `weekCandidates` (tối đa 4 công thức/ô, khẩu phần tốt nhất), `pickByRule`, `matchesSlotCandidates`; bỏ thuật toán greedy cũ. Thêm `menu-ai.ts` (client Ollama `/api/chat` ép JSON schema, prompt ẩn danh, kiểm tra đầu ra, dự phòng). `plan-service.ts` gọi AI ở preview tuần và gợi ý từng món; xác nhận tuần kiểm tập ứng viên thay vì so khớp kết quả. Cấu hình `MENU_AI_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `MENU_AI_TIMEOUT_MS` trong `config.ts`; nối ở `member-c.ts` và `dev/recipe-api.ts`.
+- Web: nhãn AI và lý do trên món, ghi chú giới hạn, khung ý tưởng món mới dẫn sang tạo công thức, trạng thái chờ.
+- Test: `test/menu-ai.test.ts` (6 ca, model giả chỉ trong test), tách `test/fixtures/planning.ts`.
+- Tài liệu: DECISIONS, PROJECT_CONTEXT, SPEC_C_V2 (1.4, 23, 24.3, C2-14…C2-17), README, AGENTS, `.env.example`.
+
+### Kiểm chứng thực chạy (Ubuntu, Node 24.21.0, MySQL Community 26.10.0 cục bộ)
+
+| Lệnh/kiểm tra | Kết quả |
+| --- | --- |
+| `pnpm typecheck`, `pnpm build` | Đạt backend/web. |
+| `pnpm test` | 26/26 đạt (20 cũ + 6 AI). |
+| `pnpm test:sql` | 8/8 đạt; hai log lỗi trigger là cố ý. |
+| Ollama 0.40.19 (cài trong `~/.local/ollama`, không sudo, checksum SHA-256 khớp), `qwen2.5:3b`, CPU | Preview tuần demo: 200, `ai.status=USED`; lần đầu 106 giây khi gửi mọi ô, sau khi chỉ gửi ô ≥ 2 ứng viên còn 42 giây. Lưu tuần AI với sourceToken: 201. Gợi ý một món: 200 sau 25 giây. |
+| `git diff --check` | Đạt. |
+
+### Giới hạn còn lại
+
+- Mô hình 3B trên CPU: lý do còn chung chung, ý tưởng có thể chưa hợp loại bữa; ý tưởng chưa kiểm thành phần cần tránh (giao diện ghi rõ). GPU GT 1030 2 GB không dùng được.
+- Chưa có test SQL/HTTP cho preview AI với mô hình giả; ca thật chạy thủ công trên DB dev (đã lưu tuần 2026-12-14 của Demo 1 trong `NutriMateDev`). Chưa chạy Android cho phần này (Android chỉ xem thực đơn).

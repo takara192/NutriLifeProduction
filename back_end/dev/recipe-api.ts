@@ -5,8 +5,11 @@ import type { Knex } from "knex";
 import { z } from "zod";
 import type { FoodCatalogReader } from "../src/modules/recipes/food-reader.ts";
 import { createRecipeRouter } from "../src/modules/recipes/recipe-controller.ts";
+import { readMenuAiConfig } from "../src/config.ts";
 import { validate } from "../src/modules/recipes/recipe-input.ts";
 import { RecipeRepository } from "../src/modules/recipes/recipe-repository.ts";
+import { createMenuModel } from "../src/modules/weekly-plans/menu-ai.ts";
+import type { JsonModel } from "../src/modules/weekly-plans/menu-ai.ts";
 import { createPlanRouter } from "../src/modules/weekly-plans/plan-controller.ts";
 import { PlanRepository } from "../src/modules/weekly-plans/plan-repository.ts";
 import { PlanService } from "../src/modules/weekly-plans/plan-service.ts";
@@ -26,7 +29,7 @@ function readToken(cookies = ""): string | undefined {
 
 export function createDevelopmentApi(
   database: Knex, catalog: FoodCatalogReader = createDemoFoodCatalog(),
-  readers?: { goals?: PlanGoalReader; meals?: PlanMealReader },
+  readers?: { goals?: PlanGoalReader; meals?: PlanMealReader; menuAi?: JsonModel | null },
 ) {
   const api = Router();
   const sessions = new Map<string, { userId: string; expiresAt: number }>();
@@ -55,7 +58,8 @@ export function createDevelopmentApi(
   const recipes = new RecipeRepository(database);
   const fixtures = createPlanFixtures(database);
   const planRepository = new PlanRepository(database);
-  const plans = new PlanService(planRepository, recipes, readers?.goals ?? demoGoals, readers?.meals ?? fixtures.meals);
+  const menuAi = readers && "menuAi" in readers ? readers.menuAi ?? null : createMenuModel(readMenuAiConfig(process.env));
+  const plans = new PlanService(planRepository, recipes, readers?.goals ?? demoGoals, readers?.meals ?? fixtures.meals, menuAi);
   const shopping = new ShoppingService(database, planRepository, recipes);
   api.use(createRecipeRouter(recipes, catalog));
   api.use(createPlanRouter(plans, fixtures.writer, shopping));

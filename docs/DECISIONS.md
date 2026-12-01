@@ -2,6 +2,8 @@
 
 ## Đã xác nhận
 
+- 2026-12-01. Người dùng (thành viên C) quyết định **thay gợi ý rule-based của V1 bằng gợi ý kết hợp AI và thuật toán**; thay quyết định "V1 rule-based; V2 có thể thêm AI". Đã chốt: (1) AI là luồng gợi ý chính của C2; (2) dùng mô hình chạy cục bộ, mặc định Ollama `qwen2.5:3b`; (3) chỉ gửi dữ liệu tối thiểu, ẩn danh: tên/nhãn công thức, kcal/P/C/F do backend tính, ngân sách bữa, nhãn sở thích và nhãn cần tránh; không gửi userId, goalVersionId, định danh cá nhân hay nhật ký chi tiết; (4) AI chọn/xếp hạng trong tập ứng viên do thuật toán lọc, kèm lý do, và được đề xuất ý tưởng món mới. Ý tưởng không có số liệu, không vào thực đơn; người dùng tự tạo công thức ở C1. Thuật toán vẫn lọc ràng buộc cứng, tính toàn bộ số liệu và là đường dự phòng khi AI tắt/lỗi/hết giờ. Thay đổi tiêu chí nghiệm thu C2 so với báo cáo nhóm; thành viên C cần thông báo nhóm.
+
 - 2026-11-30. Sau lượt rà soát, người dùng yêu cầu tái hiện runtime và sửa bug/xung đột; cho phép chạy các kiểm tra liên quan, thay chỉ đạo bỏ test của lượt triển khai trước. Người dùng xác nhận mở rộng `FoodReader.get(userId, foodId, trx?)`: khi có transaction, adapter B phải đọc và khóa dữ liệu nguồn/quyền qua transaction đó đến commit. C1 tính lại snapshot bên trong transaction lưu; preview vẫn chỉ đọc.
 
 - 2026-11-30. Người dùng yêu cầu triển khai tiếp M4, M5 và M6, thay chỉ đạo dừng sau M4; bỏ qua giai đoạn test trong lượt này. Đây không phải xác nhận nghiệm thu hoặc cho phép dùng fixture production. Phần tích hợp thật vẫn phụ thuộc adapter/migration/phiên của A/B/D; trạng thái bàn giao ghi riêng phần đã triển khai và phần chưa có nguồn tích hợp.
@@ -10,7 +12,7 @@
 - 2026-11-30. Người dùng yêu cầu chuyển toàn bộ hệ thống đang triển khai sang MySQL. Quyết định này thay chuẩn SQL Server trước đây. Backend dùng Knex `client: 'mysql2'` và driver `mysql2`; các hợp đồng REST/reader về UUID và decimal vẫn giữ dạng chuỗi.
 - Người dùng là thành viên C; sở hữu C1–C3 end-to-end.
 - Greenfield: không có mã nguồn cá nhân ban đầu.
-- V1 rule-based; V2 có thể thêm AI, không là yêu cầu nghiệm thu V1.
+- ~~V1 rule-based; V2 có thể thêm AI, không là yêu cầu nghiệm thu V1.~~ Thay bằng quyết định 2026-12-01 về gợi ý kết hợp AI và thuật toán.
 - 2026-11-30. Đây là repository chung của nhóm. Frontend web và backend dùng TypeScript.
 - 2026-11-30. A/B chưa có schema, API mẫu hoặc nhánh tích hợp. C dùng fixture qua adapter đọc nội bộ trong dev/test để phát triển trước. Hợp đồng thật sẽ chốt với A/B.
 - 2026-11-30. Thành viên C xác nhận khi sửa công thức đã công bố và chọn **Lưu nháp**, bản đang công bố vẫn được hiển thị và chọn trong C2. Chỉ khi công bố bản sửa thành công thì bộ chọn dùng bản mới. Các mục thực đơn đã lưu tiếp tục đọc phiên bản đã tham chiếu.

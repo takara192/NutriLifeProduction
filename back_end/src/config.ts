@@ -32,6 +32,30 @@ export function readApiConfig(env: Environment) {
   };
 }
 
+export type MenuAiConfig =
+  | { provider: "off" }
+  | { provider: "ollama"; baseUrl: string; model: string; timeoutMs: number };
+
+/** C2 menu AI runs on a self-hosted model; unset means the rule engine alone chooses suggestions. */
+export function readMenuAiConfig(env: Environment): MenuAiConfig {
+  const provider = env.MENU_AI_PROVIDER?.trim() || "off";
+  if (provider === "off") return { provider };
+  if (provider !== "ollama") throw new Error("MENU_AI_PROVIDER must be ollama or off.");
+  const baseUrl = env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434";
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    throw new Error("OLLAMA_BASE_URL must be an absolute http(s) URL.");
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("OLLAMA_BASE_URL must be an absolute http(s) URL without credentials.");
+  }
+  const model = env.OLLAMA_MODEL?.trim() || "qwen2.5:3b";
+  if (!/^[\w.:/-]{1,200}$/.test(model)) throw new Error("OLLAMA_MODEL contains unsupported characters.");
+  return { provider, baseUrl: url.origin, model, timeoutMs: integer(env, "MENU_AI_TIMEOUT_MS", 180000, 600000) };
+}
+
 export function readDatabaseConfig(env: Environment) {
   const useTls = boolean(env, "DB_SSL", env.NODE_ENV === "production");
   if (env.NODE_ENV === "production" && !useTls) {

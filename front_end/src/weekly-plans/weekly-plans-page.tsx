@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, displayNumber } from "../recipes/api";
 import type { ApiError } from "../recipes/api";
 import { LoadError, useRecipeData } from "../recipes/shared";
-import { Dialog, ItemEditor, PlanError, searchSuggestions, WarningList } from "./item-editor";
+import { AiNote, AiReason, Dialog, IdeaList, ItemEditor, PlanError, searchSuggestions, WarningList } from "./item-editor";
 import { asInput, formatDate, formatDay, mealName, meals, shiftDate } from "./types";
-import type { Dish, ItemInput, Preview, SavedDish, Slot, Week } from "./types";
+import type { AiSelection, Dish, ItemInput, Preview, SavedDish, Slot, Week } from "./types";
 
-type LocalDish = ItemInput & { key: string; title: string };
+type LocalDish = ItemInput & Partial<AiSelection> & { key: string; title: string };
 type Edit = { slot: Slot; item?: Dish; key?: string; id?: string };
 type Selection = Pick<Dish, "recipeVersionId" | "portions" | "title"> & { sourceToken?: string };
 type PendingAction = { type: "delete" | "draft"; item: SavedDish };
@@ -46,6 +46,7 @@ function WeekCalendar({ week, onNavigate, reload, refreshing, loadFailed }: {
   const [editing, setEditing] = useState<Edit | null>(null);
   const [action, setAction] = useState<PendingAction | null>(null);
   const [busy, setBusy] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState("");
   const [revisionInput, setRevisionInput] = useState<string | null>(null);
@@ -76,13 +77,15 @@ function WeekCalendar({ week, onNavigate, reload, refreshing, loadFailed }: {
   }
 
   async function previewWeek(generate: boolean) {
+    setGenerating(generate);
     await run(async () => {
       const result = await api<Preview>("/weekly-plan-previews", {
         method: "POST", data: { weekStart, ...(generate ? {} : { items: local.map(asInput) }) },
       });
-      setPreview(generate ? result : { ...result, sourceToken: preview?.sourceToken });
+      setPreview(generate ? result : { ...result, sourceToken: preview?.sourceToken, ideas: preview?.ideas, ai: preview?.ai });
       if (generate) setLocal(result.items.map((item) => ({ ...item, key: crypto.randomUUID() })));
     });
+    setGenerating(false);
   }
 
   async function createWeek() {
@@ -162,7 +165,7 @@ function WeekCalendar({ week, onNavigate, reload, refreshing, loadFailed }: {
     </div>
     {!plan && <div className="actions">
       <button className="button secondary" disabled={writesDisabled || (local.length > 0 && !preview?.sourceToken)}
-        onClick={() => void previewWeek(true)}>{preview?.sourceToken ? "Tạo lại gợi ý" : "Gợi ý cả tuần"}</button>
+        onClick={() => void previewWeek(true)}>{generating ? "AI đang gợi ý…" : preview?.sourceToken ? "Tạo lại gợi ý" : "Gợi ý cả tuần"}</button>
       <button className="button secondary" disabled={writesDisabled || !local.length} onClick={() => void previewWeek(false)}>Xem tổng dự kiến</button>
       <button className="button primary" disabled={writesDisabled || !local.length} onClick={() => void createWeek()}>Lưu thực đơn</button>
     </div>}
@@ -197,12 +200,14 @@ function WeekCalendar({ week, onNavigate, reload, refreshing, loadFailed }: {
         setLocal([]); setPreview(null); setError(null);
       }}>Xóa các món đang soạn</button>}
       {notice && <span role="status">{notice}</span>}
+      {generating && <span role="status">AI đang chọn món trên máy cục bộ, có thể mất một đến hai phút…</span>}
       {refreshing && <span role="status">Đang tải lại…</span>}
     </div>
     {!plan && !local.length && <p>Thêm món vào từng bữa hoặc tạo gợi ý cho cả tuần.</p>}
     {historical && <p className="muted">Món theo phiên bản đã chọn. Mục tiêu và nhật ký hiển thị theo dữ liệu hiện tại.</p>}
     {error && !editing && !action && <PlanError error={error} reload={reloadLatest} />}
     {preview && <WarningList warnings={preview.warnings} />}
+    {!plan && preview && <AiNote ai={preview.ai} />}
 
     <div className="week-calendar" aria-label="Lịch thực đơn bảy ngày">
       {days.map((day) => {
@@ -220,6 +225,7 @@ function WeekCalendar({ week, onNavigate, reload, refreshing, loadFailed }: {
                 return <div className="week-dish" key={"key" in item ? item.key : item.id}>
                   <strong>{item.title}</strong>
                   <small>{displayNumber(item.portions)} phần{snapshot && ` · ${displayNumber(snapshot.nutrients.energyKcal)} kcal`}</small>
+                  {"key" in item && <AiReason selectedBy={item.selectedBy} reason={item.reason} />}
                   {"logged" in item && item.logged ? <span className="pill active">Đã ghi</span> : !historical &&
                     <div className="actions dish-actions">
                       <button type="button" disabled={writesDisabled} onClick={() => {
@@ -258,6 +264,7 @@ function WeekCalendar({ week, onNavigate, reload, refreshing, loadFailed }: {
         </section>;
       })}
     </div>
+    {!plan && <IdeaList ideas={preview?.ideas} />}
     {editing && <ItemEditor slot={editing.slot} current={editing.item} busy={busy} error={error}
       onClose={() => { setEditing(null); setError(null); }} onConflict={reloadLatest}
       lookup={plan && (editing.id || !week.items.some((item) => item.date === editing.slot.date && item.mealType === editing.slot.mealType))

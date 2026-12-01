@@ -27,13 +27,19 @@ export interface Week {
   days: Day[];
 }
 export interface Warning { date: string; mealType?: MealType; code: string; message: string }
+/** AI only picks among backend candidates; every number shown still comes from the backend. */
+export interface AiSelection { selectedBy: "AI" | "RULE"; reason: string | null }
+export interface DishIdea { name: string; mealType: MealType; reason: string }
+export type AiStatus = { status: "OFF" | "SKIPPED" } | { status: "USED" | "UNAVAILABLE"; model: string };
 export interface Preview {
-  items: Dish[];
+  items: (Dish & Partial<AiSelection>)[];
   days: Day[];
   sourceToken?: string;
   warnings: Warning[];
+  ideas?: DishIdea[];
+  ai?: AiStatus;
 }
-export interface SuggestedDish extends Dish {
+export interface SuggestedDish extends Dish, Partial<AiSelection> {
   projectedKcal: string | null;
   differenceKcal: string | null;
   changeKcal: string | null;
@@ -45,6 +51,8 @@ export interface Suggestions {
   warnings: Warning[];
   remainingKcal: string | null;
   day: Day;
+  ideas?: DishIdea[];
+  ai?: AiStatus;
 }
 export interface Options {
   items: { recipeVersionId: string; recipeId: string; title: string; perServing: Nutrients }[];

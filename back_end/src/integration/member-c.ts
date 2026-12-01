@@ -2,11 +2,14 @@ import { Router } from "express";
 import type { RequestHandler } from "express";
 import type { Knex } from "knex";
 import { requireSession } from "../auth.ts";
+import { readMenuAiConfig } from "../config.ts";
 import type { FoodCatalogReader } from "../modules/recipes/food-reader.ts";
 import { createRecipeRouter } from "../modules/recipes/recipe-controller.ts";
 import { RecipeRepository } from "../modules/recipes/recipe-repository.ts";
 import { uuid, revision as revisionInput, validate } from "../modules/recipes/recipe-input.ts";
 import { weekQuery } from "../modules/weekly-plans/planning-input.ts";
+import { createMenuModel } from "../modules/weekly-plans/menu-ai.ts";
+import type { JsonModel } from "../modules/weekly-plans/menu-ai.ts";
 import { createPlanRouter } from "../modules/weekly-plans/plan-controller.ts";
 import { PlanRepository } from "../modules/weekly-plans/plan-repository.ts";
 import { PlanService } from "../modules/weekly-plans/plan-service.ts";
@@ -24,7 +27,9 @@ export interface MemberCAdapters {
   mealDrafts: MealDraftWriter;
 }
 
-export function createMemberCModule(database: Knex, adapters: MemberCAdapters) {
+export function createMemberCModule(
+  database: Knex, adapters: MemberCAdapters, menuAi: JsonModel | null = createMenuModel(readMenuAiConfig(process.env)),
+) {
   if (typeof adapters.authenticate !== "function" || typeof adapters.protectWrite !== "function"
     || typeof adapters.foods?.get !== "function" || typeof adapters.foods?.search !== "function"
     || typeof adapters.goals?.activeAt !== "function" || typeof adapters.meals?.readConfirmed !== "function"
@@ -33,7 +38,7 @@ export function createMemberCModule(database: Knex, adapters: MemberCAdapters) {
   }
   const recipes = new RecipeRepository(database);
   const plans = new PlanRepository(database);
-  const service = new PlanService(plans, recipes, adapters.goals, adapters.meals);
+  const service = new PlanService(plans, recipes, adapters.goals, adapters.meals, menuAi);
   const shopping = new ShoppingService(database, plans, recipes);
   const router = Router();
   router.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });

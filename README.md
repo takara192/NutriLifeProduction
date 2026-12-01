@@ -34,6 +34,16 @@ Nút **Ghi đã ăn** mở bản nháp của nhật ký demo. Bạn có thể nh
 
 Màn Android **Thực đơn tuần** gọi `GET /api/v1/weekly-plans` qua Retrofit chung. Cấu hình HTTPS origin qua Gradle property `NUTRIMATE_API_BASE_URL`; A cấp token sau đăng nhập qua `ApiSession.update(token)`. Màn mua sắm có retry, xử lý 401/409 và xác nhận dòng cần xem lại. Để build, cài Android SDK Platform 37 và JDK 17, rồi chạy `gradlew.bat :app:assembleDebug -PNUTRIMATE_API_BASE_URL=https://<máy-chủ-thật>/` trong `Android/`. [Thiết lập Android SDK 37](https://developer.android.com/about/versions/17/setup-sdk)
 
+### Gợi ý bằng AI cục bộ
+
+Gợi ý C2 kết hợp thuật toán và mô hình chạy trên máy qua [Ollama](https://ollama.com). Thuật toán lọc ràng buộc, tính dinh dưỡng và sinh tập ứng viên; AI chọn trong tập đó, giải thích và đề xuất ý tưởng món mới. Khi AI tắt, lỗi hoặc quá `MENU_AI_TIMEOUT_MS`, hệ thống dùng lựa chọn của thuật toán và báo `AI_UNAVAILABLE`.
+
+1. Cài Ollama ([hướng dẫn](https://docs.ollama.com/linux)) và chạy `ollama serve` (mặc định `127.0.0.1:11434`).
+2. Tải mô hình: `ollama pull qwen2.5:3b`.
+3. Trong `back_end/.env` đặt `MENU_AI_PROVIDER=ollama` (xem `.env.example`); `off` để chỉ dùng thuật toán. Có thể đổi `OLLAMA_BASE_URL`, `OLLAMA_MODEL`.
+
+Trên CPU, gợi ý cả tuần mất khoảng nửa phút đến hai phút tùy số ô có nhiều ứng viên; gợi ý một món khoảng nửa phút. Dữ liệu gửi mô hình chỉ gồm tên/nhãn công thức, số liệu đã tính, ngân sách bữa và nhãn sở thích/cần tránh.
+
 ## Thử danh sách mua sắm C3
 
 Từ tuần đã lưu, mở **Danh sách mua sắm** hoặc `/shopping?week=2026-11-30`, rồi chọn **Làm mới từ thực đơn**. Mỗi nguyên liệu hiển thị lượng tính, lượng mua và đóng góp từ từng món. Nhập lượng chỉnh hoặc để trống để dùng lại lượng tính; đánh dấu hoặc bỏ đánh dấu đã mua.

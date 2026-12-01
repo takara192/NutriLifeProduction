@@ -7,9 +7,11 @@ import type { AddItemInput, ChangeItemInput, CreatePlanInput, PlanItemInput, Sug
 import type { GoalReader, MealReader, MealType } from "./planning-readers.ts";
 import { requireRevision } from "./plan-repository.ts";
 import type { Plan, PlanRepository } from "./plan-repository.ts";
+import { chooseWeek, rankSlot } from "./menu-ai.ts";
+import type { AiContext, JsonModel } from "./menu-ai.ts";
 import {
   assertDayTotals, boundedNutrition, calendarDays, canonicalSources, dish, eligibility, generateWeek, ingredientDelta,
-  loggedIds, number, rankRecipes, remainingEnergy, warning,
+  loggedIds, matchesSlotCandidates, number, rankRecipes, remainingEnergy, warning,
 } from "./planning-rules.ts";
 import type { DaySources, PlannedDish, StoredDish } from "./planning-rules.ts";
 
@@ -72,6 +74,16 @@ function sameChoice(a: PlanItemInput, b: PlanItemInput) {
     && a.date === b.date && a.mealType === b.mealType;
 }
 
+/** Only anonymous planning data reaches the model: tags and recipe titles, never user IDs or meal logs. */
+function aiContext(days: readonly DaySources[], recipes: readonly PlanningRecipe[]): AiContext {
+  const union = (pick: (day: DaySources) => readonly string[]) => [...new Set(days.flatMap(pick))].sort();
+  return {
+    preferences: union((day) => day.goal?.preferences ?? []),
+    avoidedTags: union((day) => day.goal?.avoidedTags ?? []),
+    existingTitles: recipes.flatMap(({ title }) => title ? [title] : []),
+  };
+}
+
 function verifySuggestion(received: string, actual: string, validChoice: boolean) {
   if (received !== actual || !validChoice) {
     throw new HttpError(409, "SUGGESTION_STALE", "Gợi ý không còn khớp với dữ liệu hiện tại. Hãy xem lại gợi ý.");
@@ -83,12 +95,16 @@ export class PlanService {
   private readonly recipes: RecipeRepository;
   private readonly goals: PlanGoalReader;
   private readonly meals: PlanMealReader;
+  private readonly ai: JsonModel | null;
 
-  constructor(plans: PlanRepository, recipes: RecipeRepository, goals: PlanGoalReader, meals: PlanMealReader) {
+  constructor(
+    plans: PlanRepository, recipes: RecipeRepository, goals: PlanGoalReader, meals: PlanMealReader, ai: JsonModel | null = null,
+  ) {
     this.plans = plans;
     this.recipes = recipes;
     this.goals = goals;
     this.meals = meals;
+    this.ai = ai;
   }
 
   private async day(userId: string, date: string, trx?: Knex.Transaction): Promise<DaySources> {
@@ -163,17 +179,21 @@ export class PlanService {
       return { weekStart: weeks[0], items: [], days: calendarDays(days, []), partial: true,
         warnings: [warning(weeks[0], "WEEK_ALREADY_EXISTS")] };
     }
-    return this.generated(userId, days, recipes);
+    const generated = this.generated(userId, days, recipes);
+    const choice = await chooseWeek(this.ai, generated.slots, generated.items, aiContext(days, recipes));
+    assertDayTotals(choice.items);
+    return {
+      weekStart: weeks[0], items: choice.items, days: calendarDays(days, choice.items),
+      warnings: [...generated.warnings, ...choice.ai.status === "UNAVAILABLE" ? [warning(weeks[0], "AI_UNAVAILABLE")] : []],
+      sourceToken: generated.sourceToken, partial: choice.items.length < 21, ideas: choice.ideas, ai: choice.ai,
+    };
   }
 
+  /** Deterministic candidate slots; confirmation recomputes them without calling the model. */
   private generated(userId: string, days: DaySources[], recipes: PlanningRecipe[]) {
     const result = generateWeek(days, recipes);
     assertDayTotals(result.items);
-    return {
-      weekStart: days[0].date, ...result, days: calendarDays(days, result.items),
-      sourceToken: hashJson({ type: "WEEK", userId, days, versions: recipes.map(({ id }) => id).sort() }),
-      partial: result.items.length < 21,
-    };
+    return { ...result, sourceToken: hashJson({ type: "WEEK", userId, days, versions: recipes.map(({ id }) => id).sort() }) };
   }
 
   private prepareItem(input: PlanItemInput, day: DaySources, recipe: PlanningRecipe | undefined, field = "recipeVersionId") {
@@ -220,8 +240,7 @@ export class PlanService {
       );
       if (input.sourceToken) {
         const preview = this.generated(userId, days, recipes);
-        verifySuggestion(input.sourceToken, preview.sourceToken, items.length === preview.items.length
-          && items.every((item, index) => sameChoice(item, preview.items[index])));
+        verifySuggestion(input.sourceToken, preview.sourceToken, matchesSlotCandidates(items, preview.slots));
       }
       const result = await this.plans.create(trx, userId, dates[0], this.prepareWeek(items, days, recipes));
       const response = { ...result, days: calendarDays(days, result.items) };
@@ -267,6 +286,7 @@ export class PlanService {
     return {
       expectedPlanRevision: plan.revision, sourceToken, day, remainingKcal: energy.remaining?.toFixed(6) ?? null,
       candidates, warnings: candidates.length ? [] : [warning(slot.date, code ?? "NO_CANDIDATES", slot.mealType)],
+      ranked, recipes, sources,
     };
   }
 
@@ -280,7 +300,16 @@ export class PlanService {
     if (old === undefined) throw notFound();
     const slot = old ?? ("date" in input ? input : undefined)!;
     requireDate(slot.date, normalizedWeek(snapshot.plan.weekStart));
-    return this.previewAdjustment(userId, snapshot.plan, snapshot.items, slot, old, await this.day(userId, slot.date));
+    const { ranked, recipes, sources, ...preview } = await this.previewAdjustment(
+      userId, snapshot.plan, snapshot.items, slot, old, await this.day(userId, slot.date),
+    );
+    const ranking = await rankSlot(this.ai, { ...slot, budgetKcal: preview.remainingKcal }, ranked, aiContext([sources], recipes));
+    return {
+      ...preview,
+      candidates: ranking.order.map(({ index, selection }) => ({ ...preview.candidates[index], ...selection })),
+      warnings: [...preview.warnings, ...ranking.ai.status === "UNAVAILABLE" ? [warning(slot.date, "AI_UNAVAILABLE", slot.mealType)] : []],
+      ideas: ranking.ideas, ai: ranking.ai,
+    };
   }
 
   async add(userId: string, planId: string, input: AddItemInput) {

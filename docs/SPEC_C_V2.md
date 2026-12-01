@@ -78,7 +78,7 @@ Phân hệ C biến mục tiêu dinh dưỡng của người dùng thành kế h
 
 ### 1.4. Giới hạn phiên bản đầu
 
-Web là nền tảng chính cho C1–C3 và mở bản nháp B từ kế hoạch. Phạm vi Android C2 gồm xem thực đơn tuần. Phạm vi Android C3 gồm xem danh sách mua và đánh dấu đã mua. Không làm đặt mua, thanh toán, tồn kho, tối ưu ngân sách, lưu mẫu hoặc chế độ điều trị. V1 dùng thuật toán gợi ý theo quy tắc, không gọi AI; kết hợp AI là hướng mở rộng v2.
+Web là nền tảng chính cho C1–C3 và mở bản nháp B từ kế hoạch. Phạm vi Android C2 gồm xem thực đơn tuần. Phạm vi Android C3 gồm xem danh sách mua và đánh dấu đã mua. Không làm đặt mua, thanh toán, tồn kho, tối ưu ngân sách, lưu mẫu hoặc chế độ điều trị. Cập nhật 2026-12-01: gợi ý C2 kết hợp AI chạy cục bộ và thuật toán theo quy tắc (mục 24.3); thuật toán vẫn lọc ràng buộc, tính số liệu và là đường dự phòng.
 
 ## 2. Yêu cầu chức năng và phi chức năng
 
@@ -581,7 +581,7 @@ Phiên bản 2.0 chuyển từ đặc tả đề xuất sang cơ sở phát tri�
 | Công nghệ | ĐÃ CHỐT: React, Express (Node.js), MySQL; app chung Android Kotlin theo báo cáo nhóm. Backend modular monolith, không cần microservice riêng. |
 | Người phụ trách | ĐÃ XÁC NHẬN: thành viên C phụ trách UI, frontend, API, nghiệp vụ, CSDL, kiểm thử và tích hợp C1–C3. |
 | Nguồn mã | ĐÃ XÁC NHẬN: xây mới. Dùng adapter giả lập A/B để phát triển, thay bằng hợp đồng thật khi tích hợp. |
-| Gợi ý thực đơn | ĐÃ CHỐT V1: thuật toán dựa trên mục tiêu năng lượng, ràng buộc và khẩu phần. V2 có thể thêm AI; không là điều kiện nghiệm thu V1. |
+| Gợi ý thực đơn | ĐÃ CHỐT 2026-12-01 (thay quyết định V1 cũ): AI cục bộ chọn và giải thích trong tập ứng viên do thuật toán lọc theo mục tiêu năng lượng, ràng buộc và khẩu phần; AI được đề xuất ý tưởng món mới không kèm số liệu. Thuật toán là đường dự phòng. |
 | Lịch nhắc | CHỜ HỌP: không yêu cầu C triển khai lịch nhắc. Nếu có, A đọc trạng thái kế hoạch qua hợp đồng chỉ đọc. |
 | Quy ước triển khai | ĐÃ CHỐT V1: tuần thứ Hai–Chủ nhật; 3 bữa chính tự gợi ý, bữa phụ tùy chọn; một kế hoạch/tuần/tài khoản; công thức nhiều phiên bản. |
 | CSDL & API chung | ĐÃ CHỐT V1: UUID, decimal dạng chuỗi, MySQL, lỗi chung và prefix /api/v1 theo DECISIONS.md. CHỜ TÍCH HỢP: migration Users/Foods và triển khai auth/goal/food/meal adapter thật của A/B. |
@@ -625,6 +625,18 @@ for date in sevenLocalDates(weekStart):
 ### 24.2. Độ phức tạp và giới hạn
 
 Với R công thức đủ điều kiện, P = 4 khẩu phần và S ≤ 21 ô bữa, sắp xếp có độ phức tạp O(S·R·P·log(R·P)). Đọc tập công thức một lần, cache theo quyền trong phạm vi yêu cầu. V1 chưa tối ưu đồng thời cả tuần, chưa tính mục tiêu macro vào điểm; macro vẫn được hiển thị và tổng hợp.
+
+### 24.3. Kết hợp AI cục bộ (quyết định 2026-12-01)
+
+| Bước | Thành phần | Quy tắc |
+| --- | --- | --- |
+| 1. Tập ứng viên | Thuật toán (`weekCandidates`) | Mỗi ô bữa chính: lọc ràng buộc như bảng trên, mỗi công thức giữ khẩu phần có điểm tốt nhất, lấy tối đa 4 công thức. Xác định được: cùng dữ liệu cho cùng tập. |
+| 2. Lựa chọn | AI cục bộ (Ollama, `qwen2.5:3b` mặc định) | Chỉ nhận các ô có từ 2 ứng viên. Chọn một phương án mỗi ô theo đa dạng trong tuần, cân đối P/C/F, sở thích, gần ngân sách; kèm lý do ngắn. Đề xuất tối đa 3 ý tưởng món mới. Đầu ra ép JSON schema. |
+| 3. Kiểm tra | Backend | Bỏ ô/phương án không tồn tại, trùng ô; bỏ lý do/ý tưởng có chữ số; bỏ ý tưởng trùng tên công thức đã có. Ô thiếu dùng lựa chọn thuật toán (điểm thấp nhất, rồi ít dùng trong tuần). Số liệu luôn do backend tính lại. |
+| 4. Dự phòng | Thuật toán | AI tắt (`MENU_AI_PROVIDER=off`), lỗi, hết giờ (`MENU_AI_TIMEOUT_MS`, mặc định 180 giây) hoặc trả kết quả không hợp lệ: dùng lựa chọn thuật toán, cảnh báo `AI_UNAVAILABLE`. |
+| 5. Xác nhận | Backend | Không gọi lại AI. Kiểm `sourceToken` (dữ liệu nguồn không đổi) và mỗi món thuộc tập ứng viên tính lại của đúng ô, một món mỗi ô, đủ các ô được gợi ý; sai thì 409 `SUGGESTION_STALE`. |
+
+Gợi ý thay từng món dùng cùng nguyên tắc: thuật toán xếp hạng tối đa 5 ứng viên, AI sắp xếp lại và giải thích, xác nhận vẫn kiểm phương án thuộc tập ứng viên. Dữ liệu gửi AI: tên/nhãn công thức, kcal/P/C/F làm tròn, ngân sách bữa, nhãn sở thích và nhãn cần tránh; không gửi userId, goalVersionId, định danh cá nhân hay nhật ký chi tiết. Ý tưởng món mới chưa có công thức nên chưa có số liệu và chưa kiểm thành phần cần tránh; giao diện ghi rõ và dẫn sang C1. Đây là hỗ trợ lập kế hoạch, không phải tư vấn y khoa.
 
 ## 25. Thuật toán C2 – Điều chỉnh theo bữa thực tế
 
@@ -748,6 +760,10 @@ Các ca bổ sung làm rõ thuật toán và kiểm thử adapter. Tất cả l�
 | C2-11 | T = 1.800, E = 700, K = 600 | R = 500; điểm 450 và 550 bằng nhau, tie-break xác định. |
 | C2-12 | B ghi thêm món ngoài kế hoạch | E tăng đúng một lần, không cộng lại món đã liên kết. |
 | C2-13 | A/B đổi dữ liệu sau preview | Xác nhận sourceToken cũ bị 409, chưa ghi kế hoạch. |
+| C2-14 | AI chọn phương án ngoài tập, trùng ô, lý do có chữ số | Bỏ phần không hợp lệ; ô đó dùng lựa chọn thuật toán; lý do có số bị bỏ. |
+| C2-15 | AI lỗi/hết giờ/trả JSON sai | Gợi ý vẫn trả 200 theo thuật toán, warning `AI_UNAVAILABLE`, không có ý tưởng. |
+| C2-16 | Lưu tuần AI gợi ý với sourceToken | 201 nếu mọi món thuộc tập ứng viên; đổi khẩu phần/món ngoài tập hoặc thiếu ô thì 409. |
+| C2-17 | Dữ liệu gửi AI | Prompt không chứa userId hoặc goalVersionId; ý tưởng món mới không vào thực đơn. |
 | C3-07 | Refresh đọc list v3, user chỉnh lên v4 | Không ghi đè override v4; đọc lại hoặc 409. |
 | C3-08 | Bỏ rồi thêm lại nguyên liệu từng mua | Dòng xuất hiện lại NEEDS_REVIEW. |
 | C3-09 | Đổi món không chứa nguyên liệu X | Fingerprint X không đổi; giữ trạng thái mua X. |

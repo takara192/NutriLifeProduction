@@ -54,6 +54,14 @@ textarea { resize: vertical; }
 .pill { padding: .28rem .55rem; border-radius: 20rem; background: #eef2ef; color: #3b5147; font-size: .77rem; font-weight: 650; white-space: nowrap; }
 .pill.active { background: #e3f0e5; color: #205638; }
 .pill.draft { background: #fff1d9; color: #684916; }
+.pill.ai { background: #e8e6fb; color: #3d348b; }
+.ai-reason { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; }
+.ai-reason small { color: var(--muted); }
+.ai-note { font-size: .85rem; }
+.ai-ideas { margin-top: 1rem; padding: .8rem 1rem; border: 1px dashed var(--line); border-radius: .55rem; }
+.ai-ideas h2 { font-size: 1rem; margin: 0 0 .3rem; }
+.ai-ideas ul { padding-left: 1.1rem; display: grid; gap: .35rem; }
+.ai-ideas li small { display: block; color: var(--muted); }
 .text-link, .back-link { font-weight: 650; font-size: .9rem; }
 .back-link { display: inline-block; margin-bottom: 1.05rem; }
 .pagination { justify-content: center; margin-top: 1.25rem; }
