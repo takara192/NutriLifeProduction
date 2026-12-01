@@ -25,6 +25,7 @@ class MainFragment : BaseFragment<FragmentMainBinding>(FragmentMainBinding::infl
     override fun setupView() {
         binding.rvItems.adapter = adapter
         binding.openWeeklyPlan.setOnClickListener { navController.navigate(R.id.weeklyPlanFragment) }
+        binding.openWorkout.setOnClickListener { navController.navigate(R.id.workoutFragment) }
     }
 
     override fun onDestroyView() {

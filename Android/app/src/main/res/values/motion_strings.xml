@@ -1,0 +1,10 @@
+<resources>
+    <string name="motion_switch_camera">Đổi camera</string>
+    <string name="motion_model_test">Thử mô hình</string>
+    <string name="motion_start">Bắt đầu</string>
+    <string name="motion_resume">Tiếp tục</string>
+    <string name="motion_pause">Tạm dừng</string>
+    <string name="motion_finish">Kết thúc</string>
+    <string name="motion_confirm">Xác nhận hiệp</string>
+    <string name="motion_confirmed_reps">Số lần bạn xác nhận</string>
+</resources>

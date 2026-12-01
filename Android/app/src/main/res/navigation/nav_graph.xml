@@ -5,12 +5,17 @@
     android:id="@+id/nav_graph"
     app:startDestination="@id/mainFragment">
 
-
     <fragment
         android:id="@+id/mainFragment"
         android:name="com.winnix.base.ui.main.MainFragment"
-        android:label="fragment_main"
+        android:label="NutriMate"
         tools:layout="@layout/fragment_main" />
+
+    <fragment
+        android:id="@+id/workoutFragment"
+        android:name="com.winnix.base.ui.workout.WorkoutFragment"
+        android:label="@string/workout_brand"
+        tools:layout="@layout/fragment_workout" />
 
     <fragment
         android:id="@+id/weeklyPlanFragment"
@@ -25,5 +30,4 @@
         tools:layout="@layout/fragment_shopping_list">
         <argument android:name="planId" app:argType="string" />
     </fragment>
-
 </navigation>

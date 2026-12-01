@@ -22,6 +22,11 @@ require(memberCApiUri.scheme == "https" && !memberCApiUri.host.isNullOrBlank()
 android {
     namespace = "com.winnix.base"
     compileSdk = 37
+    flavorDimensions += "healthSupport"
+    productFlavors {
+        create("core") { dimension="healthSupport";minSdk=24 }
+        create("full") { dimension="healthSupport";minSdk=26 }
+    }
 
     defaultConfig {
         applicationId = "com.winnix.base"
@@ -66,6 +71,7 @@ android {
         getByName("release").kotlin.srcDir("src/prod/java")
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -84,6 +90,12 @@ android {
 }
 
 dependencies {
+    add("fullImplementation",libs.health.connect)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.mediapipe.vision)
+    coreLibraryDesugaring(libs.desugar.jdk)
     // Android Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

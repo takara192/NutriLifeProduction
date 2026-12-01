@@ -3,9 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview --host 127.0.0.1",
+    "dev:workout": "vite --host 127.0.0.1 --root workout --config workout/vite.config.js",
+    "build:workout": "vite build --root workout --config workout/vite.config.js",
+    "test:workout": "node --test test/*.test.js",
+    "test:workout:smoke": "node test/smoke.cjs",
+    "test:workout:interop": "node test/verify-android.cjs",
+    "test:workout:nine": "node test/nine-package-smoke.cjs"
   },
   "dependencies": {
     "react": "^19.2.0",

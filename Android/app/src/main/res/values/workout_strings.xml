@@ -1,0 +1,5 @@
+<resources>
+    <string name="workout_brand">NutriMate</string>
+    <string name="workout_back_history">← Nhật ký</string>
+    <string name="workout_ended_early">Kết thúc sớm</string>
+</resources>
