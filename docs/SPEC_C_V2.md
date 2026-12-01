@@ -50,7 +50,7 @@ C3. Tạo và cập nhật danh sách mua sắm
 | 24 | 22. Lộ trình triển khai, quyết định cần chốt |
 | 25–31 | 23–29. Đặc tả triển khai bổ sung và nội dung cần chốt |
 
-Căn cứ: báo cáo nhóm, mục 2.5.7–2.5.9, 2.6, 2.7.3, 2.9–2.13 và 3.2–3.4; phân công mới và xác nhận của thành viên C. Bản 2.0 thiết kế xây dựng mới, thuật toán theo quy tắc (v1), AI là hướng mở rộng. Mục 23–29 cụ thể hóa các quyết định kỹ thuật. Số liệu mẫu không dùng để tư vấn dinh dưỡng.
+Căn cứ: báo cáo nhóm, mục 2.5.7–2.5.9, 2.6, 2.7.3, 2.9–2.13 và 3.2–3.4; phân công mới và xác nhận của thành viên C. Bản 2.0 thiết kế xây dựng mới, thuật toán theo quy tắc (v1), AI là hướng mở rộng; từ 2026-12-01 gợi ý C2 kết hợp AI cục bộ và thuật toán (mục 24.3). Mục 23–29 cụ thể hóa các quyết định kỹ thuật. Số liệu mẫu không dùng để tư vấn dinh dưỡng.
 
 > Cập nhật triển khai 2026-11-30: người dùng đã yêu cầu chuyển toàn bộ sang MySQL. Nội dung kỹ thuật MySQL ở bản Markdown này và DECISIONS.md thay mô tả SQL Server trong PDF gốc; PDF được giữ để đối chiếu sơ đồ/lịch sử.
 
@@ -432,8 +432,8 @@ Ràng buộc xuyên bảng (ngày thuộc tuần, quyền sở hữu, phiên b�
 | GET /weekly-plans?week={date}&revision={n} | Chuẩn hóa ngày về thứ Hai. Có thể bỏ week để mở tuần hiện tại và bỏ revision để xem bản hiện hành. Trả plan (null nếu chưa có), weekStart, items, days, revision, historical. |
 | POST /weekly-plans | requestId, weekStart, items, sourceToken nếu từ gợi ý → planId, revision, totals. |
 | GET /weekly-plan-recipes | date, mealType, q, page → công thức đã công bố thỏa ràng buộc, dinh dưỡng mỗi phần, total và pageSize. |
-| POST /weekly-plan-previews | weekStart và items tùy chọn. Có items thì tính tổng của bản soạn thủ công. Không truyền items thì gợi ý tuần chưa có kế hoạch. |
-| POST /weekly-plans/{id}/suggestions | expectedPlanRevision và planItemId hoặc cặp date, mealType → candidates, sourceToken, warnings, tổng ngày và ngân sách còn lại. |
+| POST /weekly-plan-previews | weekStart và items tùy chọn. Có items thì tính tổng của bản soạn thủ công. Không truyền items thì gợi ý tuần chưa có kế hoạch; mỗi item có thêm `selectedBy` (`AI`/`RULE`) và `reason`, response có `ideas[]` {name, mealType, reason} và `ai` {status `OFF`/`SKIPPED`/`USED`/`UNAVAILABLE`, model}. |
+| POST /weekly-plans/{id}/suggestions | expectedPlanRevision và planItemId hoặc cặp date, mealType → candidates (theo thứ tự AI nếu có, kèm `selectedBy`, `reason`), sourceToken, warnings, tổng ngày, ngân sách còn lại, `ideas[]` và `ai`. |
 | POST /weekly-plans/{id}/items (bổ sung) | requestId, expectedPlanRevision, date, mealType, recipeVersionId, portions, sourceToken nếu từ gợi ý → mục/revision. |
 | PATCH /plan-items/{id} | expectedPlanRevision, recipeVersionId và portions (cả hai bắt buộc, kể cả chỉ đổi số phần), sourceToken nếu từ gợi ý → planRevision, shoppingListState. |
 | DELETE /plan-items/{id} (bổ sung) | expectedPlanRevision qua query string → revision; lưu trữ mục. |
@@ -596,7 +596,7 @@ Mỗi mô-đun có UI thao tác được, API có validation và kiểm quyền,
 
 ## 24. Thuật toán C2 – Gợi ý thực đơn 7 ngày
 
-Thuật toán v1 là heuristic xác định được kết quả với cùng dữ liệu đầu vào. Backend tính từ công thức đã công bố, không dùng AI sinh số liệu. Giới hạn mặc định: tối đa một món được gợi ý cho mỗi ô bữa chính, nhưng người dùng có thể thêm nhiều món thủ công.
+Thuật toán v1 là heuristic xác định được kết quả với cùng dữ liệu đầu vào. Backend tính từ công thức đã công bố, không dùng AI sinh số liệu. Từ 2026-12-01, các bước dưới đây sinh tập ứng viên và lựa chọn dự phòng; AI cục bộ chọn trong tập đó theo mục 24.3. Giới hạn mặc định: tối đa một món được gợi ý cho mỗi ô bữa chính, nhưng người dùng có thể thêm nhiều món thủ công.
 
 | Tham số mặc định đề xuất | Giá trị và nguyên tắc |
 | --- | --- |
@@ -605,7 +605,7 @@ Thuật toán v1 là heuristic xác định được kết quả với cùng d�
 | Ứng viên | Công thức và phiên bản hiện hành ACTIVE, quyền đọc hợp lệ, đủ dinh dưỡng/quy đổi; lọc theo mealTypes nếu có; không có thành phần cần tránh. |
 | Điểm | score = \|kcal ứng viên − ngân sách bữa\| / max(kcal mục tiêu ngày, 1) + 0,1 nếu không khớp sở thích đã khai báo. Nếu thiếu sở thích, phạt = 0. |
 | Thứ tự | Điểm tăng dần; nếu bằng điểm ưu tiên món ít dùng hơn trong tuần, rồi recipeVersionId tăng dần và khẩu phần tăng dần. |
-| Giới hạn | Xếp hạng tối đa 5 ứng viên/bữa; không có ứng viên hợp lệ thì để trống, trả warning và cho người dùng sửa. |
+| Giới hạn | Gợi ý tuần: tối đa 4 công thức/ô, mỗi công thức giữ khẩu phần có điểm tốt nhất. Gợi ý thay một món: tối đa 5 phương án. Không có ứng viên hợp lệ thì để trống, trả warning và cho người dùng sửa. |
 
 ### 24.1. Trình tự sinh gợi ý ban đầu
 
@@ -615,10 +615,11 @@ for date in sevenLocalDates(weekStart):
   slots, budgets = allocateRemaining(date, goal, confirmedMeals)
   for mealType in slots:  # mặc định sáng, trưa, tối
     budget = budgets[mealType]
-    candidates = rank(eligibleRecipes, budget, goal, usage)
-    choose first candidate or leave slot empty
-    update recipe usage when selected
-  return day totals and warnings in preview (no DB write)
+    candidates = top4DistinctRecipes(rank(eligibleRecipes, budget, goal))
+    if no candidates: warn NO_CANDIDATES; leave slot empty
+ruleChoice = per slot: lowest score, then least used in week so far
+choice = localAI.choose(slots with >= 2 candidates) validated, else ruleChoice
+return items, day totals, ideas and warnings in preview (no DB write)
 
 Áp dụng khi lập tuần chưa có kế hoạch; nếu đã có bữa thực tế trong ngày, không tạo gợi ý cho bữa đã ghi và chỉ phân bổ ngân sách còn lại theo mục 25. Ngày chưa có mục tiêu cho lập tay. Giữ cả tổng dự kiến và chênh lệch mục tiêu; không tự điều chỉnh hay khẳng định đạt chuẩn dinh dưỡng.
 
@@ -665,7 +666,7 @@ T = 1.800; E = 700; K = 600; R = 500 kcal. Ba ứng viên giả định cùng đ
 
 ### 25.3. Xác nhận và tái kiểm tra
 
-Preview trả candidates, expectedPlanRevision (nếu có), sourceToken và warnings. Token là dấu vết nguồn, không thay cho quyền; backend tạo từ dữ liệu A/B liên quan và tập phiên bản công thức, theo thứ tự chuẩn. Khi xác nhận gợi ý, kiểm tra lại trong cùng thao tác ghi; nếu đã thay đổi trả SUGGESTION_STALE (409). Người dùng vẫn có thể lập tay bằng cách kiểm tra dữ liệu mới. Không tự ghi thực đơn hoặc danh sách từ preview.
+Preview trả candidates, expectedPlanRevision (nếu có), sourceToken và warnings. Token là dấu vết nguồn, không thay cho quyền; backend tạo từ dữ liệu A/B liên quan và tập phiên bản công thức, theo thứ tự chuẩn. Khi xác nhận gợi ý, kiểm tra lại trong cùng thao tác ghi; nếu đã thay đổi trả SUGGESTION_STALE (409). Xác nhận không gọi lại AI: backend tính lại tập ứng viên từ cùng dữ liệu và chỉ chấp nhận phương án thuộc tập đó (gợi ý tuần: đúng một món mỗi ô được gợi ý). Người dùng vẫn có thể lập tay bằng cách kiểm tra dữ liệu mới. Không tự ghi thực đơn hoặc danh sách từ preview.
 
 ## 26. Hợp đồng tích hợp tối thiểu A–B–C–D
 
@@ -686,8 +687,10 @@ POST /weekly-plan-previews
 { "weekStart":"2026-11-23" }
 200 { "weekStart":"2026-11-23", "sourceToken":"hash-demo",
   "items":[{"date":"2026-11-23","mealType":"BREAKFAST",
-    "recipeVersionId":"RV-A","portions":"1.500000","nutrients":{"energyKcal":"450.000000"}}],
-  "warnings":[], "partial":false }
+    "recipeVersionId":"RV-A","portions":"1.500000","nutrients":{"energyKcal":"450.000000"},
+    "selectedBy":"AI","reason":"Đổi vị so với hôm trước."}],
+  "ideas":[{"name":"Gỏi cuốn tôm","mealType":"LUNCH","reason":"Nhẹ và nhiều rau."}],
+  "ai":{"status":"USED","model":"qwen2.5:3b"}, "warnings":[], "partial":false }
 
 Ví dụ rút gọn một dòng; phản hồi thật gồm các ngày, các ô thiếu và tổng ngày. Khi lưu gợi ý, POST /weekly-plans nhận requestId, weekStart, items và sourceToken. PATCH /plan-items/{id} và POST /weekly-plans/{id}/items nhận sourceToken khi xác nhận phương án. Lập tay không cần token nhưng vẫn kiểm tra ràng buộc và tính lại từ backend.
 
@@ -778,4 +781,4 @@ Các ca bổ sung làm rõ thuật toán và kiểm thử adapter. Tất cả l�
 | P0 • Nhóm | Repo, JavaScript hay TypeScript, tên schema, migration runner, test runner, API base path và lỗi chung. |
 | P1 • C/D | Số công thức mẫu, màn hình app đọc kế hoạch/mua sắm, cách đối chiếu dữ liệu lịch sử trên báo cáo. |
 
-C có thể phát triển ngay với fixture và adapter; trước khi tích hợp phải chốt các mục P0. Giai đoạn mở rộng V2: AI đề xuất hoặc giải thích lựa chọn, backend vẫn lọc ràng buộc và tính số liệu; mọi thay đổi tiếp tục yêu cầu xác nhận của người dùng.
+C có thể phát triển ngay với fixture và adapter; trước khi tích hợp phải chốt các mục P0. Từ 2026-12-01 (thay hướng V2 trước đây): AI cục bộ chọn và giải thích lựa chọn, đề xuất ý tưởng món mới; backend vẫn lọc ràng buộc và tính số liệu (mục 24.3); mọi thay đổi tiếp tục yêu cầu xác nhận của người dùng.

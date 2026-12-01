@@ -12,7 +12,7 @@ Ngày 2026-11-30. Sau lượt triển khai M4–M6 bỏ test, người dùng đ�
 
 ## Ghép backend vào ứng dụng chung
 
-`back_end/src/integration/member-c.ts` cung cấp `createMemberCModule(database, adapters)`; tất cả mô-đun dùng cùng Knex instance. Module trả `{ router, readers }`. Router gắn tại `/api/v1`, sau JSON parser. Có thể ghép trực tiếp vào composition root của nhóm, hoặc dùng entrypoint `pnpm --filter @nutrimate/backend start` sau build với `MEMBER_C_ADAPTER_MODULE`.
+`back_end/src/integration/member-c.ts` cung cấp `createMemberCModule(database, adapters, menuAi?)` (`menuAi` mặc định đọc từ biến môi trường `MENU_AI_*`); tất cả mô-đun dùng cùng Knex instance. Module trả `{ router, readers }`. Router gắn tại `/api/v1`, sau JSON parser. Có thể ghép trực tiếp vào composition root của nhóm, hoặc dùng entrypoint `pnpm --filter @nutrimate/backend start` sau build với `MEMBER_C_ADAPTER_MODULE`.
 
 Biến `MEMBER_C_ADAPTER_MODULE` là đường dẫn tệp JavaScript ESM do deployment cung cấp, tương đối với working directory backend hoặc tuyệt đối. Không lấy giá trị này từ request. Tệp export hàm đồng bộ `createAdapters(database): MemberCAdapters`. Nếu cần kết nối B/D, export thêm `connectMemberC(readers): void`; hook được gọi trước khi server listen. Không có adapter hoặc thiếu các phương thức bắt buộc thì server không mở API tích hợp. Entrypoint development vẫn dùng fixture riêng như trước.
 
@@ -55,8 +55,9 @@ Android C3 dùng ViewModel giữ request qua tái tạo view, khóa thao tác kh
 
 1. Cấp database MySQL riêng, TLS production và biến môi trường theo README; backup trước migration trên DB có dữ liệu. Chạy migration qua chuỗi chung đã phối hợp A/B, không dùng lệnh setup dev cho production.
 2. Build backend/web bằng Node 24 và pnpm theo lockfile. Cấp module adapter thật, đặt `MEMBER_C_ADAPTER_MODULE`, khởi động API. Dùng reverse proxy HTTPS cho API và web; SPA fallback trả index.html cho route web, giữ `/api/v1` chuyển tới Express. Readiness hiện chỉ phản ánh kết nối DB, không chứng minh migration hay adapter hoạt động đúng.
-3. Cấu hình URL Android và kết nối `ApiSession` với auth A; build bằng JDK 17, SDK 37. Bản debug đã build/xác minh chữ ký trong lượt sửa runtime; đường dẫn và giới hạn chạy thiết bị nằm trong PROGRESS.md.
-4. Luồng trình diễn có sẵn: C tạo/công bố công thức → tạo tuần → refresh mua sắm → B tạo/xác nhận draft → C đổi món chưa ghi → refresh thấy NEEDS_REVIEW → D đọc nguồn lịch sử. Số liệu F-GEN/F-INT trong spec là fixture tổng hợp, không dùng làm dữ liệu dinh dưỡng production.
-5. Bàn giao source, cấu hình mẫu và danh sách phần chờ ở đầu tài liệu. Không đính kèm token, mật khẩu hoặc dữ liệu người dùng thật. Nếu nghiệm thu được yêu cầu lại, dùng ma trận SPEC_C_V2 mục 20–21 và 29; actual/pass/fail còn để trống cho bản thay đổi này.
+3. Gợi ý C2 dùng AI cục bộ: chạy Ollama trên máy chủ nội bộ (không công khai cổng 11434), tải mô hình, đặt `MENU_AI_PROVIDER=ollama`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `MENU_AI_TIMEOUT_MS` theo `back_end/.env.example`. `createMemberCModule` đọc cấu hình này mặc định; `MENU_AI_PROVIDER=off` hoặc AI lỗi thì gợi ý chạy bằng thuật toán. Reverse proxy cần cho phép request gợi ý kéo dài tới thời gian timeout đã đặt.
+4. Cấu hình URL Android và kết nối `ApiSession` với auth A; build bằng JDK 17, SDK 37. Bản debug đã build/xác minh chữ ký trong lượt sửa runtime; đường dẫn và giới hạn chạy thiết bị nằm trong PROGRESS.md.
+5. Luồng trình diễn có sẵn: C tạo/công bố công thức → tạo tuần → refresh mua sắm → B tạo/xác nhận draft → C đổi món chưa ghi → refresh thấy NEEDS_REVIEW → D đọc nguồn lịch sử. Số liệu F-GEN/F-INT trong spec là fixture tổng hợp, không dùng làm dữ liệu dinh dưỡng production.
+6. Bàn giao source, cấu hình mẫu và danh sách phần chờ ở đầu tài liệu. Không đính kèm token, mật khẩu hoặc dữ liệu người dùng thật. Nếu nghiệm thu được yêu cầu lại, dùng ma trận SPEC_C_V2 mục 20–21 và 29; actual/pass/fail còn để trống cho bản thay đổi này.
 
 Lượt sửa runtime đã chạy unit, SQL integration, E2E web và build/unit test Android trên môi trường riêng. Nguồn A/B trong API web vẫn là adapter development; kiểm tra khóa C1 dùng bảng fixture trong DB test, không phải bảng thật của B. Chưa có thiết bị hoặc phiên thật A/B/D để nghiệm thu production; xem kết quả và giới hạn cụ thể trong PROGRESS.md.

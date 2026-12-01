@@ -1,5 +1,9 @@
 # Kế hoạch triển khai đề xuất
 
+## Cập nhật 2026-12-01
+
+Người dùng quyết định thay gợi ý rule-based của C2 bằng gợi ý kết hợp AI cục bộ và thuật toán (DECISIONS.md 2026-12-01, SPEC mục 24.3). Đã triển khai trên nhánh `feat/c2-menu-ai`; còn thiếu test SQL/HTTP tự động cho preview có AI.
+
 ## Chỉ đạo hiện hành ngày 2026-11-30
 
 Sau lượt triển khai M4–M6 bỏ test, người dùng yêu cầu tái hiện runtime và sửa bug/xung đột. Chạy kiểm tra liên quan trên môi trường riêng và lưu bằng chứng trước/sau. Đã xác nhận bổ sung transaction cho FoodReader.get để sửa ranh giới công bố C1; giữ shape hiện có của readPlan và làm rõ tài liệu cho D. Tích hợp thật A/B/D vẫn cần adapter/migration/phiên nguồn. Hướng dẫn composition, FK và vận hành nằm trong `INTEGRATION_HANDOFF.md`; trạng thái thực tế ở `PROGRESS.md`.
@@ -7,10 +11,10 @@ Sau lượt triển khai M4–M6 bỏ test, người dùng yêu cầu tái hiệ
 0. Kiểm tra repo, git status, các chỉ dẫn sẵn có. Chốt blocker cần thiết (ngôn ngữ, repo layout, DB/schema/auth), không scaffold chồng lên repo của nhóm.
 1. Khởi tạo workspace dev/test và kiểm chứng kết nối MySQL. Công cụ, kiểu dữ liệu và hợp đồng đọc A/B đi theo `DECISIONS.md`. F-GEN/F-INT phục vụ dev/test.
 2. C1 gồm migration, repository công thức/phiên bản/nguyên liệu, validation, quy đổi, preview, API và màn hình React. Kiểm thử riêng luồng công thức đang công bố → lưu bản sửa dưới dạng nháp → công bố bản sửa. Trong lúc còn nháp, C2 chọn được bản đang công bố. Mục thực đơn đã lưu giữ phiên bản cũ sau khi công bố bản mới.
-3. C2: kế hoạch 7 ngày, thêm/sửa/bỏ món, snapshot và revision/history; rule-based engine thuần có test trước; preview/xác nhận và stale source; React lịch tuần/gợi ý; adapter B cho Ghi đã ăn.
+3. C2: kế hoạch 7 ngày, thêm/sửa/bỏ món, snapshot và revision/history; rule-based engine thuần có test trước (từ 2026-12-01 là bước sinh ứng viên và dự phòng cho AI cục bộ); preview/xác nhận và stale source; React lịch tuần/gợi ý; adapter B cho Ghi đã ăn.
 4. C3: derive/refresh, group unit, override/status/fingerprint, transaction và concurrent edit; UI danh sách; test gom lượng, thay món và giữ trạng thái.
 5. Tích hợp A/B/D bằng adapter thật; test quyền theo hai tài khoản, race xác nhận/đổi món, dữ liệu lịch sử; demo E2E.
-6. Nghiệm thu: chạy suite thật, lưu kết quả, môi trường, ảnh màn hình. Hoàn thiện báo cáo theo thực tế. Chỉ mở rộng AI sau V1 và được duyệt.
+6. Nghiệm thu: chạy suite thật, lưu kết quả, môi trường, ảnh màn hình. Hoàn thiện báo cáo theo thực tế. AI cục bộ cho gợi ý C2 đã được duyệt ngày 2026-12-01; mở rộng AI sang phần khác vẫn cần duyệt.
 
 Chi tiết acceptance: `SPEC_C_V2.md` mục 20–21, 23–29. Mỗi milestone cần code, test, log kiểm chứng; không tự đánh dấu hoàn thành.
 

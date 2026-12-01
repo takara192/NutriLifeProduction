@@ -483,3 +483,4 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 
 - Mô hình 3B trên CPU: lý do còn chung chung, ý tưởng có thể chưa hợp loại bữa; ý tưởng chưa kiểm thành phần cần tránh (giao diện ghi rõ). GPU GT 1030 2 GB không dùng được.
 - Chưa có test SQL/HTTP cho preview AI với mô hình giả; ca thật chạy thủ công trên DB dev (đã lưu tuần 2026-12-14 của Demo 1 trong `NutriMateDev`). Chưa chạy Android cho phần này (Android chỉ xem thực đơn).
+- Rà soát tài liệu sau commit: đồng bộ thêm SPEC (mục mở đầu, API 435–436, 24, 24.1, 25.3, 26.1, kết luận), IMPLEMENTATION_PLAN, INTEGRATION_HANDOFF (cấu hình AI khi vận hành) và DECISIONS (cách kiểm phương án). PDF gốc và các mục lịch sử trong PROGRESS/CONSISTENCY_REVIEW giữ nguyên.
