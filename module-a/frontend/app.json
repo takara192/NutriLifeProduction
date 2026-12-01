@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "NutriMate",
+    "slug": "nutrimate-a1",
+    "scheme": "nutrimate",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-secure-store",
+      "expo-notifications",
+      "expo-web-browser"
+    ],
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
