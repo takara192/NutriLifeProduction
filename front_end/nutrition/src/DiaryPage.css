@@ -31,10 +31,8 @@
 .date-switcher strong { color: #4b5b4d; font-size: 10px; font-weight: 700; text-transform: capitalize; }
 .date-switcher span { color: #9aa49b; font-size: 8px; }
 .date-actions { display: flex; align-items: center; gap: 7px; }
-.today-button, .date-picker-button { height: 29px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid #e4eae3; border-radius: 5px; color: #718271; background: #fff; font-size: 8px; font-weight: 600; }
-.today-button:hover, .date-picker-button:hover { background: #f6f9f4; }
-.date-picker-button { width: 31px; justify-content: center; position: relative; padding: 0; font-size: 11px; }
-.date-picker-button input { width: 100%; height: 100%; position: absolute; inset: 0; z-index: 1; opacity: 0; cursor: pointer; }
+.today-button { height: 29px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid #e4eae3; border-radius: 5px; color: #718271; background: #fff; font-size: 8px; font-weight: 600; }
+.today-button:hover { background: #f6f9f4; }
 .diary-alert, .diary-notice { min-height: 32px; display: flex; align-items: center; gap: 7px; margin-top: 11px; padding: 7px 10px; border: 1px solid #efd9d1; border-radius: 6px; color: #a05f4d; background: #fff8f5; font-size: 8px; }
 .diary-notice { border-color: #dfeadd; color: #648065; background: #f6faf4; }
 .diary-alert button, .diary-notice button { width: 20px; height: 20px; display: grid; place-items: center; margin-left: auto; border: 0; color: inherit; background: transparent; font-size: 8px; }
@@ -138,12 +136,6 @@
 .diary-bottom-note a i { margin-left: 2px; font-size: 6px; }
 .diary-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 19px; padding: 14px 0 18px; border-top: 1px solid #e7ece6; color: #9da79e; font-size: 7px; }
 .diary-footer a { color: #748d72; font-weight: 600; }
-.diary-modal-backdrop { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: 16px; background: #1b2a2070; backdrop-filter: blur(3px); }
-.meal-editor-modal { width: min(100%, 570px); max-height: 92vh; overflow: auto; padding: 21px; border: 1px solid #e8eee6; border-radius: 12px; background: #fff; box-shadow: 0 22px 70px #17251c30; }
-.meal-editor-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
-.meal-editor-header h2 { margin: 5px 0 4px; color: #354438; font: 700 19px 'Manrope',sans-serif; }
-.meal-editor-header p { margin: 0; color: #939e95; font-size: 8px; text-transform: capitalize; }
-.meal-editor-header > button { width: 27px; height: 27px; border: 0; border-radius: 5px; color: #879389; background: #f6f8f5; font-size: 10px; }
 .meal-editor-fields { display: grid; grid-template-columns: 1fr 155px; gap: 9px; margin-bottom: 13px; }
 .meal-editor-fields label { display: flex; flex-direction: column; gap: 5px; color: #718075; font-size: 8px; font-weight: 700; }
 .meal-editor-fields input, .meal-editor-fields select { height: 33px; padding: 0 8px; border: 1px solid #e4eae3; border-radius: 5px; outline: 0; color: #4c5b4f; background: #fff; font-size: 8px; font-weight: 400; }
@@ -233,6 +225,5 @@
   .diary-header nav { gap: 7px; }
   .diary-header nav a { font-size: 7px; }
   .diary-heading-row h1 { font-size: 21px; }
-  .meal-editor-modal { padding: 15px; }
   .meal-editor-fields { grid-template-columns: 1fr; }
 }

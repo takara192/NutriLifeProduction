@@ -53,8 +53,18 @@ def test_live_gemini_extraction_accuracy_is_above_80_percent():
 
 def test_paced_calls_are_spaced_apart(monkeypatch):
     import time as clock
+    elapsed = 0.0
     stamps = []
-    call = ai_eval.paced(lambda sentence: stamps.append(clock.monotonic()), delay=0.15)
-    for sentence in ("a", "b", "c"):
-        call(sentence)
-    assert stamps[1] - stamps[0] >= 0.14 and stamps[2] - stamps[1] >= 0.14
+
+    def advance(seconds):
+        nonlocal elapsed
+        elapsed += seconds
+
+    with monkeypatch.context() as fake_clock:
+        fake_clock.setattr(clock, "monotonic", lambda: elapsed)
+        fake_clock.setattr(clock, "sleep", advance)
+        call = ai_eval.paced(lambda sentence: stamps.append(clock.monotonic()), delay=0.15)
+        for sentence in ("a", "b", "c"):
+            call(sentence)
+
+    assert stamps == pytest.approx([0, 0.15, 0.30])

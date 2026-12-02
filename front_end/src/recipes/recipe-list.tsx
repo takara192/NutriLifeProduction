@@ -1,3 +1,4 @@
+import { ChoiceField } from "../nutri-controls";
 import { Link, useSearchParams } from "react-router-dom";
 import { displayNumber, stateLabels } from "./api";
 import type { RecipeSummary } from "./api";
@@ -36,12 +37,12 @@ export function RecipeList() {
       updateFilters(new FormData(event.currentTarget));
     }}>
       <label>Tìm theo tên<input name="q" type="search" defaultValue={filters.get("q") ?? ""} maxLength={150} placeholder="Ví dụ: cơm, trứng" /></label>
-      <label>Phạm vi<select name="scope" defaultValue={filters.get("scope") ?? ""}>
+      <label>Phạm vi<ChoiceField aria-label="Phạm vi" name="scope" defaultValue={filters.get("scope") ?? ""}>
         <option value="">Tất cả</option><option value="mine">Của tôi</option><option value="system">Món mẫu</option>
-      </select></label>
-      <label>Trạng thái<select name="status" defaultValue={filters.get("status") ?? ""}>
+      </ChoiceField></label>
+      <label>Trạng thái<ChoiceField aria-label="Trạng thái" name="status" defaultValue={filters.get("status") ?? ""}>
         <option value="">Tất cả</option>{Object.entries(stateLabels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
-      </select></label>
+      </ChoiceField></label>
       <button className="button secondary" type="submit">Lọc công thức</button>
     </form>
     {loading ? <p role="status" className="muted">Đang tải công thức…</p>

@@ -14,6 +14,7 @@ import {
   normalizeDraft,
   weekQuery,
 } from "./validation.js";
+import { registerProgressQuestions } from "./progress-questions.js";
 
 export function createApp({
   store,
@@ -247,6 +248,7 @@ export function createApp({
   app.get("/api/v1/reports/workouts/weekly", (req, res) =>
     res.json({ data: store.weekly(req.userId, weekQuery(req.query)) }),
   );
+  registerProgressQuestions(app, store);
   app.use("/api", (_req, _res, next) =>
     next(new ApiError(404, "ENDPOINT_NOT_FOUND", "Không tìm thấy API.")),
   );

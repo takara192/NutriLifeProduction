@@ -106,6 +106,7 @@ export async function api<T>(path: string, options?: { method?: string; data?: u
     throw new ApiError(0);
   }
   if (response.status === 204) return undefined as T;
+  if (response.status === 401) window.dispatchEvent(new Event("nutrimate:session-expired"));
   const body = await response.json().catch(() => undefined);
   if (!response.ok || body === undefined) throw new ApiError(response.status, body);
   return body as T;

@@ -24,7 +24,7 @@ class PushDeviceInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     token: Annotated[str, StringConstraints(
-        max_length=512, pattern=r"^(Expo|Exponent)PushToken\[[^\s\[\]]+\]$",
+        max_length=512, pattern=r"^((Expo|Exponent)PushToken\[[^\s\[\]]+\]|FCM:[A-Za-z0-9_:\-]{20,500})$",
     )]
 
 

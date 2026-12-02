@@ -1,3 +1,4 @@
+import { confirmAction } from "../../src/nutri-controls";
 import { useEffect, useRef, useState } from "react";
 import {
   ApiFailure,
@@ -7,6 +8,7 @@ import {
   validatePage,
   validateDraftRecord,
   validateWeekly,
+  webSession,
 } from "./api.js";
 import {
   draftAsRecord,
@@ -47,8 +49,8 @@ const emptyMeta = () => ({
   draftRevision: 0,
 });
 const emptyFilters = () => ({ from: "", to: "", q: "", exerciseTypeId: "" });
-export function useWorkoutWorkspace() {
-  const [token, setToken] = useState(readToken),
+export function useWorkoutWorkspace({ sharedSession = false, historyDate = "" } = {}) {
+  const [token, setToken] = useState(() => sharedSession ? webSession : readToken()),
     [tokenInput, setTokenInput] = useState("");
   const [view, setView] = useState(route),
     [catalog, setCatalog] = useState([]),
@@ -70,8 +72,8 @@ export function useWorkoutWorkspace() {
     [savedDrafts, setSavedDrafts] = useState([]),
     [report, setReport] = useState(null);
   const [week, setWeek] = useState(() => mondayFor()),
-    [filters, setFilters] = useState(emptyFilters),
-    [filterInputs, setFilterInputs] = useState(emptyFilters);
+    [filters, setFilters] = useState(() => ({ ...emptyFilters(), from: historyDate, to: historyDate ? nextDate(historyDate) : "" })),
+    [filterInputs, setFilterInputs] = useState(() => ({ ...emptyFilters(), from: historyDate, to: historyDate ? nextDate(historyDate) : "" }));
   const generation = useRef(0),
     saving = useRef(false),
     currentToken = useRef(token);
@@ -88,23 +90,16 @@ export function useWorkoutWorkspace() {
       setLocalIssue(!writeWorkspace(scope, { draft, meta, submission }));
   }, [scope, draft, meta, submission]);
   useEffect(() => {
-    const handler = (e) => {
-      if (draft || submission) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [draft, submission]);
-  useEffect(() => {
-    const handler = () => {
+    let active = true;
+    const handler = async () => {
+      const destination = location.href;
       if (
         (draft || submission) &&
-        !confirm(
+        !await confirmAction(
           "Rời nội dung đang dở? Phần đã giữ trên máy có thể khôi phục trong Nhật ký.",
         )
       ) {
+        if (!active || destination !== location.href) return;
         history.replaceState(
           null,
           "",
@@ -118,6 +113,7 @@ export function useWorkoutWorkspace() {
         );
         return;
       }
+      if (!active || destination !== location.href) return;
       setDraft(null);
       setReview(null);
       setSubmission(null);
@@ -125,9 +121,13 @@ export function useWorkoutWorkspace() {
       setView(route());
     };
     window.addEventListener("hashchange", handler);
-    return () => window.removeEventListener("hashchange", handler);
+    return () => {
+      active = false;
+      window.removeEventListener("hashchange", handler);
+    };
   }, [draft, submission, view]);
   useEffect(() => {
+    if (sharedSession) return;
     const handler = () => switchToken(readToken(), true);
     window.addEventListener("nutrimate:session-changed", handler);
     return () =>
@@ -197,11 +197,11 @@ export function useWorkoutWorkspace() {
       }
     })();
   }, [token, view, filters, week]);
-  function switchToken(value, external = false) {
+  async function switchToken(value, external = false) {
     if (
       !external &&
       (draft || submission) &&
-      !confirm(
+      !await confirmAction(
         "Đổi phiên? Nội dung trên máy được giữ riêng theo tài khoản, không gửi sang người mới.",
       )
     )
@@ -233,11 +233,11 @@ export function useWorkoutWorkspace() {
     setWeek(mondayFor());
     setView(route());
   }
-  function navigate(screen, id) {
+  async function navigate(screen, id) {
     if (busy) return;
     if (
       (draft || submission) &&
-      !confirm(
+      !await confirmAction(
         "Rời biểu mẫu? Nội dung và thao tác đang dở được giữ trên máy để khôi phục.",
       )
     )
@@ -284,10 +284,11 @@ export function useWorkoutWorkspace() {
       "Đã khôi phục nội dung trên máy. Phần chưa gửi chưa có trên thiết bị khác.",
     );
   }
-  function discardLocal() {
+  async function discardLocal() {
     if (
-      !confirm(
+      !await confirmAction(
         "Bỏ nội dung lưu trên máy? Nếu từng gửi mà chưa rõ kết quả, hãy xác minh trước.",
+        { action: "Bỏ nội dung", danger: true },
       )
     )
       return;
@@ -335,11 +336,11 @@ export function useWorkoutWorkspace() {
       setError(e);
     }
   }
-  function editWorkout() {
+  async function editWorkout() {
     if (!detail || locked) return;
     if (
       recovery &&
-      !confirm("Có nội dung khác giữ trên máy. Thay bằng bản sửa buổi này?")
+      !await confirmAction("Có nội dung khác giữ trên máy. Thay bằng bản sửa buổi này?")
     )
       return;
     clearLocal();
@@ -485,7 +486,7 @@ export function useWorkoutWorkspace() {
     if (locked) return;
     if (
       recovery &&
-      !confirm("Thay nội dung giữ trên máy bằng bản nháp hệ thống này?")
+      !await confirmAction("Thay nội dung giữ trên máy bằng bản nháp hệ thống này?")
     )
       return;
     const g = generation.current;
@@ -507,7 +508,7 @@ export function useWorkoutWorkspace() {
       if (g === generation.current) setBusy(false);
     }
   }
-  function deleteWorkout() {
+  async function deleteWorkout() {
     if (!detail || locked) return;
     if (recovery) {
       setError(
@@ -518,7 +519,7 @@ export function useWorkoutWorkspace() {
       return;
     }
     if (
-      confirm('Xóa buổi "' + detail.name + '"? Buổi sẽ rời nhật ký và báo cáo.')
+      await confirmAction('Xóa buổi "' + detail.name + '"? Buổi sẽ rời nhật ký và báo cáo.', { action: 'Xóa buổi', danger: true })
     )
       execute({
         kind: "delete",
@@ -529,7 +530,7 @@ export function useWorkoutWorkspace() {
         revision: detail.revision,
       });
   }
-  function deleteServerDraft(d) {
+  async function deleteServerDraft(d) {
     if (locked) return;
     if (recovery) {
       setError(
@@ -539,7 +540,7 @@ export function useWorkoutWorkspace() {
       );
       return;
     }
-    if (confirm('Xóa bản nháp "' + d.name + '"?'))
+    if (await confirmAction('Xóa bản nháp "' + d.name + '"?', { action: 'Xóa nháp', danger: true }))
       execute({
         kind: "draft-delete",
         id: d.id,
@@ -549,9 +550,9 @@ export function useWorkoutWorkspace() {
         revision: d.revision,
       });
   }
-  function conflictReload() {
+  async function conflictReload() {
     if (meta.editId) {
-      if (confirm("Đọc bản mới sẽ thay nội dung đang sửa. Tiếp tục?")) {
+      if (await confirmAction("Đọc bản mới sẽ thay nội dung đang sửa. Tiếp tục?")) {
         const id = meta.editId;
         clearLocal();
         setDraft(null);

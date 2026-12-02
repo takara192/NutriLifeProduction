@@ -1,3 +1,4 @@
+import { confirmAction } from "../nutri-controls";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError, displayNumber, mealTypes, stateLabels } from "./api";
@@ -44,8 +45,8 @@ function RecipeDetails({ recipe, reload }: { recipe: RecipeDetail; reload: () =>
       </div>
       {recipe.canEdit && <div className="actions">
         <Link className="button primary" to={`/recipes/${recipe.id}/edit`}>Chỉnh sửa</Link>
-        <button className="button secondary" disabled={pending} onClick={() => {
-          if (window.confirm("Lưu trữ công thức này? Công thức sẽ không còn được chọn cho thực đơn mới.")) void archive();
+        <button className="button secondary" disabled={pending} onClick={async () => {
+          if (await confirmAction("Lưu trữ công thức này? Công thức sẽ không còn được chọn cho thực đơn mới.", { action: "Lưu trữ" })) void archive();
         }}>Lưu trữ</button>
       </div>}
     </div>

@@ -11,6 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
+from .. import fcm, push
 from ..auth import cookie, digest, dummy_hash, hash_password, issue_token, refresh_cookie, verify
 from ..db import PasswordResetRequest, PushDevice, Session, User, now, stamp, uid
 from ..dependencies import current, current_user, database
@@ -83,6 +84,8 @@ def get_push_device(session=Depends(current), db=Depends(database)):
 
 @router.put("/push-device")
 def register_push_device(data: PushDeviceInput, session=Depends(current), db=Depends(database)):
+    if fcm.is_token(data.token) and not push.fcm_enabled():
+        raise HTTPException(503, "Máy chủ chưa cấu hình thông báo FCM")
     session_id = session.id
     token_hash = digest(data.token)
     for attempt in range(2):

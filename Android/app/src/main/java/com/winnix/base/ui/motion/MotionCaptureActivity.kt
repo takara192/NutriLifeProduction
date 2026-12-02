@@ -20,7 +20,8 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.winnix.base.ui.components.NutriMateOverlay
+import com.winnix.base.ui.components.nutriChoice
 import com.winnix.base.BuildConfig
 import com.winnix.base.R
 import com.winnix.base.data.motion.PoseProcessor
@@ -64,13 +65,15 @@ class MotionCaptureActivity: AppCompatActivity() {
         binding.pauseButton.setOnClickListener { viewModel.pause() }
         binding.finishButton.setOnClickListener { viewModel.finish() }
         binding.switchCamera.setOnClickListener { if(viewModel.changeSetup(cameraFacing=if(viewModel.cameraFacing()=="BACK")"FRONT"else "BACK"))bindCamera(force=true) }
-        binding.modelButton.setOnClickListener { if(viewModel.canChangeSetup())MaterialAlertDialogBuilder(this).setTitle("Thử mô hình trên cùng đầu vào").setItems(arrayOf("Pose Lite","Pose Full")){_,index->if(viewModel.changeSetup(modelId=if(index==0)MotionModels.lite.id else MotionModels.full.id))bindCamera(force=true)}.show() }
+        binding.modelButton.setOnClickListener { if(viewModel.canChangeSetup())nutriChoice("Chọn mô hình camera", listOf("Pose Lite", "Pose Full")) { index ->
+            if (viewModel.changeSetup(modelId = if (index == 0) MotionModels.lite.id else MotionModels.full.id)) bindCamera(force = true)
+        } }
         binding.confirmButton.setOnClickListener {
             val result=viewModel.confirm(binding.confirmedReps.text.toString())?:return@setOnClickListener
             binding.confirmButton.isEnabled=false;lifecycleScope.launch {viewModel.waitForRelease();setResult(RESULT_OK,Intent().putExtra(RESULT,Json.encodeToString(result)));finish()}
         }
         onBackPressedDispatcher.addCallback(this,object: OnBackPressedCallback(true){override fun handleOnBackPressed(){
-            viewModel.pause();MaterialAlertDialogBuilder(this@MotionCaptureActivity).setTitle("Rời hiệp camera?").setMessage("Giữ hiệp trên máy để mở lại từ đúng dòng hiệp, hoặc bỏ lần ghi này.").setNegativeButton("Ở lại",null).setNeutralButton("Giữ và quay lại"){_,_->setResult(RESULT_CANCELED);finish()}.setPositiveButton("Bỏ hiệp"){_,_->viewModel.discard();lifecycleScope.launch {viewModel.waitForRelease();setResult(RESULT_DISCARDED,Intent().putExtra(CAPTURE,intent.getStringExtra(CAPTURE)));finish()}}.show()
+            viewModel.pause();NutriMateOverlay(this@MotionCaptureActivity, "Rời hiệp camera?").message("Giữ hiệp trên máy để mở lại từ đúng dòng hiệp, hoặc bỏ lần ghi này.").action("Ở lại").action("Giữ và quay lại") { setResult(RESULT_CANCELED);finish()}.action("Bỏ hiệp", primary = true) { viewModel.discard();lifecycleScope.launch {viewModel.waitForRelease();setResult(RESULT_DISCARDED,Intent().putExtra(CAPTURE,intent.getStringExtra(CAPTURE)));finish()}}.show()
         }})
         lifecycleScope.launch {repeatOnLifecycle(Lifecycle.State.STARTED){viewModel.uiState.collect { state->
             render(state)

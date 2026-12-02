@@ -1,7 +1,5 @@
 package com.winnix.base.ui.workout
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
@@ -13,10 +11,13 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.viewModels
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.winnix.base.ui.components.NutriMateOverlay
+import com.winnix.base.ui.components.nutriAction
+import com.winnix.base.ui.components.nutriChoice
+import com.winnix.base.ui.components.nutriDate
+import com.winnix.base.ui.components.nutriTime
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.winnix.base.BuildConfig
@@ -70,10 +71,9 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
 
     private fun leaveDraft(action: () -> Unit) {
         if (current.loading) return
-        if (viewModel.draft == null) action() else MaterialAlertDialogBuilder(ctx)
-            .setTitle("Buổi tập chưa lưu")
-            .setMessage(if (viewModel.awaitingConfirmation) "Lần gửi chưa rõ kết quả. Thao tác được giữ trên máy; nên thử lại để xác minh." else "Nội dung được giữ trên máy để khôi phục. Phần chưa gửi chưa có ở thiết bị khác.")
-            .setNegativeButton("Tiếp tục nhập", null).setPositiveButton("Giữ trên máy và rời") { _, _ -> action() }.show()
+        if (viewModel.draft == null) action() else NutriMateOverlay(requireActivity(), "Buổi tập chưa lưu")
+            .message(if (viewModel.awaitingConfirmation) "Lần gửi chưa rõ kết quả. Thao tác được giữ trên máy; nên thử lại để xác minh." else "Nội dung được giữ trên máy để khôi phục. Phần chưa gửi chưa có ở thiết bị khác.")
+            .action("Tiếp tục nhập").action("Giữ trên máy và rời", primary = true) { action() }.show()
     }
     private fun column(parent: LinearLayout): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
@@ -90,8 +90,8 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
         parent.addView(this)
     }
-    private fun button(parent: LinearLayout, label: String, enabled: Boolean = true, onClick: () -> Unit) = MaterialButton(ctx).apply {
-        text = label; isAllCaps = false; isEnabled = enabled; minHeight = dp(48)
+    private fun button(parent: LinearLayout, label: String, enabled: Boolean = true, onClick: () -> Unit) = ctx.nutriAction(label).apply {
+        isEnabled = enabled
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         setOnClickListener { onClick() }; parent.addView(this)
     }
@@ -126,7 +126,9 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         binding.backButton.isVisible = state.hasSession && state.screen != WorkoutScreen.HISTORY
         binding.backButton.isEnabled = !state.loading
         val parent = binding.content
-        if (BuildConfig.DEBUG) button(parent, "Phiên phát triển (chưa nối đăng nhập chung)", !state.loading) { leaveDraft { sessionDialog() } }
+        if (BuildConfig.DEBUG && !requireActivity().intent.getBooleanExtra(com.winnix.base.ui.core.MainActivity.OPEN_WORKOUT, false)) {
+            button(parent, "Phiên phát triển", !state.loading) { leaveDraft { sessionDialog() } }
+        }
         if (!state.hasSession) {
             title(parent,"Nhật ký vận động")
             text(parent,if (BuildConfig.DEBUG) "Mở Phiên phát triển để nhập địa chỉ API và mã thử nghiệm." else "Đăng nhập từ hệ thống chung để mở nhật ký.")
@@ -140,11 +142,11 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         if(state.hasRecovery&&viewModel.draft==null){
             card(parent){body->title(body,"Có nội dung đang dở trên máy",18f);text(body,"Được giữ riêng theo tài khoản này.")
                 button(body,"Khôi phục nội dung",!state.loading){viewModel.restoreRecovery()}
-                button(body,"Bỏ nội dung trên máy",!state.loading){MaterialAlertDialogBuilder(ctx).setTitle("Bỏ nội dung trên máy?").setMessage("Nếu đã gửi mà chưa rõ kết quả, hãy xác minh trước.").setNegativeButton("Giữ lại",null).setPositiveButton("Bỏ nội dung"){_,_->viewModel.discardRecovery()}.show()}
+                button(body,"Bỏ nội dung trên máy",!state.loading){NutriMateOverlay(requireActivity(), "Bỏ nội dung trên máy?").message("Nếu đã gửi mà chưa rõ kết quả, hãy xác minh trước.").action("Giữ lại").action("Bỏ nội dung", primary = true) { viewModel.discardRecovery()}.show()}
             }
         }
         if(state.localIssue)text(parent,"Chưa giữ được nội dung trên máy. Hãy lưu nháp lên hệ thống trước khi đóng app.")
-        if(state.errorCode=="REVISION_CONFLICT")button(parent,"Xem bản mới trên hệ thống",!state.loading){MaterialAlertDialogBuilder(ctx).setTitle("Xem bản mới?").setMessage("Thay nội dung đang sửa bằng bản hệ thống mới nhất.").setNegativeButton("Giữ nội dung",null).setPositiveButton("Đọc bản mới"){_,_->viewModel.reloadConflict()}.show()}
+        if(state.errorCode=="REVISION_CONFLICT")button(parent,"Xem bản mới trên hệ thống",!state.loading){NutriMateOverlay(requireActivity(), "Xem bản mới?").message("Thay nội dung đang sửa bằng bản hệ thống mới nhất.").action("Giữ nội dung").action("Đọc bản mới", primary = true) { viewModel.reloadConflict()}.show()}
         if(viewModel.awaitingConfirmation&&viewModel.review==null)button(parent,"Thử lại thao tác đang chờ",!state.loading){viewModel.retryPending()}
         state.error?.let {
             text(parent, it + if (state.fields.isEmpty()) "" else "\n" + state.fields.entries.joinToString("\n") { f -> "${f.key}: ${f.value}" }).apply {
@@ -195,11 +197,17 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
             input(body,"Tên buổi · tùy chọn",d.name,"name",max=120) { value -> viewModel.editDraft { it.copy(name=value) } }
             button(body,"Ngày: ${d.date}",!viewModel.locked) {
                 val date = runCatching { LocalDate.parse(viewModel.draft!!.date) }.getOrElse { LocalDate.now(workoutZone) }
-                DatePickerDialog(ctx,{_,year,month,day -> viewModel.editDraft { it.copy(date=LocalDate.of(year,month+1,day).toString()) };viewModel.editorRefresh() },date.year,date.monthValue-1,date.dayOfMonth).show()
+                requireActivity().nutriDate(date) { picked ->
+                    viewModel.editDraft { it.copy(date = picked.toString()) }
+                    viewModel.editorRefresh()
+                }
             }
             button(body,"Giờ bắt đầu: ${d.time} · UTC+7",!viewModel.locked) {
                 val time=runCatching { LocalTime.parse(viewModel.draft!!.time) }.getOrElse { LocalTime.now(workoutZone) }
-                TimePickerDialog(ctx,{_,hour,minute -> viewModel.editDraft { it.copy(time=String.format(java.util.Locale.ROOT,"%02d:%02d",hour,minute)) };viewModel.editorRefresh() },time.hour,time.minute,true).show()
+                requireActivity().nutriTime(time) { picked ->
+                    viewModel.editDraft { it.copy(time = picked.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.ROOT))) }
+                    viewModel.editorRefresh()
+                }
             }
             input(body,"Tổng thời lượng (phút)",d.minutes,"recordedDurationSeconds",InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { value -> viewModel.editDraft { it.copy(minutes=value) } }
             input(body,"Ghi chú",d.notes,"notes",InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,max=2000) { value -> viewModel.editDraft { it.copy(notes=value) } }
@@ -295,9 +303,9 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         w.items.filter {it.timer!=null}.forEach {text(parent,"${it.exerciseNameSnapshot}: đồng hồ gốc ${(it.timer!!.activeDurationMs+999)/1000} giây; xác nhận ${it.continuousDurationSeconds} giây.")}
         w.notes?.let { card(parent) { body -> title(body,"Ghi chú",18f);text(body,it) } }
         button(parent,"Sửa buổi tập",!viewModel.locked){
-            if(current.hasRecovery)MaterialAlertDialogBuilder(ctx).setTitle("Thay nội dung giữ trên máy?").setMessage("Bắt đầu sửa buổi này sẽ thay nội dung đang giữ trên máy.").setNegativeButton("Giữ lại",null).setPositiveButton("Bắt đầu sửa"){_,_->viewModel.editWorkout()}.show() else viewModel.editWorkout()
+            if(current.hasRecovery)NutriMateOverlay(requireActivity(), "Thay nội dung giữ trên máy?").message("Bắt đầu sửa buổi này sẽ thay nội dung đang giữ trên máy.").action("Giữ lại").action("Bắt đầu sửa", primary = true) { viewModel.editWorkout()}.show() else viewModel.editWorkout()
         }
-        button(parent,"Xóa buổi tập",!viewModel.locked){MaterialAlertDialogBuilder(ctx).setTitle("Xóa buổi ${w.name}?").setMessage("Buổi sẽ rời nhật ký và báo cáo.").setNegativeButton("Giữ lại",null).setPositiveButton("Xóa buổi"){_,_->viewModel.deleteWorkout()}.show()}
+        button(parent,"Xóa buổi tập",!viewModel.locked){NutriMateOverlay(requireActivity(), "Xóa buổi ${w.name}?").message("Buổi sẽ rời nhật ký và báo cáo.").action("Giữ lại").action("Xóa buổi", primary = true) { viewModel.deleteWorkout()}.show()}
         button(parent,"Về nhật ký") { viewModel.history() }
     }
     private fun drafts(parent: LinearLayout){
@@ -306,16 +314,22 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         button(parent,"Làm mới bản nháp",!current.loading){viewModel.showDrafts()}
         if(!current.loading&&current.error==null&&current.drafts.isEmpty())text(parent,"Chưa có bản nháp đã lưu lên hệ thống.")
         current.drafts.forEach { d->card(parent){body->title(body,d.name,18f);text(body,"Phiên bản ${d.revision} · ${dateLabel(d.updatedAt)}")
-            button(body,"Mở bản nháp",!viewModel.locked){if(current.hasRecovery)MaterialAlertDialogBuilder(ctx).setTitle("Mở bản nháp hệ thống?").setMessage("Thay nội dung đang giữ trên máy.").setNegativeButton("Giữ nội dung",null).setPositiveButton("Mở bản nháp"){_,_->viewModel.openDraft(d.id)}.show()else viewModel.openDraft(d.id)}
-            button(body,"Xóa bản nháp",!viewModel.locked){MaterialAlertDialogBuilder(ctx).setTitle("Xóa nháp ${d.name}?").setNegativeButton("Giữ lại",null).setPositiveButton("Xóa nháp"){_,_->viewModel.deleteDraft(d)}.show()}
+            button(body,"Mở bản nháp",!viewModel.locked){if(current.hasRecovery)NutriMateOverlay(requireActivity(), "Mở bản nháp hệ thống?").message("Thay nội dung đang giữ trên máy.").action("Giữ nội dung").action("Mở bản nháp", primary = true) { viewModel.openDraft(d.id)}.show()else viewModel.openDraft(d.id)}
+            button(body,"Xóa bản nháp",!viewModel.locked){NutriMateOverlay(requireActivity(), "Xóa nháp ${d.name}?").action("Giữ lại").action("Xóa nháp", primary = true) { viewModel.deleteDraft(d)}.show()}
         } }
     }
     private fun report(parent: LinearLayout){
         title(parent,"Tiến độ tuần")
         text(parent,"Buổi nội bộ đã hoàn tất · Giờ Việt Nam · Tuần từ thứ Hai")
-        button(parent,"Tuần từ ${viewModel.week}",!current.loading){val date=LocalDate.parse(viewModel.week);DatePickerDialog(ctx,{_,y,m,d->viewModel.showReport(LocalDate.of(y,m+1,d).toString())},date.year,date.monthValue-1,date.dayOfMonth).show()}
+        button(parent,"Tuần từ ${viewModel.week}",!current.loading){val date=LocalDate.parse(viewModel.week);requireActivity().nutriDate(date) { viewModel.showReport(it.toString()) }}
         button(parent,"Làm mới báo cáo",!current.loading){viewModel.showReport()}
-        button(parent,"Nguồn: "+mapOf("ALL" to "Mọi nguồn đủ điều kiện","INTERNAL" to "Nội bộ","HEALTH_CONNECT" to "Health Connect")[viewModel.reportSource]){MaterialAlertDialogBuilder(ctx).setTitle("Nguồn báo cáo").setItems(arrayOf("Mọi nguồn đủ điều kiện","Nội bộ","Health Connect")){_,index->viewModel.reportSource(listOf("ALL","INTERNAL","HEALTH_CONNECT")[index])}.show()}
+        val sources = listOf("ALL" to "Mọi nguồn đủ điều kiện", "INTERNAL" to "Nội bộ", "HEALTH_CONNECT" to "Health Connect")
+        val sourceIndex = sources.indexOfFirst { it.first == viewModel.reportSource }.coerceAtLeast(0)
+        button(parent, "Nguồn: " + sources[sourceIndex].second) {
+            requireActivity().nutriChoice("Nguồn báo cáo", sources.map { it.second }, sourceIndex) {
+                viewModel.reportSource(sources[it].first)
+            }
+        }
         current.combined?.let {c->
             val source=viewModel.reportSource
             val count=when(source){"INTERNAL"->c.internalWorkoutCount;"HEALTH_CONNECT"->c.externalWorkoutCount;else->c.workoutCount}
@@ -336,27 +350,63 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
             text(parent,"Ngày chưa có bản ghi chưa đủ căn cứ kết luận bạn không tập. Nháp và buổi đã xóa không được tính.")
         }
     }
-    private fun filterDialog(){
-        val layout=LinearLayout(ctx).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(24),dp(8),dp(24),0) }
-        val f=viewModel.filters
-        val from=input(layout,"Từ ngày · YYYY-MM-DD",f.from,enabled=true){}
-        val to=input(layout,"Đến ngày · bao gồm",f.to,enabled=true){}
-        val query=input(layout,"Tên buổi cần tìm",f.q,enabled=true,max=120){}
-        val types=listOf("" to "Tất cả bài tập")+current.catalog.map { it.id to it.name }
-        var selected=types.indexOfFirst { it.first==f.exerciseTypeId }.coerceAtLeast(0)
-        button(layout,"Bài tập: ${types[selected].second}"){MaterialAlertDialogBuilder(ctx).setTitle("Bài tập trong buổi").setSingleChoiceItems(types.map { it.second }.toTypedArray(),selected){dialog,index->selected=index;dialog.dismiss()}.show()}
-        MaterialAlertDialogBuilder(ctx).setTitle("Lọc nhật ký").setView(layout).setNegativeButton("Hủy",null).setNeutralButton("Xóa bộ lọc"){_,_->viewModel.applyFilters(WorkoutFilter())}.setPositiveButton("Áp dụng"){_,_->viewModel.applyFilters(WorkoutFilter(from.text.toString().trim(),to.text.toString().trim(),query.text.toString().trim(),types[selected].first))}.show()
+    private fun filterDialog() {
+        val layout = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val filters = viewModel.filters
+        var from = filters.from
+        var to = filters.to
+        fun dateButton(label: String, currentDate: () -> String, update: (String) -> Unit) {
+            lateinit var field: TextView
+            fun caption(value: String) = "$label · " + value.ifBlank { "Chọn ngày" }
+            field = button(layout, caption(currentDate())) {
+                val date = runCatching { LocalDate.parse(currentDate()) }.getOrElse { LocalDate.now(workoutZone) }
+                requireActivity().nutriDate(date, clear = {
+                    update("")
+                    field.text = caption("")
+                }) { selection ->
+                    update(selection.toString())
+                    field.text = caption(selection.toString())
+                }
+            }
+        }
+        dateButton("Từ ngày", { from }) { from = it }
+        dateButton("Đến ngày", { to }) { to = it }
+        val query = input(layout, "Tên buổi cần tìm", filters.q, enabled = true, max = 120) {}
+        val types = listOf("" to "Tất cả bài tập") + current.catalog.map { it.id to it.name }
+        var selected = types.indexOfFirst { it.first == filters.exerciseTypeId }.coerceAtLeast(0)
+        lateinit var exercise: TextView
+        exercise = button(layout, "Bài tập: " + types[selected].second) {
+            requireActivity().nutriChoice("Bài tập trong buổi", types.map { it.second }, selected) { index ->
+                selected = index
+                exercise.text = "Bài tập: " + types[selected].second
+            }
+        }
+        NutriMateOverlay(requireActivity(), "Lọc nhật ký").content(layout)
+            .action("Hủy")
+            .action("Xóa bộ lọc") { viewModel.applyFilters(WorkoutFilter()) }
+            .action("Áp dụng", primary = true) {
+                viewModel.applyFilters(WorkoutFilter(from, to, query.text.toString().trim(), types[selected].first))
+            }.show()
     }
+
     private fun sessionDialog() {
-        val layout=LinearLayout(ctx).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(24),dp(8),dp(24),0) }
-        val active=viewModel.sessions.session.value
-        val base=input(layout,"Địa chỉ API",active?.baseUrl ?: "http://10.0.2.2:3000/",enabled=true) {}
-        val token=input(layout,"Mã phiên thử nghiệm",active?.accessToken.orEmpty(),type=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,enabled=true) {}
-        text(layout,"Debug cục bộ: dev-alice-token hoặc dev-bob-token. Không phải đăng nhập thật của nhóm.")
-        val dialog=MaterialAlertDialogBuilder(ctx).setTitle("Phiên phát triển").setView(layout).setNegativeButton("Hủy",null).setNeutralButton("Xóa phiên") { _,_ -> viewModel.sessions.setDevelopmentSession(base.text.toString(),"") }.setPositiveButton("Dùng phiên",null).create()
-        dialog.setOnShowListener { dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            try { viewModel.sessions.setDevelopmentSession(base.text.toString(),token.text.toString());dialog.dismiss() }
-            catch (e: IllegalArgumentException) { base.error=e.message }
-        } };dialog.show()
+        val layout = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val active = viewModel.sessions.session.value
+        val base = input(layout, "Địa chỉ API", active?.baseUrl ?: "http://10.0.2.2:3002/", enabled = true) {}
+        val token = input(layout, "Mã phiên thử nghiệm", active?.accessToken.orEmpty(),
+            type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, enabled = true) {}
+        val validation = text(layout, "").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        NutriMateOverlay(requireActivity(), "Phiên phát triển").content(layout)
+            .action("Hủy")
+            .action("Xóa phiên") { viewModel.sessions.setDevelopmentSession(base.text.toString(), "") }
+            .submit("Dùng phiên") {
+                try {
+                    viewModel.sessions.setDevelopmentSession(base.text.toString(), token.text.toString())
+                    true
+                } catch (error: IllegalArgumentException) {
+                    validation.text = error.message
+                    false
+                }
+            }.show()
     }
 }

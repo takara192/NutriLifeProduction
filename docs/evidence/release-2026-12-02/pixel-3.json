@@ -1,0 +1,112 @@
+{
+  "camera": {
+    "device": "Pixel 3",
+    "sdk": 31,
+    "processedFrames": 10,
+    "humanAccuracyTest": false
+  },
+  "modelBenchmark": {
+    "manufacturer": "Google",
+    "device": "Pixel 3",
+    "sdk": 31,
+    "createdAt": "2026-12-02T15:21:09.662487Z",
+    "input": "official sample_pose.jpg, repeated still image; no labeled movement",
+    "results": [
+      {
+        "modelId": "pose_lite_v1",
+        "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+        "mode": "IMAGE",
+        "initializationMs": 375,
+        "runs": 30,
+        "meanMs": 117.5504302,
+        "p95Ms": 168.067412,
+        "detectedPoseFrames": 30
+      },
+      {
+        "modelId": "pose_full_v1",
+        "sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+        "mode": "IMAGE",
+        "initializationMs": 567,
+        "runs": 30,
+        "meanMs": 118.35085543333331,
+        "p95Ms": 142.266003,
+        "detectedPoseFrames": 30
+      },
+      {
+        "modelId": "pose_lite_v1",
+        "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+        "mode": "VIDEO",
+        "initializationMs": 468,
+        "runs": 30,
+        "meanMs": 106.36511143333334,
+        "p95Ms": 118.69621,
+        "detectedPoseFrames": 30
+      },
+      {
+        "modelId": "pose_full_v1",
+        "sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+        "mode": "VIDEO",
+        "initializationMs": 525,
+        "runs": 30,
+        "meanMs": 116.51322170000002,
+        "p95Ms": 134.343347,
+        "detectedPoseFrames": 30
+      }
+    ]
+  },
+  "cameraPreflight": {
+    "prepareBeforeCounting": true,
+    "cancelReleasedLease": true,
+    "audioTogglePresent": true,
+    "humanAccuracyTest": false
+  },
+  "cameraProfiles": {
+    "device": "Pixel 3",
+    "profiles": [
+      {
+        "exercise": "squat",
+        "frames": 6
+      },
+      {
+        "exercise": "push_up",
+        "frames": 7
+      },
+      {
+        "exercise": "plank",
+        "frames": 4
+      },
+      {
+        "exercise": "jumping_jack",
+        "frames": 5
+      },
+      {
+        "exercise": "lunge",
+        "frames": 4
+      },
+      {
+        "exercise": "glute_bridge",
+        "frames": 6
+      }
+    ],
+    "humanAccuracyTest": false
+  },
+  "timerAndHealthConnect": {
+    "timerPauseRecovery": true,
+    "healthScreenOpened": true,
+    "missingProviderGuardVerified": true,
+    "realHealthSourceImport": "NOT_TESTED"
+  },
+  "healthConnectReportFilter": {
+    "sourceFilter": true,
+    "externalCount": 0,
+    "sourceData": "none; not a real Health Connect import"
+  },
+  "nineEntriesApi": {
+    "revision": 1,
+    "fixture": "synthetic features; actual Android parent, serializer and API; no human accuracy"
+  },
+  "healthConnectApi": {
+    "permissionStatus": "UNAVAILABLE",
+    "connections": 1
+  }
+}

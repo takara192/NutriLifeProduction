@@ -10,7 +10,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.winnix.base.R
+import com.winnix.base.ui.components.NutriMateOverlay
+import com.winnix.base.ui.components.nutriAction
 import com.winnix.base.data.motion.*
 import com.winnix.base.data.workout.*
 import com.winnix.base.domain.motion.*
@@ -28,26 +30,47 @@ import javax.inject.Inject
     private var identity: WorkoutSession?=null
     private var owner="";private var id="";private var code=""
     private var lease: MotionLease?=null;private var heartbeat: Job?=null;private var releaseJob: Job?=null;private var acquiring: Job?=null
-    private lateinit var counter: TextView;private lateinit var status: TextView;private lateinit var start: Button;private lateinit var pauseButton: Button;private lateinit var finishButton: Button;private lateinit var confirm: Button;private lateinit var seconds: EditText
+    private lateinit var counter: TextView;private lateinit var status: TextView;private lateinit var start: TextView;private lateinit var pauseButton: TextView;private lateinit var finishButton: TextView;private lateinit var confirm: TextView;private lateinit var seconds: EditText
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState)
-        val root=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(32,32,32,32)}
-        setContentView(root);ViewCompat.setOnApplyWindowInsetsListener(root){view,insets->val safe=insets.getInsets(WindowInsetsCompat.Type.systemBars());view.setPadding(32,32+safe.top,32,32+safe.bottom);insets}
-        fun label(text: String)=TextView(this).apply {this.text=text;textSize=18f;root.addView(this)}
+        val spacing = (20 * resources.displayMetrics.density).toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(spacing, spacing, spacing, spacing)
+        }
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(getColor(R.color.nutrimate_page))
+            addView(root)
+        })
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            view.setPadding(spacing, spacing + safe.top, spacing, spacing + safe.bottom)
+            insets
+        }
+        fun label(text: String) = TextView(this).apply {
+            this.text = text
+            textSize = 18f
+            setTextColor(0xFF192B22.toInt())
+            root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = spacing / 2 })
+        }
         code=intent.getStringExtra(MotionCaptureActivity.EXERCISE).orEmpty();id=intent.getStringExtra(MotionCaptureActivity.CAPTURE).orEmpty();owner=intent.getStringExtra(MotionCaptureActivity.OWNER).orEmpty()
         label(mapOf("walking" to "Đi bộ","running" to "Chạy bộ","cycling" to "Đạp xe")[code]?:"Đồng hồ hoạt động")
         label("Thời gian bạn chủ động ghi, loại phần tạm dừng. Đồng hồ không tự nhận biết bạn đang vận động; chưa đo GPS/quãng đường.")
         counter=label("0 giây");counter.textSize=32f;status=label("Đang kiểm tra tài khoản…")
-        fun button(text: String,action: ()->Unit)=Button(this).apply {this.text=text;setOnClickListener {action()};root.addView(this)}
-        start=button("Bắt đầu / Tiếp tục"){startTimer()};pauseButton=button("Tạm dừng"){pause()};finishButton=button("Kết thúc"){engine?.finish(now());save();release();render()}
-        seconds=EditText(this).apply {hint="Số giây bạn xác nhận";inputType=InputType.TYPE_CLASS_NUMBER;root.addView(this)}
-        confirm=button("Xác nhận hoạt động"){
+        fun button(text: String, primary: Boolean = false, action: () -> Unit) = nutriAction(text, primary).apply {
+            setOnClickListener { action() }
+            root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = spacing / 2 })
+        }
+        start=button("Bắt đầu / Tiếp tục", primary = true){startTimer()};pauseButton=button("Tạm dừng"){pause()};finishButton=button("Kết thúc"){engine?.finish(now());save();release();render()}
+        seconds=EditText(this).apply {hint="Số giây bạn xác nhận";inputType=InputType.TYPE_CLASS_NUMBER;setTextColor(0xFF192B22.toInt());setHintTextColor(0xFF52695C.toInt());root.addView(this)}
+        confirm=button("Xác nhận hoạt động", primary = true){
             val evidence=engine?.evidence()?:return@button;val value=seconds.text.toString().toLongOrNull()
             if(value==null||value<1||value>9_007_199_254_740_991L){status.text="Nhập số giây xác nhận là số nguyên dương.";return@button}
             if(sessions.session.value!=identity){status.text="Phiên tài khoản đã thay đổi.";return@button}
             release();confirm.isEnabled=false;lifecycleScope.launch {releaseJob?.join();setResult(RESULT_OK,Intent().putExtra(MotionCaptureActivity.RESULT,Json.encodeToString(ActivityTimerResult(evidence,value))));finish()}
         }
-        onBackPressedDispatcher.addCallback(this,object: OnBackPressedCallback(true){override fun handleOnBackPressed(){pause();MaterialAlertDialogBuilder(this@ActivityTimerActivity).setTitle("Rời đồng hồ?").setMessage("Giữ phần đã ghi trên máy hoặc bỏ lần ghi này.").setNegativeButton("Ở lại",null).setNeutralButton("Giữ và quay lại"){_,_->finish()}.setPositiveButton("Bỏ lần ghi"){_,_->snapshots.clear(owner,id);setResult(MotionCaptureActivity.RESULT_DISCARDED,Intent().putExtra(MotionCaptureActivity.CAPTURE,id));finish()}.show()}})
+        onBackPressedDispatcher.addCallback(this,object: OnBackPressedCallback(true){override fun handleOnBackPressed(){pause();NutriMateOverlay(this@ActivityTimerActivity, "Rời đồng hồ?").message("Giữ phần đã ghi trên máy hoặc bỏ lần ghi này.").action("Ở lại").action("Giữ và quay lại") { finish()}.action("Bỏ lần ghi", primary = true) { snapshots.clear(owner,id);setResult(MotionCaptureActivity.RESULT_DISCARDED,Intent().putExtra(MotionCaptureActivity.CAPTURE,id));finish()}.show()}})
         render();lifecycleScope.launch {try{
             require(code in listOf("walking","running","cycling"));val session=sessions.session.value?:error("Cần mở phiên đăng nhập.")
             check(repository.context(session).storageScope==owner){"Phạm vi tài khoản đã thay đổi."};identity=session

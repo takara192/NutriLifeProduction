@@ -1,3 +1,4 @@
+import { ChoiceField } from "../nutri-controls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../recipes/api";
@@ -88,9 +89,9 @@ function ShoppingWeek({ week }: { week: string }) {
     {loading ? <p role="status">Đang tải danh sách mua sắm…</p> : loadError ? <LoadError error={loadError} retry={() => void load()} subject="danh sách mua sắm" /> : !plan ? <section className="panel notice"><h2>Chưa có thực đơn tuần</h2><p>Tạo thực đơn trước để tính nguyên liệu cần mua.</p></section> : <>
       {data?.state === "STALE" && <p className="plan-error" role="status">Thực đơn đã thay đổi. Làm mới danh sách trước khi đánh dấu đã mua.</p>}
       {archivedCount > 0 && <p className="panel notice" role="status">Có {archivedCount} nguyên liệu không còn trong thực đơn. Chọn “Đã lưu trữ” để kiểm tra lượng đã chỉnh hoặc đã mua trước đó.</p>}
-      <section className="panel shopping-toolbar"><label>Lọc danh sách<select value={filter} onChange={(event) => setFilter(event.target.value)}>
+      <section className="panel shopping-toolbar"><label>Lọc danh sách<ChoiceField aria-label="Lọc danh sách mua sắm" value={filter} onChange={(event) => setFilter(event.target.value)}>
         <option value="ACTIVE">Đang cần xử lý</option><option value="PENDING">Cần mua</option><option value="PURCHASED">Đã mua</option>
-        <option value="NEEDS_REVIEW">Cần xem lại</option><option value="ARCHIVED">Đã lưu trữ</option></select></label>
+        <option value="NEEDS_REVIEW">Cần xem lại</option><option value="ARCHIVED">Đã lưu trữ</option></ChoiceField></label>
         <span className="muted">Revision danh sách: {data?.revision ?? 0}</span></section>
       {!rows.length ? <section className="panel notice"><h2>Không có nguyên liệu</h2><p>Danh sách sẽ được tính từ các món đang có trong thực đơn.</p></section> :
         <div className="shopping-list">{rows.map((item) => <ShoppingRow key={item.id} item={item} disabled={busy || data?.state !== "CURRENT"}

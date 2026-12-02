@@ -1,3 +1,4 @@
+import { DateField } from "../nutri-controls";
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, displayNumber } from "../recipes/api";
@@ -178,7 +179,7 @@ function WeekCalendar({ week, onNavigate, reload, refreshing, loadFailed }: {
         <button className="button secondary compact" disabled={disabled} onClick={() => onNavigate(shiftDate(weekStart, 7))}>Tuần sau</button>
       </div>
       <form className="actions" onSubmit={(event) => { event.preventDefault(); if (dateInput) onNavigate(dateInput); }}>
-        <label>Chọn ngày<input type="date" value={dateInput} onChange={(event) => setDateInput(event.target.value)} required /></label>
+        <label>Chọn ngày<DateField value={dateInput} onChange={(event) => setDateInput(event.target.value)} required /></label>
         <button className="button secondary compact" disabled={disabled}>Mở tuần</button>
       </form>
       {plan && <form className="actions plan-revisions" onSubmit={(event) => {

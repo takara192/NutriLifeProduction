@@ -38,8 +38,9 @@ app.get('/api/health', (req, res) => {
 const PORT = process.env.NUTRITION_PORT || 5000;
 
 if (require.main === module) {
-    app.listen(PORT, () => {
-        console.log(`Server is running at http://localhost:${PORT}`);
+    const host = process.env.NUTRITION_HOST || '127.0.0.1';
+    app.listen(PORT, host, () => {
+        console.log(`Nutrition API listening on ${host}:${PORT}`);
     });
 }
 

@@ -3,7 +3,20 @@ import { defineConfig, loadEnv } from "vite";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "API_PROXY_");
-  const proxy = { "/api": env.API_PROXY_TARGET || "http://127.0.0.1:3000" };
+  const account = env.API_PROXY_ACCOUNT || "http://127.0.0.1:8000";
+  const proxy = {
+    "^/api/(auth|profile|goals|reminders|notifications|setup|assistant)(/|$|\\?)": account,
+    "^/api/(foods|diary|meal-analyses)(/|$|\\?)": env.API_PROXY_NUTRITION || "http://127.0.0.1:5000",
+    "/api/workout": {
+      target: env.API_PROXY_WORKOUT || "http://127.0.0.1:3002",
+      rewrite: (path: string) => path.replace(/^\/api\/workout(?=\/|$)/, "/api/v1"),
+    },
+    "/native-workout/api/v1": {
+      target: env.API_PROXY_WORKOUT || "http://127.0.0.1:3002",
+      rewrite: (path: string) => path.replace(/^\/native-workout/, ""),
+    },
+    "/api/v1": env.API_PROXY_TARGET || "http://127.0.0.1:3000",
+  };
 
   return {
     plugins: [react()],

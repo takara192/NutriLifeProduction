@@ -135,10 +135,6 @@ fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .plan-error p, .plan-suggest p { margin: .35rem 0; }
 .plan-warnings { background: #fff4dc; padding: .65rem 1rem; display: grid; gap: .45rem; list-style: none; border-radius: .55rem; font-size: .88rem; max-height: 15rem; overflow: auto; }
 .plan-warnings li { display: grid; gap: .13rem; }
-.plan-dialog { width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 1.15rem; color: inherit; }
-.plan-dialog::backdrop { background: rgb(20 38 29 / .55); }
-.plan-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-.plan-dialog-heading h2 { margin: 0; }
 .plan-suggest { padding-bottom: .8rem; margin-bottom: .8rem; border-bottom: 1px solid var(--line); }
 .plan-options { padding: 0; list-style: none; display: grid; gap: .55rem; }
 .plan-options > li { display: grid; justify-items: start; gap: .25rem; font-size: .85rem; }

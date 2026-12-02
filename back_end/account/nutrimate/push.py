@@ -1,4 +1,4 @@
-"""Sends push notifications through the Expo Push API (what expo-notifications tokens use).
+"""Route reminders to Expo, native Android FCM, or inbox-only mode.
 
 PUSH_PROVIDER=none turns sending off, leaving only the inbox record.
 EXPO_ACCESS_TOKEN is optional and only needed if the Expo project enforces push security.
@@ -8,6 +8,7 @@ import os
 from dataclasses import dataclass, field
 
 import httpx
+from . import fcm
 
 log = logging.getLogger(__name__)
 
@@ -32,14 +33,40 @@ def is_expo_token(token):
 
 
 def enabled():
-    return os.getenv("PUSH_PROVIDER", "expo").lower() != "none"
+    return provider() != "none"
+
+
+def provider():
+    return os.getenv("PUSH_PROVIDER", "expo").strip().lower()
+
+
+def fcm_enabled():
+    return provider() in {"fcm", "both"} and fcm.configured()
 
 
 def send(tokens, title, body, data):
-    """Push one message to every Expo token. Raises PushError on timeouts, network errors and 5xx/429."""
+    mode = provider()
+    native = [token for token in tokens if fcm.is_token(token)] if mode in {"fcm", "both"} else []
+    expo = [token for token in tokens if is_expo_token(token)] if mode in {"expo", "both"} else []
+    try:
+        result = send_expo(expo, title, body, data)
+    except PushError:
+        if not native:
+            raise
+        result = PushResult(retry_tokens=expo)
+    for token, state in fcm.deliver(native, data.get("notification_id")):
+        if state == "sent":
+            result.delivered += 1
+        elif state == "invalid":
+            result.invalid_tokens.append(token)
+        else:
+            result.retry_tokens.append(token)
+    return result
+
+
+def send_expo(targets, title, body, data):
     result = PushResult()
-    targets = [t for t in tokens if is_expo_token(t)]  # other token kinds are not ours to send to
-    if not targets or not enabled():
+    if not targets:
         return result
     headers = {"Accept": "application/json"}
     if os.getenv("EXPO_ACCESS_TOKEN"):

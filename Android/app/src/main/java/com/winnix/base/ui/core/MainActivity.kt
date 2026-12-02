@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.navigation.fragment.NavHostFragment
+import com.winnix.base.R
 import com.winnix.base.databinding.ActivityMainBinding
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -17,7 +19,16 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        if (savedInstanceState == null && intent.getBooleanExtra(OPEN_WORKOUT, false)) {
+            val host = supportFragmentManager.findFragmentById(R.id.fragmentContainer) as NavHostFragment
+            val navigation = host.navController
+            navigation.graph = navigation.navInflater.inflate(R.navigation.nav_graph).apply {
+                setStartDestination(R.id.workoutFragment)
+            }
+        }
     }
+
+    companion object { const val OPEN_WORKOUT = "openWorkout" }
 
     /**
      * Draws behind both system bars and the display cutout on every API level, not only on 35+ where

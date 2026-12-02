@@ -10,7 +10,11 @@ Monorepo nhóm cho dinh dưỡng, thực đơn, mua sắm, tài khoản và vậ
 - `front_end/account/`: Expo app cho đăng nhập, hồ sơ, mục tiêu và lịch nhắc.
 - `docs/`: đặc tả, hợp đồng API, bàn giao và bằng chứng hiện có từ các nhánh.
 
-## Chạy web và dịch vụ chính
+## Chạy sản phẩm thống nhất
+
+Dùng `pnpm dev:product` để chạy một giao diện web, một tài khoản và bốn API sau khi cấu hình MySQL/Python. Xem [hướng dẫn NutriMate thống nhất](docs/PRODUCT_RELEASE.md) cho cài đặt, Android, kiểm tra luồng và triển khai HTTPS.
+
+## Chạy riêng web và dịch vụ chính
 
 Cần Node.js 24, pnpm 12 và Docker. Tạo `back_end/.env` từ mẫu, điền mật khẩu MySQL và khóa AI cần dùng. Sau đó:
 

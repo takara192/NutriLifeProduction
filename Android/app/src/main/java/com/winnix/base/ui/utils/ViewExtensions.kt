@@ -6,10 +6,10 @@ import android.content.Intent
 import android.content.res.Resources
 import android.os.SystemClock
 import android.view.View
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
+import com.winnix.base.ui.components.nutriNotice
 import timber.log.Timber
 
 /** Ignores clicks that arrive within [debounceTime] ms of the last handled one. */
@@ -45,13 +45,12 @@ fun View.goneIf(condition: Boolean) = showIf(!condition)
 
 /** No-op once the fragment is detached, so late callbacks cannot crash on a null context. */
 fun Fragment.displayToast(msg: String) {
-    val context = context ?: return
-    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    activity?.nutriNotice(msg)
 }
 
 fun Fragment.displayToast(@StringRes msg: Int) {
-    val context = context ?: return
-    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    val host = activity ?: return
+    host.nutriNotice(host.getString(msg))
 }
 
 val Int.dpToPx: Int get() = (this * Resources.getSystem().displayMetrics.density).toInt()

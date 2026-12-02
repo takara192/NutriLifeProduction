@@ -135,6 +135,8 @@ export function validatePage(data) {
   }
   return data;
 }
+export const webSession = Symbol("shared web session");
+
 export async function request(
   token,
   path,
@@ -142,17 +144,15 @@ export async function request(
 ) {
   let response;
   try {
-    response = await fetch("/api/v1" + path, {
+    response = await fetch((token === webSession ? "/api/workout" : "/api/v1") + path, {
       method: method ?? (payload ? "POST" : "GET"),
       signal: signal ?? AbortSignal.timeout(30000),
       headers: {
-        Authorization: "Bearer " + token,
+        ...(token === webSession ? { "X-NutriMate-Client": "web" } : { Authorization: "Bearer " + token }),
         ...(lease ? {"X-Motion-Lease":lease} : {}),
         ...(key ? { "Idempotency-Key": key } : {}),
         ...(revision !== undefined ? { "If-Match": '"' + revision + '"' } : {}),
-        ...(payload
-          ? { "Content-Type": "application/json", "Idempotency-Key": key }
-          : {}),
+        ...(payload ? { "Content-Type": "application/json" } : {}),
       },
       body: payload ? JSON.stringify(payload) : undefined,
     });
@@ -163,6 +163,7 @@ export async function request(
     );
   }
   let result;
+  if (response.status === 401 && token === webSession) window.dispatchEvent(new Event("nutrimate:session-expired"));
   try {
     result = await response.json();
   } catch {

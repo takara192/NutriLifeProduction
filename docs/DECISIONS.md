@@ -2,6 +2,8 @@
 
 ## Đã xác nhận
 
+- 2026-12-02. Người dùng duyệt cấu trúc **Hôm nay · Dinh dưỡng · Kế hoạch · Vận động · Tiến độ** và yêu cầu triển khai web/Android thống nhất theo phong cách web app dinh dưỡng hiện đại. Figma Community là tài liệu tham khảo về ngôn ngữ thị giác. Phạm vi D giữ Health Connect Mức A, còn Strava và quãng đường là mở rộng. Cách chạy sản phẩm và lựa chọn triển khai ghi tại [PRODUCT_RELEASE.md](PRODUCT_RELEASE.md).
+
 - 2026-12-01. Người dùng (thành viên C) quyết định **thay gợi ý rule-based của V1 bằng gợi ý kết hợp AI và thuật toán**; thay quyết định "V1 rule-based; V2 có thể thêm AI". Đã chốt: (1) AI là luồng gợi ý chính của C2; (2) dùng mô hình chạy cục bộ, mặc định Ollama `qwen2.5:3b`; (3) chỉ gửi dữ liệu tối thiểu, ẩn danh: tên/nhãn công thức, kcal/P/C/F do backend tính, ngân sách bữa, nhãn sở thích và nhãn cần tránh; không gửi userId, goalVersionId, định danh cá nhân hay nhật ký chi tiết; (4) AI chọn/xếp hạng trong tập ứng viên do thuật toán lọc, kèm lý do, và được đề xuất ý tưởng món mới. Ý tưởng không có số liệu, không vào thực đơn; người dùng tự tạo công thức ở C1. Thuật toán vẫn lọc ràng buộc cứng, tính toàn bộ số liệu và là đường dự phòng khi AI tắt/lỗi/hết giờ. Thay đổi tiêu chí nghiệm thu C2 so với báo cáo nhóm; thành viên C cần thông báo nhóm.
 
 - 2026-11-30. Sau lượt rà soát, người dùng yêu cầu tái hiện runtime và sửa bug/xung đột; cho phép chạy các kiểm tra liên quan, thay chỉ đạo bỏ test của lượt triển khai trước. Người dùng xác nhận mở rộng `FoodReader.get(userId, foodId, trx?)`: khi có transaction, adapter B phải đọc và khóa dữ liệu nguồn/quyền qua transaction đó đến commit. C1 tính lại snapshot bên trong transaction lưu; preview vẫn chỉ đọc.

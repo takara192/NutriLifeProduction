@@ -1,5 +1,5 @@
-const catalog = require('../data/foodCatalog');
 const pool = require('../config/database');
+const catalog = pool ? [] : require('../fixtures/foodCatalog');
 
 const manualFoods = [];
 let nextId = 100;

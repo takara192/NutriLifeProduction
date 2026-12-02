@@ -118,6 +118,16 @@ def notification_payload(row):
     return NotificationOut.model_validate(notification).model_copy(update={"reminder_type": kind})
 
 
+@notifications_router.get("/{notification_id}", response_model=NotificationOut)
+def read_notification(notification_id: str, session=Depends(current), db=Depends(database)):
+    row = db.execute(notification_rows().where(
+        Notification.id == notification_id, Notification.user_id == session.user_id,
+    )).first()
+    if row is None:
+        raise HTTPException(404, "Không tìm thấy thông báo")
+    return notification_payload(row)
+
+
 @notifications_router.patch("/{notification_id}/read", response_model=NotificationOut)
 def mark_notification_read(notification_id: str, session=Depends(current), db=Depends(database)):
     filters = (Notification.id == notification_id, Notification.user_id == session.user_id)

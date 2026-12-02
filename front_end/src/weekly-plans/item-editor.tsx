@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { NutriModal } from "../nutri-controls";
+import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, displayNumber } from "../recipes/api";
@@ -51,15 +52,9 @@ export function IdeaList({ ideas }: { ideas?: DishIdea[] }) {
 export function Dialog({ title, children, close, busy = false }: {
   title: string; children: ReactNode; close: () => void; busy?: boolean;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  return <dialog ref={dialog} className="panel plan-dialog" aria-labelledby="plan-dialog-title"
-    onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}>
-    <div className="plan-dialog-heading"><h2 id="plan-dialog-title">{title}</h2>
-      <button className="button secondary compact" type="button" onClick={close} disabled={busy} aria-label="Đóng">×</button>
-    </div>
+  return <NutriModal title={title} close={close} busy={busy} className="plan-dialog">
     {children}
-  </dialog>;
+  </NutriModal>;
 }
 
 interface Selection extends Choice { title: string; perServingKcal: string | null; sourceToken?: string }

@@ -1,7 +1,7 @@
+import { ChoiceField, NutriModal } from "../../src/nutri-controls";
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createManualFood, getFoods } from './services/foodService';
-import './App.css';
 
 const categories = ['Tất cả', 'Tinh bột', 'Đạm', 'Rau củ', 'Trái cây', 'Sữa', 'Khác'];
 const initialForm = {
@@ -22,8 +22,9 @@ const foodEmoji = (food) => {
 
 const formatNumber = (number) => Number(number).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 
-function App() {
+function App({ embedded = false } = {}) {
   const navigate = useNavigate();
+  const Root = embedded ? 'div' : 'main';
   const [foods, setFoods] = useState([]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Tất cả');
@@ -113,7 +114,7 @@ function App() {
   }
 
   return (
-    <main className="app-shell">
+    <Root className="app-shell">
       <header className="topbar">
         <a className="brand" href="#home" aria-label="NutriMate trang chủ">
           <span className="brand-mark"><i className="bi bi-leaf-fill" /></span>
@@ -182,7 +183,7 @@ function App() {
               <>
                 <div className="detail-topline"><span className="detail-label">CHI TIẾT MÓN</span><button type="button" className="icon-button" aria-label="Bỏ chọn món" onClick={() => setSelectedFood(null)}><i className="bi bi-x-lg" /></button></div>
                 <div className="detail-food-hero"><span className={`detail-illustration tone-${selectedFood.category.replaceAll(' ', '-').toLowerCase()}`}>{foodEmoji(selectedFood)}</span><span className="detail-category">{selectedFood.category}{selectedFood.source === 'manual' && ' · Món riêng'}</span><h2>{selectedFood.name}</h2><p>Thông tin dinh dưỡng chuẩn hóa theo 100 g.</p></div>
-                <div className="serving-control"><label htmlFor="serving-select">Khẩu phần</label><div className="serving-fields"><select id="serving-select" value={servingIndex} onChange={(event) => setServingIndex(Number(event.target.value))} disabled={!servings.length}>{servings.map((serving, index) => <option value={index} key={`${serving.name}-${index}`}>{serving.name} · {formatNumber(serving.grams)} g</option>)}</select><div className="quantity-control"><button type="button" onClick={() => setPortionCount((value) => Math.max(0.25, Math.round((value - 0.25) * 100) / 100))} aria-label="Giảm khẩu phần"><i className="bi bi-dash" /></button><span>{formatNumber(portionCount)}</span><button type="button" onClick={() => setPortionCount((value) => Math.min(20, Math.round((value + 0.25) * 100) / 100))} aria-label="Tăng khẩu phần"><i className="bi bi-plus" /></button></div></div><div className="grams-hint">Tổng lượng ăn <strong>{formatNumber(totalGrams)} g</strong></div></div>
+                <div className="serving-control"><label htmlFor="serving-select">Khẩu phần</label><div className="serving-fields"><ChoiceField aria-label="Khẩu phần" id="serving-select" value={servingIndex} onChange={(event) => setServingIndex(Number(event.target.value))} disabled={!servings.length}>{servings.map((serving, index) => <option value={index} key={`${serving.name}-${index}`}>{serving.name} · {formatNumber(serving.grams)} g</option>)}</ChoiceField><div className="quantity-control"><button type="button" onClick={() => setPortionCount((value) => Math.max(0.25, Math.round((value - 0.25) * 100) / 100))} aria-label="Giảm khẩu phần"><i className="bi bi-dash" /></button><span>{formatNumber(portionCount)}</span><button type="button" onClick={() => setPortionCount((value) => Math.min(20, Math.round((value + 0.25) * 100) / 100))} aria-label="Tăng khẩu phần"><i className="bi bi-plus" /></button></div></div><div className="grams-hint">Tổng lượng ăn <strong>{formatNumber(totalGrams)} g</strong></div></div>
                 <div className="nutrition-heading"><span>Dinh dưỡng ước tính</span><span>CHO PHẦN ĐÃ CHỌN</span></div>
                 <div className="calorie-card"><span className="calorie-icon"><i className="bi bi-lightning-charge-fill" /></span><span><strong>{totals ? formatNumber(totals.calories) : '—'}</strong><small>kcal</small></span><span className="calorie-caption">Năng lượng</span></div>
                 <div className="macro-list">
@@ -199,24 +200,22 @@ function App() {
         <footer className="page-footer"><span>© 2026 NutriMate</span><span>Ăn uống cân bằng bắt đầu từ những lựa chọn nhỏ.</span><a href="#help">Trung tâm trợ giúp <i className="bi bi-arrow-up-right" /></a></footer>
       </section>
 
-      {showForm && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowForm(false); }}>
-        <section className="food-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-          <div className="modal-heading"><div><span className="modal-kicker">DANH MỤC CỦA BẠN</span><h2 id="modal-title">Thêm món thủ công</h2><p>Nhập dinh dưỡng trên 100 g để NutriMate tự quy đổi theo khẩu phần.</p></div><button className="icon-button modal-close" type="button" onClick={() => setShowForm(false)} aria-label="Đóng"><i className="bi bi-x-lg" /></button></div>
+      {showForm && <NutriModal title="Thêm món thủ công" close={() => setShowForm(false)} busy={saving} className="food-modal">
+          <p className="nutri-sheet-copy">Nhập dinh dưỡng trên 100 g để NutriMate tự quy đổi theo khẩu phần.</p>
           <form onSubmit={handleCreateFood}>
-            <label className="field-label">Tên món ăn<input autoFocus required minLength="2" maxLength="80" placeholder="Ví dụ: Canh bí đỏ nấu tôm" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-            <div className="form-two-columns"><label className="field-label">Nhóm món<select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{categories.slice(1).map((item) => <option key={item}>{item}</option>)}</select></label><label className="field-label">Tên khẩu phần<input required maxLength="40" placeholder="1 chén" value={form.servingName} onChange={(event) => setForm({ ...form, servingName: event.target.value })} /></label></div>
+            <label className="field-label">Tên món ăn<input required minLength="2" maxLength="80" placeholder="Ví dụ: Canh bí đỏ nấu tôm" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+            <div className="form-two-columns"><label className="field-label">Nhóm món<ChoiceField aria-label="Nhóm món" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{categories.slice(1).map((item) => <option key={item}>{item}</option>)}</ChoiceField></label><label className="field-label">Tên khẩu phần<input required maxLength="40" placeholder="1 chén" value={form.servingName} onChange={(event) => setForm({ ...form, servingName: event.target.value })} /></label></div>
             <label className="field-label">Khối lượng khẩu phần <span className="input-suffix-wrap"><input required type="number" min="1" max="10000" step="1" value={form.servingGrams} onChange={(event) => setForm({ ...form, servingGrams: event.target.value })} /><span>gram</span></span></label>
             <div className="nutrition-form-heading"><span>Dinh dưỡng trên 100 g</span><small>Giá trị không âm</small></div>
             <div className="nutrition-form-grid">
               {[['calories', 'Năng lượng', 'kcal'], ['protein', 'Đạm', 'g'], ['carbs', 'Tinh bột', 'g'], ['fat', 'Chất béo', 'g']].map(([key, label, unit]) => <label className="field-label" key={key}>{label}<span className="input-suffix-wrap"><input required type="number" min="0" max="10000" step="0.1" placeholder="0" value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /><span>{unit}</span></span></label>)}
             </div>
             {formError && <div className="form-error"><i className="bi bi-exclamation-circle" /> {formError}</div>}
-            <div className="modal-actions"><button className="secondary-button" type="button" onClick={() => setShowForm(false)}>Hủy</button><button className="primary-button" type="submit" disabled={saving}>{saving ? <><span className="button-spinner" /> Đang lưu...</> : <><i className="bi bi-plus-lg" /> Lưu món ăn</>}</button></div>
+            <div className="modal-actions"><button className="secondary-button" type="button" disabled={saving} onClick={() => setShowForm(false)}>Hủy</button><button className="primary-button" type="submit" disabled={saving}>{saving ? <><span className="button-spinner" /> Đang lưu...</> : <><i className="bi bi-plus-lg" /> Lưu món ăn</>}</button></div>
           </form>
-        </section>
-      </div>}
-      {toast && <div className="toast-message"><i className="bi bi-check-circle-fill" /> {toast}</div>}
-    </main>
+      </NutriModal>}
+      {toast && <div className="toast-message" role="status"><i className="bi bi-check-circle-fill" /> {toast}</div>}
+    </Root>
   );
 }
 

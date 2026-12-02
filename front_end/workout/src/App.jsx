@@ -1,3 +1,5 @@
+import { DateField, TimeField, ChoiceField } from "../../src/nutri-controls";
+import { useEffect } from "react";
 import { useWorkoutWorkspace, development } from "./useWorkoutWorkspace.js";
 import React from "react";
 import {HealthConnectPanel,CombinedReport} from "./HealthConnectPanel.jsx";
@@ -113,7 +115,7 @@ function MotionResults({ analysis: a, confirmed }) {
   </details>;
 }
 
-export function App() {
+export function App({ sharedSession = false, historyDate = "" } = {}) {
   const {
     token,
     tokenInput,
@@ -166,7 +168,13 @@ export function App() {
     deleteWorkout,
     retryPending,
     conflictReload,
-  } = useWorkoutWorkspace();
+  } = useWorkoutWorkspace({ sharedSession, historyDate });
+  useEffect(() => {
+    if (sharedSession && catalog.length && location.hash === "#new") {
+      history.replaceState(history.state, "", location.pathname + location.search);
+      start();
+    }
+  }, [sharedSession, catalog.length, start]);
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -218,14 +226,14 @@ export function App() {
         </p>
       </aside>
       <main>
-        <header className="topbar">
+        {!sharedSession && <header className="topbar">
           <span>Không gian tập luyện</span>
           <span className="badge">
             {development ? "Môi trường phát triển" : "Nhật ký cá nhân"}
           </span>
-        </header>
+        </header>}
         <div className="content">
-          {development && (
+          {development && !sharedSession && (
             <details className="dev-session" open={!token}>
               <summary>
                 Phiên phát triển · chưa dùng đăng nhập chung của nhóm
@@ -440,16 +448,14 @@ export function App() {
                           </label>
                           <label>
                             Ngày tập
-                            <input
-                              type="date"
+                            <DateField required
                               value={draft.date}
                               onChange={(e) => edit({ date: e.target.value })}
                             />
                           </label>
                           <label>
                             Giờ bắt đầu · UTC+7
-                            <input
-                              type="time"
+                            <TimeField aria-label="Giờ bắt đầu"
                               value={draft.time}
                               onChange={(e) => edit({ time: e.target.value })}
                             />
@@ -745,8 +751,7 @@ export function App() {
                   </div>
                   <label>
                     Chọn ngày trong tuần
-                    <input
-                      type="date"
+                    <DateField required
                       value={week}
                       disabled={busy}
                       onChange={(e) => {
@@ -835,8 +840,7 @@ export function App() {
                     <div className="fields">
                       <label>
                         Từ ngày
-                        <input
-                          type="date"
+                        <DateField
                           value={filterInputs.from}
                           onChange={(e) =>
                             setFilterInputs({
@@ -848,8 +852,7 @@ export function App() {
                       </label>
                       <label>
                         Đến ngày · bao gồm
-                        <input
-                          type="date"
+                        <DateField
                           value={filterInputs.to}
                           onChange={(e) =>
                             setFilterInputs({
@@ -874,7 +877,7 @@ export function App() {
                       </label>
                       <label>
                         Bài tập trong buổi
-                        <select
+                        <ChoiceField aria-label="Bài tập"
                           value={filterInputs.exerciseTypeId}
                           onChange={(e) =>
                             setFilterInputs({
@@ -889,7 +892,7 @@ export function App() {
                               {e.name}
                             </option>
                           ))}
-                        </select>
+                        </ChoiceField>
                       </label>
                     </div>
                     <button disabled={busy} onClick={applyFilters}>

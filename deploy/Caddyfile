@@ -1,0 +1,34 @@
+{$NUTRIMATE_HOST:localhost} {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' blob: data:"
+	}
+	@account path /api/auth /api/auth/* /api/profile /api/goals /api/goals/* /api/reminders /api/reminders/* /api/notifications /api/notifications/* /api/setup /api/setup/* /api/assistant/*
+	handle @account {
+		reverse_proxy {$ACCOUNT_ADDR:127.0.0.1:8000}
+	}
+	@nutrition path /api/foods /api/foods/* /api/diary /api/diary/* /api/meal-analyses /api/meal-analyses/*
+	handle @nutrition {
+		reverse_proxy {$NUTRITION_ADDR:127.0.0.1:5000}
+	}
+	handle_path /native-workout/* {
+		reverse_proxy {$WORKOUT_ADDR:127.0.0.1:3002}
+	}
+	handle_path /api/workout/* {
+		rewrite * /api/v1{path}
+		reverse_proxy {$WORKOUT_ADDR:127.0.0.1:3002}
+	}
+	handle /api/v1/* {
+		reverse_proxy {$PLAN_ADDR:127.0.0.1:3000}
+	}
+	handle /api/* {
+		respond 404
+	}
+	handle {
+		root * {$NUTRIMATE_WEB_ROOT:front_end/dist}
+		try_files {path} /index.html
+		file_server
+	}
+}

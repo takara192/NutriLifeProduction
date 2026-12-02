@@ -1,6 +1,5 @@
 package com.winnix.base.ui.health
 
-import android.app.DatePickerDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -10,7 +9,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.winnix.base.ui.components.NutriMateOverlay
+import com.winnix.base.ui.components.nutriDate
+import com.winnix.base.ui.components.nutriAction
 import com.winnix.base.data.health.*
 import com.winnix.base.data.workout.*
 import com.winnix.base.domain.workout.workoutZone
@@ -45,8 +46,15 @@ import javax.inject.Inject
     private suspend fun updatePermission(){val permissionStatus=if(reader.status()!=HealthConnectClient.SDK_AVAILABLE)"UNAVAILABLE"else if(reader.granted())"GRANTED"else "REVOKED";granted=permissionStatus=="GRANTED";val result=repository.healthConnection(session(),HealthConnectionRequest(state().value.scopeId,permissionStatus));accepting=result.accepting;if(!granted){preview=emptyList();selected.clear()}}
     private suspend fun load(){policies=repository.healthSources(session());connections=repository.healthConnections(session());val records=mutableListOf<HealthImport>();var cursor: String?=null;do{val page=repository.healthImports(session(),after=cursor);records+=page.items;cursor=page.nextCursor}while(cursor!=null);imported=records.sortedByDescending {it.startedAt}}
     private fun label(text: String,size: Float=16f){body.addView(TextView(this).apply {this.text=text;textSize=size;setPadding(0,10,0,10)})}
-    private fun button(text: String,enabled: Boolean=true,action: ()->Unit){body.addView(Button(this).apply {this.text=text;isEnabled=enabled;setOnClickListener {action()}})}
-    private fun date(first: Boolean){val initial=if(first)from else to;DatePickerDialog(this,{_,y,m,d->if(first)from=LocalDate.of(y,m+1,d)else to=LocalDate.of(y,m+1,d);preview=emptyList();selected.clear();render()},initial.year,initial.monthValue-1,initial.dayOfMonth).show()}
+    private fun button(text: String,enabled: Boolean=true,action: ()->Unit){body.addView(nutriAction(text).apply { isEnabled=enabled; alpha=if(enabled) 1f else 0.48f; setOnClickListener { action() } })}
+    private fun date(first: Boolean) {
+        nutriDate(if (first) from else to) { date ->
+            if (first) from = date else to = date
+            preview = emptyList()
+            selected.clear()
+            render()
+        }
+    }
     private fun render(){
         if(!::body.isInitialized)return;body.removeAllViews();label("Kết nối Health Connect",23f);label(message)
         button("Quyền riêng tư và cách dùng dữ liệu"){startActivity(Intent(this,HealthPrivacyActivity::class.java))}
@@ -74,9 +82,9 @@ import javax.inject.Inject
         label("Bản đã nhập",21f)
         imported.filter {r->val date=intent.getStringExtra("reportDate");date==null||java.time.Instant.parse(r.startedAt).atZone(workoutZone).toLocalDate().toString()==date}.forEach {r->label(if(r.status in listOf("COPY_DELETED","SOURCE_DELETED"))"Bản đã xóa · ${r.origin} · ${healthStatusLabel(r.status)}"else "${r.name.ifBlank {"Bản đã xóa"}}\n${r.origin}\n${r.startedAt} · khoảng nguồn ${r.recordedDurationSeconds} giây\nTrạng thái ${healthStatusLabel(r.status)} · ${if(r.reportEligible)"được tính báo cáo"else "chưa tính báo cáo"}\nLần cập nhật ${r.updatedAt}; quyền ${r.permissionStatus}")
             if(r.status !in listOf("COPY_DELETED","SOURCE_DELETED")){
-                if(r.status in listOf("POSSIBLE_DUPLICATE","EXCLUDED"))button("Xác nhận tính riêng bản này"){MaterialAlertDialogBuilder(this).setTitle("Tính riêng buổi nguồn?").setMessage("Chỉ chọn nếu đây là buổi khác với các bản đang có, để tránh cộng trùng.").setNegativeButton("Giữ nghi trùng",null).setPositiveButton("Tính riêng"){_,_->perform {repository.decideHealth(session(),r,"KEEP_SEPARATE");load();message="Đã ghi quyết định tính riêng."}}.show()}
+                if(r.status in listOf("POSSIBLE_DUPLICATE","EXCLUDED"))button("Xác nhận tính riêng bản này"){NutriMateOverlay(this, "Tính riêng buổi nguồn?").message("Chỉ chọn nếu đây là buổi khác với các bản đang có, để tránh cộng trùng.").action("Giữ nghi trùng").action("Tính riêng", primary = true) { perform {repository.decideHealth(session(),r,"KEEP_SEPARATE");load();message="Đã ghi quyết định tính riêng."}}.show()}
                 button("Loại bản này khỏi báo cáo"){perform {repository.decideHealth(session(),r,"EXCLUDE");load()}}
-                button("Xóa bản sao ${r.name}"){MaterialAlertDialogBuilder(this).setTitle("Xóa bản sao?").setMessage("Không xóa dữ liệu nguồn/Health Connect. Bản sao này không được tự nhập lại bởi lần gửi cũ.").setNegativeButton("Giữ",null).setPositiveButton("Xóa bản sao"){_,_->perform {repository.deleteHealth(session(),r);load();message="Đã xóa bản sao và loại khỏi báo cáo."}}.show()}
+                button("Xóa bản sao ${r.name}"){NutriMateOverlay(this, "Xóa bản sao?").message("Không xóa dữ liệu nguồn/Health Connect. Bản sao này không được tự nhập lại bởi lần gửi cũ.").action("Giữ").action("Xóa bản sao", primary = true) { perform {repository.deleteHealth(session(),r);load();message="Đã xóa bản sao và loại khỏi báo cáo."}}.show()}
             }
         }
     }

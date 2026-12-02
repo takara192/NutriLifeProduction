@@ -5,12 +5,22 @@ import express from "express";
 import { timingSafeEqual } from "node:crypto";
 import { createApp } from "./app.js";
 import { openStore } from "./store.js";
+import { ApiError } from "./errors.js";
+import { accountCredentials, accountWriteAllowed, verifyAccount } from "../../src/integration/account-session.ts";
 
 const development = process.argv.includes("--dev");
 if (development && process.env.NODE_ENV === "production")
   throw new Error("Development identities are forbidden in production.");
 let resolveUser;
-if (development) {
+if (process.env.ACCOUNT_API_URL) {
+  resolveUser = async (req) => {
+    const credentials = accountCredentials(req);
+    if (!credentials) return null;
+    if (!accountWriteAllowed(req, credentials)) throw new ApiError(403, "INVALID_WEB_REQUEST", "Yêu cầu từ web không hợp lệ.");
+    try { return await verifyAccount(credentials); }
+    catch { throw new ApiError(503, "ACCOUNT_UNAVAILABLE", "Chưa kết nối được dịch vụ tài khoản."); }
+  };
+} else if (development) {
   const fixtures = [
     [process.env.DEV_ALICE_TOKEN || "dev-alice-token", "development-alice"],
     [process.env.DEV_BOB_TOKEN || "dev-bob-token", "development-bob"],
@@ -49,7 +59,7 @@ const app = createApp({
   resolveUser,
   cursorSecret:
     process.env.CURSOR_SECRET ||
-    (development ? "local-development-cursor-secret" : undefined),
+    (development && !process.env.ACCOUNT_API_URL ? "local-development-cursor-secret" : undefined),
 });
 const web = fileURLToPath(new URL("../../../front_end/workout/dist/", import.meta.url));
 if (existsSync(web)) app.use(express.static(web));

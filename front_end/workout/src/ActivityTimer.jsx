@@ -1,3 +1,4 @@
+import { confirmAction } from "../../src/nutri-controls";
 import React, {useState,useRef,useEffect} from 'react';
 import {request} from './api.js';
 export function ActivityTimer({item,code,token,meta,disabled,onChange}){
@@ -37,6 +38,6 @@ export function ActivityTimer({item,code,token,meta,disabled,onChange}){
       <button disabled={disabled||state.elapsedMs<1} onClick={finish}>Kết thúc đồng hồ</button>
     </>}
     {error&&<p role="alert">{error}</p>}
-    <button className="quiet" disabled={disabled||busy} onClick={()=>{if(confirm('Bỏ phần đồng hồ chưa xác nhận?')){runAt.current=null;release();const empty={elapsedMs:0,phase:'READY'};current.current=empty;setState(empty);onChange({timerState:undefined});}}}>Bỏ phần đồng hồ đang dở</button>
+    <button className="quiet" disabled={disabled||busy} onClick={async ()=>{if(await confirmAction('Bỏ phần đồng hồ chưa xác nhận?', { action: 'Bỏ phần ghi', danger: true })){runAt.current=null;release();const empty={elapsedMs:0,phase:'READY'};current.current=empty;setState(empty);onChange({timerState:undefined});}}}>Bỏ phần đồng hồ đang dở</button>
   </div>;
 }

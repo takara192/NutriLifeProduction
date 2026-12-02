@@ -277,6 +277,7 @@ def post_returning(monkeypatch, response):
 
 
 def test_expo_sender_reads_tickets_and_skips_foreign_tokens(monkeypatch):
+    monkeypatch.setenv("PUSH_PROVIDER", "expo")
     tickets = {"data": [{"status": "ok"},
                         {"status": "error", "details": {"error": "DeviceNotRegistered"}}]}
     sent = post_returning(monkeypatch, (200, tickets))
@@ -289,6 +290,7 @@ def test_expo_sender_reads_tickets_and_skips_foreign_tokens(monkeypatch):
 
 @pytest.mark.parametrize("response", [(503, {}), (429, {}), httpx.ReadTimeout("slow"), (200, {"oops": 1})])
 def test_expo_sender_reports_temporary_failures(monkeypatch, response):
+    monkeypatch.setenv("PUSH_PROVIDER", "expo")
     post_returning(monkeypatch, response)
     with pytest.raises(push.PushError):
         push.send([TOKEN], "T", "B", {})

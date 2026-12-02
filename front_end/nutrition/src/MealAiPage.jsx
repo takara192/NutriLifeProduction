@@ -1,8 +1,8 @@
+import { DateField, ChoiceField } from "../../src/nutri-controls";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   analyzeMeal, confirmMealDraft, createDiaryMeal, saveMealDraft, searchFoodsForDraft,
 } from './services/mealAnalysisService';
-import './MealAiPage.css';
 
 const formatNumber = (value) => Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 const localDate = () => {
@@ -10,7 +10,9 @@ const localDate = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
-function MealAiPage() {
+function MealAiPage({ embedded = false } = {}) {
+  const Root = embedded ? 'div' : 'main';
+  const foodPath = embedded ? '/nutrition/foods' : '/';
   const fileInput = useRef(null);
   const [image, setImage] = useState(null);
   const [description, setDescription] = useState('');
@@ -171,7 +173,7 @@ function MealAiPage() {
   }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
 
   return (
-    <main className="meal-ai-page">
+    <Root className="meal-ai-page">
       <header className="meal-ai-header">
         <a href="/" className="meal-ai-brand"><span className="meal-ai-logo"><i className="bi bi-leaf-fill" /></span><span>nutri<span>mate</span><small>Ăn lành, sống vui</small></span></a>
         <nav><a href="/">Thực phẩm</a><a href="/meal-ai" className="active">AI nhận diện</a></nav>
@@ -179,7 +181,7 @@ function MealAiPage() {
       </header>
 
       <section className="meal-ai-content">
-        <div className="meal-ai-breadcrumb"><a href="/">Thư viện</a><i className="bi bi-chevron-right" /><span>Nhận diện món ăn</span></div>
+        <div className="meal-ai-breadcrumb"><a href={foodPath}>Thực phẩm</a><i className="bi bi-chevron-right" /><span>Nhận diện món ăn</span></div>
         <div className="meal-ai-title-row">
           <div><div className="meal-ai-eyebrow"><i className="bi bi-stars" /> TRỢ LÝ DINH DƯỠNG</div><h1>Bữa ăn của bạn, <span>được nhận diện.</span></h1><p>Tải ảnh hoặc mô tả món ăn. Xem lại tên món và khẩu phần trước khi đưa vào nhật ký.</p></div>
           <div className="ai-privacy"><i className="bi bi-shield-check" /><span>Ảnh chỉ được gửi để phân tích<br /><strong>và không lưu trên máy chủ.</strong></span></div>
@@ -227,7 +229,7 @@ function MealAiPage() {
                     <div className="draft-item-top"><span className="draft-number">{String(index + 1).padStart(2, '0')}</span><div className="draft-name-input"><label htmlFor={`food-name-${item.id}`}>Món nhận diện</label><input id={`food-name-${item.id}`} value={item.name} maxLength={100} onChange={(event) => { updateItem(item.id, { name: event.target.value, foodId: null, food: null }); setSearches((current) => ({ ...current, [item.id]: event.target.value })); }} /></div><button className="remove-draft-item" type="button" aria-label={`Xóa ${item.name}`} onClick={() => setItems((current) => current.filter((candidate) => candidate.id !== item.id))}><i className="bi bi-x-lg" /></button></div>
                     <div className="draft-item-fields"><label>Khối lượng ước tính<span className="grams-input"><input type="number" min="1" max="10000" step="1" value={item.grams} onChange={(event) => updateItem(item.id, { grams: event.target.value })} /><span>g</span></span></label><span className={`confidence-pill ${item.confidence < 0.65 ? 'confidence-low' : ''}`}><i className="bi bi-stars" /> Tự tin {Math.round(item.confidence * 100)}%</span></div>
                     <div className="catalog-match"><div className="match-label"><i className={`bi ${item.foodId ? 'bi-check-circle-fill' : 'bi-link-45deg'}`} /> {item.foodId ? `Đã khớp: ${item.food?.name}` : 'Đối chiếu với danh mục món'}</div><div className="catalog-search-row"><input aria-label={`Tìm món trong danh mục cho ${item.name}`} value={searches[item.id] ?? item.name} onChange={(event) => setSearches((current) => ({ ...current, [item.id]: event.target.value }))} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); searchFoods(item); } }} placeholder="Tìm món tương ứng..." /><button type="button" onClick={() => searchFoods(item)} disabled={searchLoading[item.id]}>{searchLoading[item.id] ? <span className="mini-spinner" /> : <><i className="bi bi-search" /> Tìm</>}</button></div>
-                      {itemOptions.length > 0 && <select className="food-match-select" aria-label={`Chọn món tương ứng cho ${item.name}`} value={item.foodId ?? ''} onChange={(event) => chooseCatalogFood(item.id, event.target.value)}><option value="">Chọn món trong danh mục</option>{itemOptions.map((food) => <option key={food.id} value={food.id}>{food.name} · {food.category}</option>)}</select>}
+                      {itemOptions.length > 0 && <ChoiceField className="food-match-select" aria-label={`Chọn món tương ứng cho ${item.name}`} value={item.foodId ?? ''} onChange={(event) => chooseCatalogFood(item.id, event.target.value)}><option value="">Chọn món trong danh mục</option>{itemOptions.map((food) => <option key={food.id} value={food.id}>{food.name} · {food.category}</option>)}</ChoiceField>}
                     </div>
                     {item.foodId && item.food && <div className="item-nutrition"><span>{formatNumber(item.food.calories * Number(item.grams) / 100)} <small>kcal</small></span><i /> <span>Đạm {formatNumber(item.food.protein * Number(item.grams) / 100)} g</span><i /> <span>Carb {formatNumber(item.food.carbs * Number(item.grams) / 100)} g</span></div>}
                   </article>;
@@ -236,7 +238,7 @@ function MealAiPage() {
               {items.length === 0 && <div className="no-items"><i className="bi bi-plus-circle" /> Không còn món trong bản nháp. Tải ảnh hoặc nhận diện lại.</div>}
               <button className="add-another-item" type="button" onClick={() => { const id = crypto.randomUUID(); setItems((current) => [...current, { id, name: '', grams: 100, confidence: 0, foodId: null, food: null, alternatives: [] }]); setSearches((current) => ({ ...current, [id]: '' })); }}>+ Thêm món vào bản nháp</button>
               <div className="draft-summary"><div className="draft-summary-heading"><span>TỔNG ƯỚC TÍNH ĐÃ ĐỐI CHIẾU</span><span>{readyCount}/{items.length} món</span></div><div className="summary-nutrients"><div><strong>{formatNumber(totalNutrition.calories)}</strong><small>kcal</small></div><div><strong>{formatNumber(totalNutrition.protein)}<small> g</small></strong><span>Đạm</span></div><div><strong>{formatNumber(totalNutrition.carbs)}<small> g</small></strong><span>Tinh bột</span></div><div><strong>{formatNumber(totalNutrition.fat)}<small> g</small></strong><span>Chất béo</span></div></div></div>
-              {!confirmed && <div className="diary-destination"><label>Ngày ghi<input type="date" value={diaryDate} onChange={(event) => setDiaryDate(event.target.value)} /></label><label>Loại bữa<select value={mealType} onChange={(event) => setMealType(event.target.value)}>{['Bữa sáng', 'Bữa trưa', 'Bữa tối', 'Bữa phụ'].map((type) => <option key={type}>{type}</option>)}</select></label></div>}
+              {!confirmed && <div className="diary-destination"><label>Ngày ghi<DateField required aria-label="Ngày ghi" value={diaryDate} onChange={(event) => setDiaryDate(event.target.value)} /></label><label>Loại bữa<ChoiceField aria-label="Loại bữa" value={mealType} onChange={(event) => setMealType(event.target.value)}>{['Bữa sáng', 'Bữa trưa', 'Bữa tối', 'Bữa phụ'].map((type) => <option key={type}>{type}</option>)}</ChoiceField></label></div>}
               {!confirmed ? <div className="draft-actions"><button className="save-draft-button" type="button" disabled={saving || !items.length} onClick={handleSave}>{saving ? 'Đang lưu…' : 'Lưu chỉnh sửa'}</button><button className="confirm-draft-button" type="button" disabled={saving || !items.length || readyCount !== items.length} onClick={handleConfirm}><i className="bi bi-check2-circle" /> {saving ? 'Đang lưu bữa…' : 'Duyệt và ghi nhật ký'} <i className="bi bi-arrow-right" /></button></div> : <div className="confirmed-banner"><i className="bi bi-check-circle-fill" /><span><strong>Bữa ăn đã được ghi.</strong><small>{diaryDate} · {mealType}</small></span><a href="/diary">Mở nhật ký <i className="bi bi-arrow-up-right" /></a></div>}
               {!confirmed && readyCount !== items.length && <p className="resolve-hint"><i className="bi bi-info-circle" /> Đối chiếu {items.length - readyCount} món còn lại để bật nút duyệt.</p>}
             </>}
@@ -244,7 +246,7 @@ function MealAiPage() {
         </div>
         <footer className="meal-ai-footer"><span>© 2026 NutriMate</span><span>AI hỗ trợ ước tính, bạn là người xác nhận dữ liệu cuối cùng.</span><a href="/">Quay lại danh mục <i className="bi bi-arrow-up-right" /></a></footer>
       </section>
-    </main>
+    </Root>
   );
 }
 
