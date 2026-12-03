@@ -519,3 +519,30 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 - Người dùng yêu cầu component tự thiết kế cho Android native và WebView, bỏ qua chạy test lượt này. Overlay Kotlin dùng cho nhật ký vận động, camera, đồng hồ, Health Connect và tùy chọn thông báo. Lịch ngày, giờ 24 giờ, danh sách lựa chọn và phản hồi thao tác dùng cùng màu và kiểu nút của NutriMate.
 - React dùng overlay chung cho xác nhận, biểu mẫu chọn món, lịch ngày, giờ và danh sách. Áp dụng cho tài khoản, lịch nhắc, dinh dưỡng, thực đơn, công thức, mua sắm và vận động. Nút Quay lại trong WebView đóng lớp đang mở trước khi điều hướng. Khi rời hoặc tải lại trang Vận động, bản nháp vẫn dùng cơ chế lưu cục bộ của tính năng.
 - Quyền camera, thông báo và Health Connect tiếp tục đi qua luồng cấp quyền của Android. TypeScript và build Vite đạt. Android biên dịch Core/Full debug và đóng gói Full Debug APK dùng backend cục bộ qua USB. Không chạy test trên máy thật, emulator hoặc trình duyệt trong lượt này.
+
+
+## 2026-12-02 — Lấy và chạy lại main cd800a8 trên Windows
+
+- Theo yêu cầu cập nhật main mới: giữ sửa local trước đó bằng `git stash push --include-untracked` (nhãn `Local routing fixes preserved before main cd800a8 update`), fetch và fast-forward main đến `cd800a8deb913a2b5d17c13346ad4c5460e04d57`. Không áp lại stash lên mã mới và không push.
+- `pnpm install --frozen-lockfile` đạt bằng Node 24.22.3/pnpm 12.23.0. Cài requirements Python A, bổ sung google-auth 2.63.1 theo main. Cấu hình local giữ MySQL cổng 3308 và các secret cũ; bổ sung CURSOR_SECRET ổn định, không ghi giá trị vào Git.
+- Sao lưu SQLite A/D bằng SQLite backup và MySQL NutriMateDev bằng mysqldump vào `back_end/data/backups/20261202-225421/` trước khi cập nhật schema. `pnpm build` đạt cho Web/backend; migration batch 2 áp dụng một migration mới (005), giữ dữ liệu cũ.
+- Dừng các tiến trình NutriMate cũ sau khi kiểm tra cổng/command line. Chạy nền launcher `scripts/dev-product.mjs` với NUTRIMATE_PYTHON trỏ Python 3.11 hiện có; Web 5173 và API 8000/3000/5000/3002. Log trong `back_end/data/product-main*.log`.
+- `NUTRIMATE_SMOKE_URL=http://localhost:5173 node scripts/product-smoke.mjs` đạt cả 3 nhóm: cookie/Bearer dùng chung và bảo vệ guest; quy đổi khẩu phần, thực đơn → bữa và xác nhận đồng thời không trùng; workout → báo cáo/dẫn chứng, phân quyền và thu hồi phiên. Script tạo hai tài khoản và dữ liệu kiểm thử riêng trong DB dev, không dùng tài khoản người dùng.
+- HTTP localhost và 127.0.0.1:5173 đều trả 200. Trình duyệt tích hợp không tải ổn định qua localhost trong lần mở đầu; đã mở thành công `http://127.0.0.1:5173/` và thấy giao diện Hôm nay với điều hướng thống nhất, trạng thái khách. Giữ tab và các dịch vụ chạy nền.
+- Không sửa mã triển khai của main trong lượt này; chỉ thêm nhật ký kiểm chứng. Chưa chạy lại toàn bộ unit/SQL suite, Android, Google OAuth thật, FCM hoặc dịch vụ AI thật.
+
+
+## 2026-12-02 — Đưa luồng từ nhánh phần A vào giao diện tích hợp
+
+- Người dùng yêu cầu đọc nhánh của họ rồi cập nhật, thay hướng đối chiếu PDF ban đầu. Đã fetch `feat/hoang-nutrimate-module-a` tại `02c4d0d`, đọc App/Workspace/goals-ui/reminder-ui/schedule-ui/inbox-ui và Google; đối chiếu backend với main. Tạo nhánh local `feat/hoang-complete-module-a` từ main cd800a8, giữ nhật ký local trước đó.
+- Chuyển các luồng của nhánh A sang React trong `front_end/src/account-a/`: Google và liên kết, nháp AI có revision/hỏi bổ sung/lưu-mở lại/xác nhận, lịch nhiều ngày và một lần, hộp thư phân trang. Bổ sung hướng dẫn thiết lập hồ sơ, xác nhận mật khẩu 10 ký tự, thiết bị có thời gian hoạt động, số chưa đọc và liên kết thông báo qua đăng nhập. Các màn Expo gốc và backend A/FCM không bị ghi đè.
+- Sửa proxy Vite/Caddy còn thiếu `/api/setup-drafts`; tài khoản ở Vite cần `changeOrigin:false` để Google nhận đúng hostname trình duyệt. Lần smoke đầu phát hiện Google 400 do Host bị đổi, đã sửa và chạy lại đạt. Lượt thử ngay lúc Vite restart gặp ECONNREFUSED; chạy lại sau khi server ready đạt.
+- Trình duyệt phát hiện ISO last_seen bị hiểu là epoch, gây Invalid time value khi mở hồ sơ; đã sửa formatter chấp nhận cả hai kiểu và thêm ca hồi quy. Đã kiểm tra lại hồ sơ và danh sách phiên tải được.
+- Backend A: 190 passed, 1 skipped trong 261.15 giây. Frontend A: 6 passed. Smoke qua Web tích hợp đạt A1/A2/A3 và bắt đầu Google; ca opt-in Ollama thật trả đúng lịch hai ngày 19:30. Các tài khoản/dữ liệu kiểm thử riêng được giữ trên DB dev, không dùng thông tin tài khoản thật.
+- Thử UI bằng tài khoản giả: lưu hồ sơ → mục tiêu → AI Ollama → lưu nháp → xác nhận tương lai → xem lịch → bỏ một lần → khôi phục; đăng xuất cuối lượt. Google thật/SMTP/push thiết bị chưa kiểm; điều kiện hoàn thành B/C/D vẫn cần adapter nguồn như tài liệu phần A. Chi tiết bàn giao và lệnh kiểm tra ở ACCEPTANCE_A.md.
+
+
+## 2026-12-03 — Điều chỉnh giao diện A theo main
+
+- Theo yêu cầu giữ giao diện main: giữ khung điều hướng và bố cục hồ sơ gốc; đặt Google vào thẻ tài khoản/biểu mẫu đăng nhập thay vì thẻ riêng. Khôi phục tiêu đề và phần thiết lập lịch thu gọn của trang mục tiêu như main; các luồng nháp AI và nhập tay bổ sung bên trong vùng phù hợp. Trang thông báo giữ tiêu đề và hai thẻ hộp thư/lịch nhắc, bổ sung thao tác xem lịch và ngoại lệ.
+- TypeScript typecheck và build Web đạt; 6 test hồi quy frontend A đạt. Quan sát trực tiếp trang hồ sơ và trang mục tiêu, mở được phần trợ lý trong mục thu gọn. Chưa đăng nhập Google thật hoặc chạy lại toàn bộ backend trong lượt điều chỉnh bố cục.

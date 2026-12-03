@@ -1,18 +1,20 @@
 import { DateField, ChoiceField } from "./nutri-controls";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { dateInVietnam, productRequest } from "./product-api";
 import type { Account } from "./product-api";
 import { Icon } from "./today";
+import { GoogleAccount } from "./account-a/google-account";
+import { sessionWhen } from "./account-a/models";
 
 type Profile = { name: string | null; birth_date: string | null; height_cm: number | null; weight_kg: number | null; activity_level: string | null; dietary_preferences: string[]; allergies: string[] };
 const emptyProfile: Profile = { name: null, birth_date: null, height_cm: null, weight_kg: null, activity_level: null, dietary_preferences: [], allergies: [] };
 type LoginMode = "login" | "register" | "request" | "reset";
-type DeviceSession = { id: string; device: string; current: boolean };
+type DeviceSession = { id: string; device: string; current: boolean; last_seen?: string | number };
 
 export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCode = "", onResetComplete, passwordResetDone }: {
-  account: Account | null; onAccount: (account: Account | null) => void; onSignedIn: () => void; returnTo: string | null;
+  account: Account | null; onAccount: (account: Account | null) => void; onSignedIn: (needsProfile?: boolean) => void; returnTo: string | null;
   resetCode?: string; onResetComplete: () => void; passwordResetDone?: boolean;
 }) {
   const [profile, setProfile] = useState<Profile>(emptyProfile);
@@ -26,6 +28,10 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
   const [failure, setFailure] = useState("");
   const [devices, setDevices] = useState<DeviceSession[]>([]);
   const [nextPassword, setNextPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [nextConfirmation, setNextConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const running = useRef(false);
 
   useEffect(() => {
     if (!account) return;
@@ -40,10 +46,11 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
   }, [account]);
 
   async function action(work: () => Promise<void>) {
-    setBusy(true); setFailure(""); setMessage("");
+    if (running.current) return;
+    running.current = true; setBusy(true); setFailure(""); setMessage("");
     try { await work(); }
     catch (error) { setFailure(error instanceof Error ? error.message : "Yêu cầu chưa hoàn tất."); }
-    finally { setBusy(false); }
+    finally { running.current = false; setBusy(false); }
   }
 
   function login(event: FormEvent<HTMLFormElement>) {
@@ -54,6 +61,7 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
         setMode("reset"); setMessage("Nếu email thuộc một tài khoản, mã đặt lại sẽ được gửi tới email đó.");
         return;
       }
+      if ((mode === "register" || mode === "reset") && password !== confirmation) throw new Error("Hai mật khẩu phải giống nhau.");
       if (mode === "reset") {
         await productRequest("/api/auth/password/reset/confirm", { method: "POST", body: JSON.stringify({ token: code, new_password: password }) });
         onAccount(null); onResetComplete();
@@ -63,7 +71,8 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
       const result = await productRequest<Account>(`/api/auth/${mode}`, { method: "POST", body: JSON.stringify({ email, password, client: "web", device: "NutriMate" }) });
       setPassword("");
       if (mode === "register") { setMode("login"); setMessage("Đã tiếp nhận đăng ký. Bạn có thể đăng nhập."); return; }
-      onAccount(result); onSignedIn();
+      const details = await productRequest<Profile>("/api/profile");
+      onAccount(result); onSignedIn(!Object.values(details).some(value => Array.isArray(value) ? value.length > 0 : value !== null));
     });
   }
 
@@ -73,13 +82,14 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
     {failure && <p className="nm-feedback nm-feedback-error" role="alert">{failure}</p>}
     {message && <p className="nm-feedback" role="status">{message}</p>}
     {account ? <>
+      {profileReady && !profile.name && !profile.height_cm && !profile.weight_kg && <p className="nm-feedback">Bước 1: lưu hồ sơ bên dưới. Bước 2: đặt mục tiêu và lịch tập.</p>}
       <div className="nm-account-grid">
         <form className="nm-card nm-form" onSubmit={(event) => {
           event.preventDefault(); void action(async () => {
             const clean = (lines: string[]) => lines.map((value) => value.trim()).filter(Boolean);
             const result = await productRequest<Profile>("/api/profile", { method: "PUT", body: JSON.stringify({ ...profile,
               dietary_preferences: clean(profile.dietary_preferences), allergies: clean(profile.allergies) }) });
-            setProfile(result); setMessage("Đã lưu hồ sơ.");
+            setProfile(result); setMessage("Đã lưu hồ sơ. Bạn có thể tiếp tục đặt mục tiêu và lịch tập.");
           });
         }}>
           <h2>Thông tin cá nhân</h2>
@@ -90,35 +100,43 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
           <label>Sở thích ăn uống (mỗi mục một dòng)<textarea rows={2} value={profile.dietary_preferences.join("\n")} onChange={(event) => setProfile({ ...profile, dietary_preferences: event.target.value.split("\n") })} /></label>
           <label>Thành phần dị ứng (mỗi mục một dòng)<textarea rows={2} value={profile.allergies.join("\n")} onChange={(event) => setProfile({ ...profile, allergies: event.target.value.split("\n") })} /></label>
           <button className="nm-button nm-button-primary" disabled={busy || !profileReady}>Lưu hồ sơ</button>
+          <Link className="nm-button nm-button-secondary" to="/goals">Tiếp tục: mục tiêu và lịch tập</Link>
         </form>
         <div className="nm-card nm-form">
-          <h2>Tài khoản</h2><Link to="/goals" className="nm-setting"><Icon name="bullseye" /> Mục tiêu dinh dưỡng <Icon name="chevron-right" /></Link>
+          <h2>Tài khoản</h2><GoogleAccount account={account} /><Link to="/goals" className="nm-setting"><Icon name="bullseye" /> Mục tiêu dinh dưỡng <Icon name="chevron-right" /></Link>
           <Link to="/notifications" className="nm-setting"><Icon name="bell" /> Thông báo và lịch nhắc <Icon name="chevron-right" /></Link>
           <button type="button" className="nm-button nm-button-secondary" disabled={busy} onClick={() => void action(async () => {
             await productRequest("/api/auth/logout", { method: "POST" });
             sessionStorage.removeItem("nutrilife.pending-food"); onAccount(null); setProfile(emptyProfile); setProfileReady(false);
           })}><Icon name="box-arrow-right" /> Đăng xuất</button>
-          <h2>Thiết bị đăng nhập</h2>
-          <ul className="nm-clean-list">{devices.map((session) => <li key={session.id}><div><strong>{session.device}</strong>{session.current && <small>Phiên hiện tại</small>}</div>{!session.current && <button className="nm-text-button" type="button" disabled={busy} onClick={() => void action(async () => {
+          <h2>Thiết bị đăng nhập</h2><button type="button" className="nm-text-button" disabled={busy} onClick={() => void action(async () => setDevices(await productRequest<DeviceSession[]>("/api/auth/sessions")))}>Làm mới thiết bị</button>
+          <ul className="nm-clean-list">{devices.map((session) => <li key={session.id}><div><strong>{session.device}</strong>{session.current && <small>Phiên hiện tại</small>}{session.last_seen && <small>Hoạt động: {sessionWhen(session.last_seen)}</small>}</div>{!session.current && <button className="nm-text-button" type="button" disabled={busy} onClick={() => void action(async () => {
             await productRequest(`/api/auth/sessions/${encodeURIComponent(session.id)}`, { method: "DELETE" });
             setDevices((value) => value.filter((item) => item.id !== session.id));
           })}>Thu hồi phiên</button>}</li>)}</ul>
           <details><summary>Đổi mật khẩu</summary>
             <form className="nm-form nm-form-inset" onSubmit={(event) => { event.preventDefault(); void action(async () => {
+              if (nextPassword !== nextConfirmation) throw new Error("Hai mật khẩu mới phải giống nhau.");
               await productRequest("/api/auth/password/change", { method: "POST", body: JSON.stringify({ current_password: password, new_password: nextPassword }) });
-              setPassword(""); setNextPassword(""); setDevices((sessions) => sessions.filter(({ current }) => current)); setMessage("Đã đổi mật khẩu và thu hồi các phiên khác.");
+              setPassword(""); setNextPassword(""); setNextConfirmation(""); setDevices((sessions) => sessions.filter(({ current }) => current)); setMessage("Đã đổi mật khẩu và thu hồi các phiên khác.");
             }); }}>
-              <label>Mật khẩu hiện tại<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-              <label>Mật khẩu mới<input type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={nextPassword} onChange={(event) => setNextPassword(event.target.value)} /></label>
+              <label>Mật khẩu hiện tại<input type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+              <label>Mật khẩu mới<input type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={10} maxLength={128} required value={nextPassword} onChange={(event) => setNextPassword(event.target.value)} /></label>
+              <label>Nhập lại mật khẩu mới<input type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={10} maxLength={128} required value={nextConfirmation} onChange={event => setNextConfirmation(event.target.value)} /></label>
+              <button type="button" aria-pressed={showPassword} className="nm-text-button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button>
               <button className="nm-button nm-button-secondary" disabled={busy}>Lưu mật khẩu mới</button>
             </form>
           </details>
         </div>
       </div>
     </> : <form className="nm-card nm-form nm-sign-in" onSubmit={login}>
+      {(mode === "login" || mode === "register") && <GoogleAccount account={null} />}
       {mode !== "reset" && <label>Email<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>}
       {mode === "reset" && <label>Mã đặt lại<input required minLength={20} autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} /></label>}
-      {mode !== "request" && <label>{mode === "reset" ? "Mật khẩu mới" : "Mật khẩu"}<input required type="password" minLength={8} maxLength={128} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
+      {mode !== "request" && <label>{mode === "reset" ? "Mật khẩu mới" : "Mật khẩu"}<input required type={showPassword ? "text" : "password"} minLength={10} maxLength={128} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
+      {(mode === "register" || mode === "reset") && <label>Nhập lại mật khẩu<input required type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={10} maxLength={128} value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>}
+      {mode !== "request" && <button type="button" aria-pressed={showPassword} className="nm-text-button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button>}
+      {mode !== "login" && mode !== "request" && <small>Mật khẩu dùng ít nhất 10 ký tự.</small>}
       <button className="nm-button nm-button-primary" disabled={busy}>{busy ? "Đang xử lý…" : labels[mode]}</button>
       {mode === "login" ? <div className="nm-text-actions"><button type="button" onClick={() => setMode("register")}>Tạo tài khoản</button><button type="button" onClick={() => setMode("request")}>Quên mật khẩu?</button></div> : <button className="nm-text-button" type="button" onClick={() => setMode("login")}>Quay về đăng nhập</button>}
       {returnTo && <Link to="/">Quay về Hôm nay</Link>}

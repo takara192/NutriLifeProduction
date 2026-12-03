@@ -1,77 +1,67 @@
-# Bàn giao phần A — NutriMate
+# Bàn giao phần A trên bản NutriMate tích hợp
 
-Phạm vi theo tài liệu thiết kế: A1 tài khoản và phiên, A2 hồ sơ và mục tiêu với trợ lý AI, A3 lịch nhắc và thông báo. Mã nguồn B/C/D không nằm trong bản bàn giao này.
+## Nguồn cập nhật
 
-## Các luồng đã triển khai
+Theo yêu cầu của chủ phần A, mã nguồn được đọc từ `origin/feat/hoang-nutrimate-module-a`, commit `02c4d0d`. Luồng từ nhánh này được chuyển sang giao diện React thống nhất trên nền main `cd800a8`, tại nhánh local `feat/hoang-complete-module-a`.
 
-| Phần | Chức năng | Bằng chứng |
-|---|---|---|
-| A1 | Đăng ký email chuẩn hóa; đăng nhập web bằng cookie HttpOnly và mobile bằng Bearer | `back_end/tests/test_a1.py`, `back_end/tests/test_me.py` |
-| A1 | Đăng xuất, xem/thu hồi phiên; đổi mật khẩu thu hồi thiết bị khác | `back_end/tests/test_a1.py` |
-| A1 | Mã khôi phục có hạn, dùng một lần; cập nhật mật khẩu và thu hồi phiên trong giao dịch | `back_end/tests/test_a1.py` |
-| A2 | Hồ sơ, mức vận động, sở thích, dị ứng; kiểm tra ngày sinh | `back_end/tests/test_a1.py`, `back_end/tests/test_completion_a.py` |
-| A2 | Trích yêu cầu tiếng Việt, hỏi làm rõ, dự phòng nhập tay | `back_end/tests/test_goal_ai.py`, `back_end/tests/test_completion_a.py` |
-| A2 | Nháp có thể mở lại, sửa có revision, hết hạn, xác nhận có thể gửi lại an toàn | `back_end/tests/test_completion_a.py` |
-| A2 | Mục tiêu theo ngày, lịch sử và lịch tương lai; giao dịch xác nhận nguyên tử | `back_end/tests/test_goals.py`, `back_end/tests/test_goal_ai.py`, `back_end/tests/test_completion_a.py` |
-| A3 | Ba loại lịch, bật/tắt/sửa/xóa, lịch sắp tới, dời/bỏ/khôi phục một lần nhắc | `back_end/tests/test_reminders.py`, `back_end/tests/test_reminder_exceptions.py`, `back_end/tests/test_rule_exceptions.py` |
-| A3 | Worker theo UTC+7, chống trùng hộp thư, kiểm tra hoàn thành và thử lại khi lỗi | `back_end/tests/test_dispatch.py`, `back_end/tests/test_scheduler_loop.py` |
-| A3 | Outbox từng thiết bị, lease khôi phục, thử lại ticket lỗi, xóa token không hợp lệ | `back_end/tests/test_dispatch.py`, `back_end/tests/test_completion_a.py` |
-| A3 | Hộp thư phân trang/lọc/đọc; liên kết qua đăng nhập; push native | `back_end/tests/test_reminders.py`, `front_end/notification-links.test.mjs` |
+| Mã trên nhánh của A | Vị trí trên giao diện tích hợp |
+| --- | --- |
+| App.js, google-ui.js, google-login.js, google-links.js | src/account-page.tsx, src/account-a/google-account.tsx |
+| Workspace.js, profile-ui.js | src/account-page.tsx (hồ sơ, bước thiết lập đầu tiên) |
+| goals-ui.js | src/account-a/goals-page.tsx (nháp có revision, hỏi bổ sung, lưu/mở lại, xác nhận) |
+| reminder-ui.js, schedule-ui.js | src/account-a/notifications-page.tsx, models.ts |
+| inbox-ui.js, notification-links.js | notifications-page.tsx và liên kết thông báo trong src/main.tsx |
 
-## Chạy trên Windows
+Các đường dẫn `src/` ở bảng trên tính từ `front_end/`. Mã Expo gốc tiếp tục nằm trong `front_end/account/`; API nằm trong `back_end/account/`. Các bổ sung FCM và định danh dùng chung từ main được giữ nguyên.
 
-Trong thư mục gốc dự án:
+## Chức năng hiện có
 
-```powershell
-py -3.11 -m pip install -r back_end/requirements.txt -r back_end/requirements-dev.txt
-```
+- A1: đăng ký, đăng nhập, xác nhận mật khẩu mới và hiển thị/ẩn mật khẩu; Google và liên kết Google theo email đã đăng nhập; hồ sơ; danh sách thiết bị cùng thời điểm hoạt động; thu hồi phiên; đổi, yêu cầu đặt lại và xác nhận đặt lại mật khẩu; đăng xuất. Mật khẩu mới tối thiểu 10 ký tự như schema trên nhánh A.
+- A2: lựa chọn AI hoặc nhập tay, hiển thị bộ xử lý đang dùng, hỏi bổ sung, xem/sửa lịch và ngày hiệu lực; lưu nháp trên máy chủ, mở lại với revision mới; giữ revision xác nhận để thử lại sau lỗi mạng; xem mục tiêu hiện hành, tương lai và lịch sử. Bản nháp không thay đổi mục tiêu/lịch hoạt động trước khi xác nhận.
+- A3: ba loại nhắc, chọn nhiều ngày/giờ, ngày bắt đầu/kết thúc; giữ nguyên cron nâng cao khi sửa, bật/tắt/xóa; xem lịch thực tế bảy ngày; đề xuất đổi lịch bằng AI hoặc chọn thủ công; bỏ/dời một lần và khôi phục; hộp thư có bộ lọc, phân trang, đánh dấu đọc khi mở, liên kết tới chức năng tương ứng và số chưa đọc cập nhật định kỳ.
 
-Build web:
+## Chạy và kiểm tra
+
+Dùng cách cài đặt/dịch vụ ở [PRODUCT_RELEASE.md](PRODUCT_RELEASE.md). Từ root:
 
 ```powershell
-cd front_end
-npm.cmd ci
-npm.cmd run build:web
-cd ..
-.\start.cmd
+pnpm dev:product
 ```
 
-Mở `http://localhost:8000`; Swagger tại `http://localhost:8000/docs`. SQLite được tạo và nâng cấp khi khởi động. Nếu dùng SQL Server, chạy migrations 001–011 theo thứ tự trước khi bật server mới. Migration 010 đã được viết nhưng cần kiểm tra thêm trên SQL Server thực tế; kiểm thử tự động hiện chạy SQLite.
+Mở `http://127.0.0.1:5173/account`. Google giữ callback đã đăng ký trong `back_end/account/.env`; giao diện tự chuyển sang hostname loopback tương ứng trước khi bắt đầu đăng nhập nếu cần. Proxy tài khoản giữ Host của trình duyệt. Google không tự gộp tài khoản chỉ vì email trùng.
 
-## Cấu hình dịch vụ
+Các API nháp `/api/setup-drafts` được chuyển tới A trong cả Vite và cấu hình Caddy. Các luồng khác tiếp tục dùng API hiện có; không có migration mới trong lượt chuyển giao diện này.
 
-Sao chép `back_end/.env.example` thành `back_end/.env` nếu chưa có. Giữ `.env` riêng, không đưa khóa vào frontend.
-
-- Gemini: `GEMINI_API_KEY`, `GEMINI_MODEL`. Không có khóa hoặc dịch vụ lỗi thì dùng nhập thủ công. Test tự động dùng kết quả AI giả lập; đánh giá với dịch vụ thật bằng `py -3.11 back_end/tests/ai_eval.py` khi đã cấu hình.
-
-Trong lần chạy thử ngày 30/11/2026, Gemini trả HTTP 429 `RESOURCE_EXHAUSTED` do vượt hạn mức miễn phí. Cần hạn mức khả dụng để nghiệm thu AI trực tiếp; ứng dụng chuyển sang nhập thủ công khi gặp lỗi này.
-
-Phương án hiện tại: `AI_PROVIDER=ollama`, `OLLAMA_MODEL=qwen3:0.6b`. Ollama CLI 0.40.19 được cài tại `D:\Apps\Ollama`, dữ liệu mô hình tại `D:\Ollama\models`; không cần API key. `start.cmd` tự kiểm tra và khởi động dịch vụ nền. Đây là mô hình Generative AI thực sự, chạy CPU. Adapter chuẩn hóa cách viết thứ/giờ trước khi gửi, yêu cầu JSON theo schema, kiểm tra các trường thiếu và từ chối dữ liệu không hợp lệ. Không chuyển sang bộ quy tắc để thay thế kết quả mô hình. Bộ quy tắc vẫn có thể chọn riêng bằng `AI_PROVIDER=local` và được ghi rõ không phải LLM.
-
-Kiểm tra thực tế Ollama: hỏi bổ sung giờ, cập nhật câu trả lời, xác nhận lịch và đề xuất dời buổi đã chạy với mô hình thật trong cơ sở dữ liệu tạm; báo cáo ở `back_end/data/ollama-verification.json`. Lượt cuối mất khoảng 2,8 giây cho nháp đầu, 2,9 giây cho câu trả lời bổ sung và 4 giây cho đề xuất đổi lịch. Bộ 15 câu hồi quy có 95% trường khớp nhãn, lưu ở `back_end/data/ai-eval-results.json`. Bộ này nhỏ và có cách diễn đạt tương tự ví dụ trong prompt, không phải phép đo độ chính xác tổng quát. Các lỗi còn thấy: thiếu ngày ở một số câu liệt kê/khoảng ngày, và hiểu sai số buổi trong câu có chỉ dẫn gây nhiễu. Người dùng phải xem lại bản nháp; kiểm tra số buổi/ngày/giờ và xác nhận vẫn áp dụng trước khi ghi dữ liệu thật.
-
-Kiểm thử tự động phần kết nối, cấu hình, chuẩn hóa đầu vào và phiên bản bản nháp: 41 ca đạt, 1 ca đánh giá Gemini thật bỏ qua. Các unit test Ollama dùng phản hồi giả lập; hai script đánh giá nêu trên mới gọi mô hình thật. Export Web và Android đã thành công với thời gian chờ phù hợp cho chạy mô hình trên CPU.
-
-- Email: `PUBLIC_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD`. Môi trường thử có thể bật `DEBUG_RESET_TOKENS=1` để lấy mã từ console. Không bật chế độ này khi triển khai thật.
-- Push: native build Expo có push credentials và `EXPO_PUBLIC_EAS_PROJECT_ID`; người dùng bật nhận thông báo trong Lịch nhắc. `PUSH_PROVIDER=none` chạy riêng hộp thư. `EXPO_ACCESS_TOKEN` dùng khi dự án yêu cầu.
-- Triển khai: `JWT_SECRET` cố định ít nhất 32 byte, HTTPS, `COOKIE_SECURE=1`. Nếu dùng scheduler độc lập thì đặt `SCHEDULER_INTERVAL_SECONDS=0` cho web và chạy `py -3.11 -m nutrimate.scheduler` mỗi phút từ thư mục `back_end/`.
-
-## Kịch bản trình diễn
-
-1. Tạo tài khoản; đăng nhập hai thiết bị. Từ thiết bị thứ nhất thu hồi thiết bị thứ hai; truy vấn tiếp theo trên thiết bị thứ hai phải yêu cầu đăng nhập lại.
-2. Hoàn tất hồ sơ. Nhập “Tập hai buổi thứ Ba, thứ Năm, rảnh sau 19 giờ”; AI phải hỏi giờ nhắc. Bổ sung “19 giờ 30 cả hai ngày, bắt đầu tuần sau”.
-3. Nhập mục tiêu dinh dưỡng, kiểm tra ngày hiệu lực và lịch; xác nhận. Mở lịch sử và lịch sắp tới để đối chiếu. Lịch trước ngày hiệu lực phải giữ nguyên.
-4. Chọn một lần nhắc, đổi ngày/giờ, xem trước và xác nhận. Khôi phục lịch gốc qua danh sách ngoại lệ. Các tuần khác không bị dời.
-5. Đặt nhắc đến hạn, chạy scheduler hai lần: chỉ có một mục hộp thư. Mở trên web và app để kiểm tra trạng thái đã đọc. Với push lỗi tạm thời, lần chạy sau thử lại trong cửa sổ 5 phút.
-6. Cắt kết nối AI để trình diễn đường nhập tay; khôi phục mật khẩu bằng SMTP hoặc mã debug trong môi trường thử.
-
-## Kiểm tra lại
+Kiểm thử backend A từ `back_end/account/`:
 
 ```powershell
-py -3.11 -m pytest back_end/tests -q --junitxml=back_end/data/test-results-a.xml
-node --test front_end/notification-links.test.mjs
+py -3.11 -m pytest -q
 ```
 
-Đã kiểm tra trực tiếp giao diện web với dữ liệu thử riêng: đăng nhập, wizard hồ sơ, mục tiêu thủ công kèm lịch tập, xem lịch, dời một lần nhắc và hiển thị ngày mới. Chưa kiểm tra trên điện thoại vật lý, máy chủ SMTP, push Expo thật hoặc SQL Server. Liên kết notification mở hộp thư của A; mở nhật ký/thực đơn/buổi tập cần màn hình của B/C/D khi tích hợp.
+Kiểm thử giao diện và API A từ root, dùng Node 24/pnpm 12 theo repository:
 
-Kết quả ngày 30/11/2026: lượt kiểm thử toàn bộ đạt 136 ca, bỏ qua 2 ca; lượt kiểm thử các thay đổi scheduler/ngoại lệ đạt 54 ca; sau khi thêm ba ca cuối, nhóm `test_completion_a.py` đạt 12/12 (gồm xác nhận đồng thời, sửa PATCH và chống dời trùng giờ). Bốn kiểm thử liên kết frontend đạt. Export web và Android đều thành công; Android export tạo bundle Hermes, chưa phải APK đã ký. Báo cáo JUnit lưu trong `back_end/data/test-results-a.xml` và `back_end/data/completion-results-a.xml`.
+```powershell
+pnpm --filter @nutrimate/web test:account
+node scripts/account-a-smoke.mjs
+```
+
+Smoke tạo tài khoản/dữ liệu giả riêng trên DB dev local. Chỉ dùng địa chỉ loopback. Để kiểm một câu lịch bằng mô hình Generative AI thật đang cấu hình:
+
+```powershell
+$env:NUTRIMATE_REAL_AI="1"
+node scripts/account-a-smoke.mjs
+```
+
+Không dùng script ghi dữ liệu này trên DB production. Giá trị thử chỉ phục vụ kiểm tra phần mềm.
+
+## Bằng chứng đã chạy ngày 02/12/2026
+
+- Backend A: 190 đạt, 1 ca gọi Gemini thật bỏ qua.
+- Frontend A: 6 đạt, gồm cron nhiều ngày/tên thứ, bảo toàn lịch nâng cao, kiểm số buổi/giờ, giữ khóa lần nhắc gốc sau khi dời và đọc timestamp phiên ISO/epoch.
+- Smoke qua Web chung: hồ sơ, nháp, mở lại, revision cũ bị từ chối, xác nhận gửi lại không trùng; lịch nhiều ngày, dời và khôi phục, bật/tắt, hộp thư; bắt đầu Google đúng hostname; thu hồi thiết bị và đăng xuất đạt.
+- Ollama `qwen3:0.6b` thật: câu có thứ Ba/thứ Năm 19:30 cho đúng số buổi/ngày/giờ trong một bản nháp có thể sửa. Đây là ca kiểm tra cụ thể, không phải đánh giá độ chính xác tổng quát.
+- Trình duyệt: đăng nhập tài khoản giả, lưu hồ sơ, tạo nháp bằng Ollama, lưu nháp rồi xác nhận với ngày hiệu lực tuần sau; lịch nhiều thứ xuất hiện; bỏ một lần và khôi phục thành công. Đã xem bố cục lịch ở kích thước cửa sổ hiện tại và đăng xuất tài khoản thử.
+
+## Giới hạn kiểm chứng
+
+Google mới kiểm tra bắt đầu luồng và các unit test hiện có, chưa hoàn tất xác minh tài khoản Google thật trong lượt này. SMTP, FCM/Expo push tới thiết bị thật, camera và SQL Server cần môi trường tương ứng. Việc xét hoàn thành bữa/buổi tập/thực đơn trước khi gửi vẫn dùng các hook điều kiện trong `back_end/account/nutrimate/conditions.py`; nguồn đọc thực tế của B/C/D cần được nối theo hợp đồng đã có trước khi nghiệm thu điều kiện liên module. Mã mobile/Expo gốc và backend A được giữ nguyên trong lượt cập nhật này.
