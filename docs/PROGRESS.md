@@ -573,3 +573,31 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 ## 2026-12-03 — Chuẩn bị nhánh C1–C3 để chia sẻ
 
 - Chọn `feat/c1-c3-test-workflow` từ snapshot local `8e067a6` theo yêu cầu đưa phiên bản hiện tại lên một nhánh riêng. Xác minh tên nhánh chưa có tại `origin`; cấu hình và thông tin đăng nhập QA local nằm trong Git ignore. Chạy lại `pnpm typecheck`, `pnpm --filter @nutrimate/web build` và `pnpm test` (26/26), đều đạt.
+
+## 2026-12-03 — Chạy dev backend với Node 22
+
+- Thêm `--experimental-strip-types` vào script `back_end` `dev` để Node 22.17 nạp được entrypoint TypeScript khi chạy `npm run dev`. Lệnh khởi động thành công và API báo lắng nghe tại `127.0.0.1:3000`. Chỉ kiểm tra khởi động, không chạy test suite.
+
+## 2026-12-03 — Khởi động API tài khoản local
+
+- Web tích hợp proxy `/api/auth/*` tới A ở cổng 8000; API A chưa chạy nên thao tác đăng ký trên web trả lỗi kết nối chung. Tạo `back_end/account/.venv` bằng Python 3.11, cài `requirements.txt` và khởi động Uvicorn tại `127.0.0.1:8000`.
+- `GET /openapi.json` qua API A trả 200; gửi dữ liệu không hợp lệ qua proxy Vite trả 422 cùng lỗi email/mật khẩu mong đợi. Không tạo tài khoản thử. API A được để chạy cho phiên local hiện tại.
+
+## 2026-12-03 — Khởi chạy các backend tích hợp local
+
+- Bật A ở cổng 8000, C ở 3000 với reader tài khoản dùng chung, D ở 3002 và B ở 5000. Health API lần lượt trả 200; readiness C trả 503 do MySQL chưa sẵn sàng.
+- Docker Compose tạo container/volume MySQL local nhưng không start được: daemon báo lỗi I/O khi mount rootfs; Docker Desktop sau đó bị kẹt ở trạng thái `starting`. Không chạy migration hoặc seed C/B. Các backend health endpoint vẫn chạy, nhưng luồng cần MySQL chưa sẵn sàng.
+
+## 2026-12-03 — Khôi phục MySQL và backend tích hợp
+
+- Sau khi dung lượng ổ C được giải phóng, khởi động lại distro WSL của Docker Desktop; MySQL 8.4 báo `Healthy`. Tạo `NutriMateDev`/`NutriMateTest`, áp 5 migration C, ba schema SQL B (foods, servings, phân tích ảnh, nhật ký) và seed món dùng chung; MySQL trả 12 món và 24 khẩu phần.
+- Khởi động lại launcher tích hợp A/B/C/D và web. A, C readiness/MySQL, B, D và web đều trả HTTP 200. Chưa tạo tài khoản hay món thử trong dữ liệu người dùng.
+## 2026-12-03 — Sửa lỗi mã hóa tiếng Việt trong danh mục món ăn
+
+- Khôi phục tên, nhóm dinh dưỡng và khẩu phần của 12 món công khai từ SQL seed gốc bằng kết nối `utf8mb4`; cập nhật tên snapshot nhật ký liên quan tới các món này.
+- Đọc lại MySQL xác nhận 12/12 tên và nhóm hiển thị đúng tiếng Việt, đủ 24 khẩu phần. Lúc sửa, cơ sở dữ liệu không có món ăn riêng (`owner_id IS NOT NULL` trả 0).
+- API dinh dưỡng cổng 5000 và web cổng 5173 trả HTTP 200. Làm mới trang danh sách món để tải lại dữ liệu đã sửa.
+## 2026-12-03 — Rút gọn tên khẩu phần món mẫu
+
+- Bỏ mô tả kích cỡ khỏi các khẩu phần món mẫu: “1 miếng vừa” → “1 miếng”, “1 đĩa nhỏ” → “1 đĩa”, “1 quả vừa” → “1 quả”, “1 củ vừa” → “1 củ”. Xóa lựa chọn “1 quả nhỏ” của chuối để danh sách không có hai dòng trùng nhãn “1 quả”.
+- Cập nhật SQL seed, fixture dự phòng và dữ liệu MySQL local; truy vấn lại danh mục xác nhận các tên mới đã có.

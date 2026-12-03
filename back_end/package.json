@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=.env dev/main.ts",
+    "dev": "node --experimental-strip-types --env-file-if-exists=.env dev/main.ts",
     "build": "node scripts/prepare-build.mjs && tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/src/main.js",
     "dev:workout": "node --watch --env-file-if-exists=.env workout/src/server.js --dev",
