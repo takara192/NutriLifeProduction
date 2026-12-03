@@ -520,29 +520,56 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 - React dùng overlay chung cho xác nhận, biểu mẫu chọn món, lịch ngày, giờ và danh sách. Áp dụng cho tài khoản, lịch nhắc, dinh dưỡng, thực đơn, công thức, mua sắm và vận động. Nút Quay lại trong WebView đóng lớp đang mở trước khi điều hướng. Khi rời hoặc tải lại trang Vận động, bản nháp vẫn dùng cơ chế lưu cục bộ của tính năng.
 - Quyền camera, thông báo và Health Connect tiếp tục đi qua luồng cấp quyền của Android. TypeScript và build Vite đạt. Android biên dịch Core/Full debug và đóng gói Full Debug APK dùng backend cục bộ qua USB. Không chạy test trên máy thật, emulator hoặc trình duyệt trong lượt này.
 
+## 2026-12-03 — Chạy NutriMate local trên Ubuntu
 
-## 2026-12-02 — Lấy và chạy lại main cd800a8 trên Windows
+- Khởi động web thống nhất tại `http://127.0.0.1:5173` và bốn API ở các cổng `8000`, `5000`, `3010` và `3002`. API kế hoạch dùng `3010` vì `3000` đã có dịch vụ. Lệnh chạy là `NUTRIMATE_PLAN_PORT=3010 node --env-file=back_end/.env.product.local scripts/dev-product.mjs`.
+- `pnpm install --frozen-lockfile` và cài dependency API tài khoản bằng Python 3.11 hoàn tất. Dùng MySQL local có sẵn, tạo schema dev riêng `NutriMateProductLocal`, nạp SQL B 001–003 và chạy `DB_NAME=NutriMateProductLocal pnpm db:migrate` (5 migration). SQLite A/D dùng thư mục dev riêng. Cấu hình local và dữ liệu nằm trong đường dẫn Git ignore.
+- Web và health endpoint dinh dưỡng trả HTTP 200. `pnpm test` đạt 26/26. `node scripts/product-smoke.mjs` đạt cả ba nhóm: phiên và quyền, thực đơn đến nhật ký ăn, vận động đến báo cáo. Script tạo hai tài khoản thử trong môi trường dev riêng. Ollama chạy local và `/api/tags` trả về `qwen2.5:3b`; chưa chạy lại một lượt sinh gợi ý, nhận diện ảnh Gemini hay Android.
 
-- Theo yêu cầu cập nhật main mới: giữ sửa local trước đó bằng `git stash push --include-untracked` (nhãn `Local routing fixes preserved before main cd800a8 update`), fetch và fast-forward main đến `cd800a8deb913a2b5d17c13346ad4c5460e04d57`. Không áp lại stash lên mã mới và không push.
-- `pnpm install --frozen-lockfile` đạt bằng Node 24.22.3/pnpm 12.23.0. Cài requirements Python A, bổ sung google-auth 2.63.1 theo main. Cấu hình local giữ MySQL cổng 3308 và các secret cũ; bổ sung CURSOR_SECRET ổn định, không ghi giá trị vào Git.
-- Sao lưu SQLite A/D bằng SQLite backup và MySQL NutriMateDev bằng mysqldump vào `back_end/data/backups/20261202-225421/` trước khi cập nhật schema. `pnpm build` đạt cho Web/backend; migration batch 2 áp dụng một migration mới (005), giữ dữ liệu cũ.
-- Dừng các tiến trình NutriMate cũ sau khi kiểm tra cổng/command line. Chạy nền launcher `scripts/dev-product.mjs` với NUTRIMATE_PYTHON trỏ Python 3.11 hiện có; Web 5173 và API 8000/3000/5000/3002. Log trong `back_end/data/product-main*.log`.
-- `NUTRIMATE_SMOKE_URL=http://localhost:5173 node scripts/product-smoke.mjs` đạt cả 3 nhóm: cookie/Bearer dùng chung và bảo vệ guest; quy đổi khẩu phần, thực đơn → bữa và xác nhận đồng thời không trùng; workout → báo cáo/dẫn chứng, phân quyền và thu hồi phiên. Script tạo hai tài khoản và dữ liệu kiểm thử riêng trong DB dev, không dùng tài khoản người dùng.
-- HTTP localhost và 127.0.0.1:5173 đều trả 200. Trình duyệt tích hợp không tải ổn định qua localhost trong lần mở đầu; đã mở thành công `http://127.0.0.1:5173/` và thấy giao diện Hôm nay với điều hướng thống nhất, trạng thái khách. Giữ tab và các dịch vụ chạy nền.
-- Không sửa mã triển khai của main trong lượt này; chỉ thêm nhật ký kiểm chứng. Chưa chạy lại toàn bộ unit/SQL suite, Android, Google OAuth thật, FCM hoặc dịch vụ AI thật.
+## 2026-12-03 — Truy cập MySQL từ Workbench
 
+- Tạo `nutrimate_viewer`@`127.0.0.1` với quyền `SELECT, SHOW VIEW` trên `NutriMateProductLocal` để xem dữ liệu qua MySQL Workbench. Lưu thông số và mật khẩu ngẫu nhiên trong `back_end/.env.workbench.local` (Git ignore, quyền file 0600).
+- Xác minh kết nối TCP bằng tài khoản này qua MySQL2: `CURRENT_USER()` trả `nutrimate_viewer@127.0.0.1`, `SHOW TABLES` thấy 21 bảng. MySQL cục bộ dùng cổng 3306. Chưa kiểm tra giao diện MySQL Workbench vì ứng dụng không có trong môi trường này.
 
-## 2026-12-02 — Đưa luồng từ nhánh phần A vào giao diện tích hợp
+## 2026-12-03 — Chẩn đoán đăng ký tài khoản local
 
-- Người dùng yêu cầu đọc nhánh của họ rồi cập nhật, thay hướng đối chiếu PDF ban đầu. Đã fetch `feat/hoang-nutrimate-module-a` tại `02c4d0d`, đọc App/Workspace/goals-ui/reminder-ui/schedule-ui/inbox-ui và Google; đối chiếu backend với main. Tạo nhánh local `feat/hoang-complete-module-a` từ main cd800a8, giữ nhật ký local trước đó.
-- Chuyển các luồng của nhánh A sang React trong `front_end/src/account-a/`: Google và liên kết, nháp AI có revision/hỏi bổ sung/lưu-mở lại/xác nhận, lịch nhiều ngày và một lần, hộp thư phân trang. Bổ sung hướng dẫn thiết lập hồ sơ, xác nhận mật khẩu 10 ký tự, thiết bị có thời gian hoạt động, số chưa đọc và liên kết thông báo qua đăng nhập. Các màn Expo gốc và backend A/FCM không bị ghi đè.
-- Sửa proxy Vite/Caddy còn thiếu `/api/setup-drafts`; tài khoản ở Vite cần `changeOrigin:false` để Google nhận đúng hostname trình duyệt. Lần smoke đầu phát hiện Google 400 do Host bị đổi, đã sửa và chạy lại đạt. Lượt thử ngay lúc Vite restart gặp ECONNREFUSED; chạy lại sau khi server ready đạt.
-- Trình duyệt phát hiện ISO last_seen bị hiểu là epoch, gây Invalid time value khi mở hồ sơ; đã sửa formatter chấp nhận cả hai kiểu và thêm ca hồi quy. Đã kiểm tra lại hồ sơ và danh sách phiên tải được.
-- Backend A: 190 passed, 1 skipped trong 261.15 giây. Frontend A: 6 passed. Smoke qua Web tích hợp đạt A1/A2/A3 và bắt đầu Google; ca opt-in Ollama thật trả đúng lịch hai ngày 19:30. Các tài khoản/dữ liệu kiểm thử riêng được giữ trên DB dev, không dùng thông tin tài khoản thật.
-- Thử UI bằng tài khoản giả: lưu hồ sơ → mục tiêu → AI Ollama → lưu nháp → xác nhận tương lai → xem lịch → bỏ một lần → khôi phục; đăng xuất cuối lượt. Google thật/SMTP/push thiết bị chưa kiểm; điều kiện hoàn thành B/C/D vẫn cần adapter nguồn như tài liệu phần A. Chi tiết bàn giao và lệnh kiểm tra ở ACCEPTANCE_A.md.
+- `curl` xác nhận web cổng 5173 và OpenAPI tài khoản cổng 8000 trả 200. Gửi mật khẩu thử 9 ký tự qua `POST /api/auth/register` trên cổng 5173 trả 422 với lỗi trường `password`. Form web đặt `minLength={8}`, còn API yêu cầu 10–128 ký tự. Giao diện chỉ hiển thị thông báo validation chung.
+- FastAPI `TestClient` với SQLite tạm xác nhận mật khẩu 10 ký tự đăng ký trả 202 và đăng nhập trả 200. Đăng ký lại cùng email trả cùng phản hồi 202 và tài khoản vẫn dùng mật khẩu ban đầu. Lệnh `.venv/bin/python -m pytest -q tests/test_a1.py` chưa chạy được vì venv thiếu `pytest`.
+- Lượt này chẩn đoán theo yêu cầu, chỉ cập nhật nhật ký tiến độ. Chưa có thông báo lỗi từ lần thử của người dùng để đối chiếu với ca đã tái hiện.
 
+## 2026-12-03 — Kịch bản demo tích hợp
 
-## 2026-12-03 — Điều chỉnh giao diện A theo main
+- Đối chiếu các màn hiện tại và `scripts/product-smoke.mjs` để soạn luồng mục tiêu → công thức → thực đơn → mua sắm → nhật ký ăn → vận động → tiến độ, dùng tài khoản demo và dữ liệu danh mục Cơm trắng có sẵn.
+- Kiểm tra chỉ đọc trên local: web cổng 5173 trả 200, các API tài khoản/công thức/dinh dưỡng/vận động trả 401 khi chưa đăng nhập. `node --test back_end/test/planning-rules.test.ts back_end/test/shopping-rules.test.ts back_end/test/menu-ai.test.ts` đạt cả 3 tệp. Chưa diễn tập lại toàn bộ kịch bản trên trình duyệt hoặc Android trong lượt này.
 
-- Theo yêu cầu giữ giao diện main: giữ khung điều hướng và bố cục hồ sơ gốc; đặt Google vào thẻ tài khoản/biểu mẫu đăng nhập thay vì thẻ riêng. Khôi phục tiêu đề và phần thiết lập lịch thu gọn của trang mục tiêu như main; các luồng nháp AI và nhập tay bổ sung bên trong vùng phù hợp. Trang thông báo giữ tiêu đề và hai thẻ hộp thư/lịch nhắc, bổ sung thao tác xem lịch và ngoại lệ.
-- TypeScript typecheck và build Web đạt; 6 test hồi quy frontend A đạt. Quan sát trực tiếp trang hồ sơ và trang mục tiêu, mở được phần trợ lý trong mục thu gọn. Chưa đăng nhập Google thật hoặc chạy lại toàn bộ backend trong lượt điều chỉnh bố cục.
+## 2026-12-03 — Rà soát TypeScript ngoài C1–C3
+
+- Đối chiếu `git ls-files` và lịch sử tích hợp. Các thư mục module độc lập của A dùng JavaScript cho Expo và Python cho API. Các thư mục web/API độc lập của B và D dùng JavaScript/JSX. Android native dùng Kotlin. Web tích hợp dùng TSX cho tài khoản, tiến độ và giao diện nối các module. Commit `cd800a8` do `takara192` đứng tên bổ sung trang tiến độ và các adapter TypeScript.
+- Ref `origin/main` sẵn có trong repo chứa commit `cd9fca4` do `Hoang` đứng tên, bổ sung màn mục tiêu, Google, thông báo và logic lịch bằng TypeScript. Đã trích hai blob `models.ts` và `account-a.test.ts` ra thư mục tạm, chạy `node --test` đạt. Không fetch, đổi nhánh hoặc sửa mã nguồn.
+
+## 2026-12-03 — Nguồn đơn vị nguyên liệu C1
+
+- Bản tích hợp đọc `foods` và `food_servings` của B. `GET /api/v1/recipe-foods` trả `g` và các tên khẩu phần theo thực phẩm. Form mặc định `g` khi thêm dòng, khi mở công thức cũ chỉ gợi ý đơn vị đã lưu và đơn vị chuẩn từ snapshot. Preview kiểm hệ số quy đổi và chặn công bố khi đơn vị thiếu hệ số.
+- `SELECT` chỉ đọc trên `NutriMateProductLocal` xác nhận Cơm trắng có `1 chén cơm` = 150 g, `1/2 chén` = 75 g. Trứng gà luộc có `1 quả` = 50 g, `2 quả` = 100 g. `node --test back_end/test/recipe-nutrition.test.ts` đạt. Chỉ cập nhật nhật ký.
+
+## 2026-12-03 — Chọn đơn vị nguyên liệu C1
+
+- Thay ô nhập tự do trong `front_end/src/recipes/recipe-form.tsx` bằng `ChoiceField` của NutriMate, hỗ trợ trạng thái validation qua `front_end/src/nutri-controls.tsx`. Form mặc định đơn vị chuẩn cho nguyên liệu mới và giữ đơn vị đã lưu khi chỉnh sửa. Danh sách đầy đủ lấy qua `GET /api/v1/recipe-foods/:id` trong `back_end/src/modules/recipes/recipe-controller.ts`, dùng reader và quyền hiện có. Đơn vị cũ ngoài danh mục vẫn hiển thị để người dùng đổi, còn preview kiểm tra lại hệ số trước khi công bố.
+- `pnpm typecheck`, `pnpm --filter @nutrimate/web build`, `pnpm test` (26/26) và `git diff --check` đạt. Kiểm tra HTTP với fixture C1 đạt tra cứu đúng mã, danh sách trùng kết quả tìm kiếm, 401 khách, 422 mã sai, 404 thực phẩm riêng ngoài quyền và 200 chủ sở hữu. Chromium headless với fixture trình duyệt xác nhận tạo mới mặc định `g`, sửa giữ đơn vị cũ, bổ sung lựa chọn danh mục và gửi đúng đơn vị qua preview ở cả hai luồng. Không ghi dữ liệu từ các kiểm tra này vào MySQL local.
+
+## 2026-12-03 — Dữ liệu QA cho C1–C3 trên NutriMate local
+
+- Chạy seed một lần từ `/tmp/nutrimate-product-seed.L3jssG.mjs` qua API local cổng 5173. Tạo tài khoản QA riêng, mục tiêu test 2.100 kcal và 30 công thức dựa trên 12 thực phẩm trong danh mục B. Có 24 công bố, 4 chỉ có bản nháp, 2 lưu trữ. Công thức Cơm gà và bông cải có bản công bố mới, bản nháp riêng và phiên bản cũ vẫn được ghim trong thực đơn. Thông tin đăng nhập nằm trong `back_end/data/product-local/.env.qa.local` (Git ignore, quyền 0600).
+- Tạo bốn thực đơn, 25 món mỗi tuần, bắt đầu 16/11, 23/11, 30/11 và 07/12/2026. Xác nhận 14 bữa qua API từ món trong kế hoạch. Tuần 30/11 có lịch sử revision 1–3 và danh sách mua sắm đủ bốn trạng thái, có một lượng mua chỉnh 250,5 g. Danh sách tuần 07/12 ở trạng thái `STALE`. Tuần 14/12 để trống để thử gợi ý; chưa chạy Ollama trong lượt này.
+- API đọc lại xác nhận 30 công thức, 100 món và 14 bữa đã ghi. Chromium headless đăng nhập bằng tài khoản QA và kiểm tra dữ liệu thật: công thức, 25 món và 6 bữa đã ghi trong tuần 30/11, trạng thái cần xem lại và lượng mua đã chỉnh. `pnpm test` đạt 26/26. Lượt này chỉ cập nhật nhật ký trong mã nguồn và thêm dữ liệu thử qua tài khoản riêng.
+
+- Khi đối chiếu nhãn trên màn Mua sắm, `revision` và `sourceRevision` lấy từ `ShoppingLists`, còn `planRevision` lấy từ `WeeklyPlans.revision`. Màn hình hiển thị chữ “hiện tại” khi URL thiếu `week` và API xác định tuần theo ngày địa phương. Đây là đối chiếu mã nguồn, chưa truy vấn bản ghi có revision 14.
+
+## 2026-12-03 — Đổi tuần trực tiếp trong Mua sắm
+
+- Tab Mua sắm có nút Tuần trước, Tuần hiện tại và Tuần sau. URL lưu tuần được chọn và hỗ trợ nút Quay lại của trình duyệt. Khoảng ngày thứ Hai–Chủ nhật và liên kết sang Thực đơn tuần lấy từ `weekStart` do API trả về. Đổi tuần tải dữ liệu qua GET, giữ việc làm mới danh sách là thao tác riêng. Cập nhật đặc tả C3 mục 12.2.
+- `pnpm typecheck`, `pnpm --filter @nutrimate/web build`, `pnpm test` (26/26) và `git diff --check` đạt. Chromium với API local của tài khoản QA kiểm tra ba nút, tuần trống, lịch sử trình duyệt, URL chọn ngày giữa tuần, phục hồi từ tuần sai, điều hướng không gọi API ghi thực đơn và bố cục 390 px. Chưa chạy Android WebView.
+
+## 2026-12-03 — Chuẩn bị nhánh C1–C3 để chia sẻ
+
+- Chọn `feat/c1-c3-test-workflow` từ snapshot local `8e067a6` theo yêu cầu đưa phiên bản hiện tại lên một nhánh riêng. Xác minh tên nhánh chưa có tại `origin`; cấu hình và thông tin đăng nhập QA local nằm trong Git ignore. Chạy lại `pnpm typecheck`, `pnpm --filter @nutrimate/web build` và `pnpm test` (26/26), đều đạt.
