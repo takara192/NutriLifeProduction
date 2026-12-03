@@ -121,9 +121,11 @@ type ValueChange = (event: { target: { value: string } }) => void;
 type FieldProps = { value: string; onChange: ValueChange; disabled?: boolean; required?: boolean; className?: string; "aria-label"?: string; min?: string; max?: string };
 type ChoiceProps = Omit<FieldProps, "value" | "onChange"> & {
   value?: string | number; defaultValue?: string | number; onChange?: ValueChange; id?: string; name?: string; children: ReactNode;
+  "aria-invalid"?: boolean;
 };
 
-export function ChoiceField({ value, defaultValue, onChange, disabled, className, children, id, name, "aria-label": label = "Chọn mục" }: ChoiceProps) {
+export function ChoiceField({ value, defaultValue, onChange, disabled, className, children, id, name,
+  "aria-label": label = "Chọn mục", "aria-invalid": invalid }: ChoiceProps) {
   const [local, setLocal] = useState(String(defaultValue ?? ""));
   const [open, setOpen] = useState(false);
   const options = Children.toArray(children).flatMap((item) => {
@@ -135,7 +137,7 @@ export function ChoiceField({ value, defaultValue, onChange, disabled, className
   return <>
     {name && <input type="hidden" name={name} value={selected} disabled={disabled} />}
     <button type="button" id={id} className={`nutri-control nutri-trigger ${className ?? ""}`} disabled={disabled}
-      aria-label={label === "Chọn mục" ? undefined : label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+      aria-label={label === "Chọn mục" ? undefined : label} aria-invalid={invalid} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
       <span>{options.find((item) => item.value === selected)?.caption ?? label}</span><span aria-hidden="true">⌄</span>
     </button>
     {open && <NutriModal title={label} close={() => setOpen(false)}>

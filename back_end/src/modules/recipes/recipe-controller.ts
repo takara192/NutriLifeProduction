@@ -1,9 +1,14 @@
 import { Router } from "express";
 import { requireSession } from "../../auth.ts";
-import type { FoodCatalogReader } from "./food-reader.ts";
+import { notFound } from "../../http-error.ts";
+import type { FoodCatalogReader, FoodSnapshot } from "./food-reader.ts";
 import { createInput, foodsInput, listInput, previewInput, updateInput, uuid, validate } from "./recipe-input.ts";
 import type { RecipeRepository } from "./recipe-repository.ts";
 import { RecipeService } from "./recipe-service.ts";
+
+function foodOption({ id, name, baseUnit, servings }: FoodSnapshot<string>) {
+  return { id, name, baseUnit, units: [...new Set([...(baseUnit ? [baseUnit] : []), ...servings.map(({ unit }) => unit)])] };
+}
 
 export function createRecipeRouter(repository: RecipeRepository, catalog: FoodCatalogReader) {
   const router = Router();
@@ -23,9 +28,12 @@ export function createRecipeRouter(repository: RecipeRepository, catalog: FoodCa
   router.get("/recipe-foods", async (request, response) => {
     const { q } = validate(foodsInput, request.query);
     const foods = await catalog.search(request.auth!.userId, q, 25);
-    response.json({ items: foods.map(({ id, name, baseUnit, servings }) => ({
-      id, name, baseUnit, units: [...new Set([...(baseUnit ? [baseUnit] : []), ...servings.map(({ unit }) => unit)])],
-    })) });
+    response.json({ items: foods.map(foodOption) });
+  });
+  router.get("/recipe-foods/:id", async (request, response) => {
+    const food = await catalog.get(request.auth!.userId, validate(uuid, request.params.id));
+    if (!food?.active) throw notFound();
+    response.json(foodOption(food));
   });
   router.post("/recipe-previews", async (request, response) => {
     response.json(await service.preview(request.auth!.userId, validate(previewInput, request.body)));

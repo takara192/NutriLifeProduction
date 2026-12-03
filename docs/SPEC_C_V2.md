@@ -340,7 +340,7 @@ Modal thay món: món hiện tại, mục tiêu ngày, năng lượng đã ghi, 
 
 ### 12.2. C3 – Danh sách mua sắm
 
-Route web `/shopping?week=YYYY-MM-DD`; bỏ week để mở tuần hiện tại. Endpoint API tương ứng là `/api/v1/weekly-plans/:id/shopping-list`. Hiện tuần, phiên bản nguồn, nút làm mới và bộ lọc Cần mua / Đã mua / Cần xem lại. Mở dòng để xem đóng góp theo từng món.
+Route web `/shopping?week=YYYY-MM-DD`; bỏ week để mở tuần hiện tại. Endpoint API tương ứng là `/api/v1/weekly-plans/:id/shopping-list`. Màn hình hiển thị khoảng ngày và có nút Tuần trước, Tuần hiện tại, Tuần sau. Khi chưa có thực đơn, liên kết mở đúng tuần trong Thực đơn tuần. Màn hình cũng hiển thị phiên bản nguồn, nút làm mới và bộ lọc Cần mua / Đã mua / Cần xem lại. Mở dòng để xem đóng góp theo từng món.
 
 | Nguyên liệu | Tính từ kế hoạch | Lượng chỉnh | Trạng thái |
 | --- | --- | --- | --- |

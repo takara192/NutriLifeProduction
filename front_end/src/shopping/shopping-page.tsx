@@ -1,9 +1,10 @@
 import { ChoiceField } from "../nutri-controls";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../recipes/api";
 import { ApiError } from "../recipes/api";
 import { LoadError } from "../recipes/shared";
+import { formatDate, shiftDate } from "../weekly-plans/types";
 
 type Contribution = { planItemId: string; recipeVersionId: string; ingredientId: string; recipeTitle: string; quantity: string; unit: string };
 type ShoppingItem = { id: string; foodId: string; name: string; unit: string; computedQty: string; overrideQty: string | null;
@@ -17,12 +18,13 @@ const quantityFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits
 const displayNumber = (value: string) => quantityFormatter.format(Number(value));
 
 export function ShoppingPage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const week = params.get("week") ?? "";
-  return <ShoppingWeek key={week} week={week} />;
+  return <ShoppingWeek key={week} week={week} onNavigate={(nextWeek) => setParams(nextWeek ? { week: nextWeek } : {})} />;
 }
 
-function ShoppingWeek({ week }: { week: string }) {
+function ShoppingWeek({ week, onNavigate }: { week: string; onNavigate: (week: string) => void }) {
+  const [weekStart, setWeekStart] = useState<string | null>(null);
   const [data, setData] = useState<ShoppingList | null>(null);
   const [plan, setPlan] = useState<Week["plan"]>(null);
   const [busy, setBusy] = useState(false);
@@ -39,6 +41,8 @@ function ShoppingWeek({ week }: { week: string }) {
     setLoading(true); setLoadError(null);
     try {
       const snapshot = await api<Week>(`/weekly-plans${week ? `?week=${encodeURIComponent(week)}` : ""}`, { signal });
+      if (!current()) return;
+      setWeekStart(snapshot.weekStart);
       const list = snapshot.plan ? await api<ShoppingList>(`/weekly-plans/${snapshot.plan.id}/shopping-list`, { signal }) : null;
       if (current()) { setPlan(snapshot.plan); setData(list); }
     } catch (reason) {
@@ -83,10 +87,24 @@ function ShoppingWeek({ week }: { week: string }) {
   const archivedCount = data?.items.filter((item) => item.status === "ARCHIVED").length ?? 0;
   return <>
     <div className="page-heading"><div><p className="card-labels"><span className="pill">Mua sắm</span></p><h1>Danh sách mua sắm</h1>
-      <p className="muted">Tuần bắt đầu {week || "hiện tại"}{data && ` · Nguồn ${data.sourceRevision ?? "chưa làm mới"} / thực đơn ${data.planRevision}`}</p></div>
+      {weekStart && <p className="muted plan-period">{formatDate(weekStart)} – {formatDate(shiftDate(weekStart, 6))}
+        {data && ` · Nguồn ${data.sourceRevision ?? "chưa làm mới"} / thực đơn ${data.planRevision}`}</p>}</div>
       <button className="button primary" disabled={!plan || busy || loading} onClick={() => void refresh()}>{busy ? "Đang xử lý…" : "Làm mới từ thực đơn"}</button></div>
+    <nav className="panel shopping-toolbar" aria-label="Chọn tuần mua sắm">
+      <div className="actions">
+        <button type="button" className="button secondary compact" disabled={busy || !weekStart}
+          onClick={() => { if (weekStart) onNavigate(shiftDate(weekStart, -7)); }}>Tuần trước</button>
+        <button type="button" className="button secondary compact" disabled={busy || !week}
+          onClick={() => onNavigate("")}>Tuần hiện tại</button>
+        <button type="button" className="button secondary compact" disabled={busy || !weekStart}
+          onClick={() => { if (weekStart) onNavigate(shiftDate(weekStart, 7)); }}>Tuần sau</button>
+      </div>
+    </nav>
     {error && <p className="plan-error" role="alert">{error}</p>}
-    {loading ? <p role="status">Đang tải danh sách mua sắm…</p> : loadError ? <LoadError error={loadError} retry={() => void load()} subject="danh sách mua sắm" /> : !plan ? <section className="panel notice"><h2>Chưa có thực đơn tuần</h2><p>Tạo thực đơn trước để tính nguyên liệu cần mua.</p></section> : <>
+    {loading ? <p role="status">Đang tải danh sách mua sắm…</p> : loadError ? <LoadError error={loadError} retry={() => void load()} subject="danh sách mua sắm" /> : !plan ? <section className="panel notice">
+      <h2>Chưa có thực đơn tuần</h2><p>Tạo thực đơn trước để tính nguyên liệu cần mua.</p>
+      {weekStart && <Link className="button secondary" to={`/weekly-plans?week=${encodeURIComponent(weekStart)}`}>Mở thực đơn tuần này</Link>}
+    </section> : <>
       {data?.state === "STALE" && <p className="plan-error" role="status">Thực đơn đã thay đổi. Làm mới danh sách trước khi đánh dấu đã mua.</p>}
       {archivedCount > 0 && <p className="panel notice" role="status">Có {archivedCount} nguyên liệu không còn trong thực đơn. Chọn “Đã lưu trữ” để kiểm tra lượng đã chỉnh hoặc đã mua trước đó.</p>}
       <section className="panel shopping-toolbar"><label>Lọc danh sách<ChoiceField aria-label="Lọc danh sách mua sắm" value={filter} onChange={(event) => setFilter(event.target.value)}>

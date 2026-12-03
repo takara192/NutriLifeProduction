@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { ChoiceField } from "../nutri-controls";
 import { api, ApiError, mealTypes } from "./api";
 import type { FoodOption, Issue, Preview, RecipeDetail } from "./api";
 import { LoadError, Nutrition, useRecipeData } from "./shared";
@@ -58,8 +59,29 @@ export function RecipeForm({ recipe = null }: { recipe?: RecipeDetail | null }) 
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [pending, setPending] = useState<"preview" | "draft" | "publish" | null>(null);
+  const [unitLookupFailed, setUnitLookupFailed] = useState(false);
+  const [unitLookupAttempt, setUnitLookupAttempt] = useState(0);
   const request = useRef<{ payload: string; id: string } | null>(null);
   const issues = error?.errors.length ? error.errors : preview?.issues ?? [];
+
+  useEffect(() => {
+    const version = recipe?.draft ?? recipe?.published;
+    if (!version?.ingredients.length) return;
+    const controller = new AbortController();
+    const ids = [...new Set(version.ingredients.map(({ foodId }) => foodId))];
+    void Promise.allSettled(ids.map((id) => api<FoodOption>(`/recipe-foods/${encodeURIComponent(id)}`, { signal: controller.signal })))
+      .then((results) => {
+        if (controller.signal.aborted) return;
+        const catalog = new Map(results.flatMap((result) => result.status === "fulfilled" ? [[result.value.id, result.value.units] as const] : []));
+        setForm((current) => ({ ...current, ingredients: current.ingredients.map((line) => {
+          const units = catalog.get(line.foodId);
+          return units ? { ...line, units: [...new Set([...units, ...line.units])] } : line;
+        }) }));
+        setUnitLookupFailed(results.some((result) => result.status === "rejected"
+          && !(result.reason instanceof ApiError && result.reason.status === 404)));
+      });
+    return () => controller.abort();
+  }, [recipe, unitLookupAttempt]);
 
   function change(update: (current: FormState) => FormState) {
     setForm(update);
@@ -136,6 +158,13 @@ export function RecipeForm({ recipe = null }: { recipe?: RecipeDetail | null }) 
         <section className="panel detail-panel">
           <h2>Nguyên liệu</h2>
           <FieldErrors issues={issues} field="ingredients" />
+          {unitLookupFailed && <div className="actions">
+            <span role="status">Chưa tải được đầy đủ đơn vị từ danh mục.</span>
+            <button type="button" className="button secondary compact" onClick={() => {
+              setUnitLookupFailed(false);
+              setUnitLookupAttempt((attempt) => attempt + 1);
+            }}>Tải lại đơn vị</button>
+          </div>}
           {form.ingredients.map((line, index) => <div className="ingredient-editor" key={line.key}>
             <div className="ingredient-heading"><strong>{line.foodName}</strong>
               <button className="button secondary compact" type="button" aria-label={`Xóa ${line.foodName}`} onClick={() => change((current) => ({ ...current, ingredients: current.ingredients.filter(({ key }) => key !== line.key) }))}>Xóa</button></div>
@@ -145,8 +174,10 @@ export function RecipeForm({ recipe = null }: { recipe?: RecipeDetail | null }) 
                 <FieldErrors issues={issues} field={`ingredients[${index}].displayName`} /></label>
               <label>Lượng<input value={line.amount} inputMode="decimal" aria-invalid={hasIssue(issues, `ingredients[${index}].amount`)} onChange={(event) => setLine(line.key, { amount: event.target.value })} />
                 <FieldErrors issues={issues} field={`ingredients[${index}].amount`} /></label>
-              <label>Đơn vị<input value={line.unit} maxLength={24} list={`units-${line.key}`} aria-invalid={hasIssue(issues, `ingredients[${index}].unit`)} onChange={(event) => setLine(line.key, { unit: event.target.value })} />
-                <datalist id={`units-${line.key}`}>{line.units.map((unit) => <option key={unit} value={unit} />)}</datalist>
+              <label>Đơn vị<ChoiceField value={line.unit} aria-label={`Đơn vị của ${line.foodName}`}
+                aria-invalid={hasIssue(issues, `ingredients[${index}].unit`)} onChange={(event) => setLine(line.key, { unit: event.target.value })}>
+                {line.units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+              </ChoiceField>
                 <FieldErrors issues={issues} field={`ingredients[${index}].unit`} /></label>
             </div>
           </div>)}
