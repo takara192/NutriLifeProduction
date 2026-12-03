@@ -16,7 +16,8 @@
     "test:workout": "node --test workout/test/*.test.js",
     "test:workout:smoke": "node workout/test/smoke.cjs",
     "test:workout:interop": "node workout/test/verify-android.cjs",
-    "test:workout:nine": "node workout/test/nine-package-smoke.cjs"
+    "test:workout:nine": "node workout/test/nine-package-smoke.cjs",
+    "test:account": "node --test test/account-a.test.ts"
   },
   "dependencies": {
     "axios": "^1.21.1",

@@ -5,7 +5,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "API_PROXY_");
   const account = env.API_PROXY_ACCOUNT || "http://127.0.0.1:8000";
   const proxy = {
-    "^/api/(auth|profile|goals|reminders|notifications|setup|assistant)(/|$|\\?)": account,
+    "^/api/(auth|profile|goals|reminders|notifications|setup|setup-drafts|assistant)(/|$|\\?)": { target: account, changeOrigin: false },
     "^/api/(foods|diary|meal-analyses)(/|$|\\?)": env.API_PROXY_NUTRITION || "http://127.0.0.1:5000",
     "/api/workout": {
       target: env.API_PROXY_WORKOUT || "http://127.0.0.1:3002",

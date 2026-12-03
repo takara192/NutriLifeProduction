@@ -42,6 +42,14 @@ function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [restoreError, setRestoreError] = useState("");
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!account) { setUnread(0); return; }
+    const controller = new AbortController();
+    const refresh = () => { if (document.visibilityState !== "hidden") productRequest<{ total: number }>("/api/notifications?status=unread&page_size=1", { signal: controller.signal }).then(data => setUnread(data.total)).catch(() => {}); };
+    refresh(); const timer = setInterval(refresh, 60000); window.addEventListener("nutrimate:inbox-updated", refresh); document.addEventListener("visibilitychange", refresh);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener("nutrimate:inbox-updated", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [account?.id]);
   useEffect(() => { cancelConfirmation(); }, [location.pathname]);
   useEffect(() => {
     const controller = new AbortController();
@@ -65,9 +73,12 @@ function App() {
   const nextSection = new URLSearchParams(location.search).get("next");
   const reset = new URLSearchParams(location.search).get("reset");
   const resetCode = typeof location.state?.resetCode === "string" ? location.state.resetCode : "";
-  const returnPaths: Record<string, string> = { nutrition: "/nutrition?add=meal", workout: "/workout#new", "weekly-plans": "/weekly-plans", progress: "/progress" };
-  const returnPath = nextSection && Object.hasOwn(returnPaths, nextSection) ? returnPaths[nextSection] : "/";
-  const privateView = (content: React.ReactNode) => restoring ? <p className="nm-loading" role="status">Đang kiểm tra phiên đăng nhập…</p> : account ? content : <div className="nm-signed-out"><div className="nm-title"><div><h1>{current}</h1><p>Mở dữ liệu cá nhân của bạn trên NutriMate.</p></div></div><section className="nm-card nm-form"><span className="nm-icon nm-mint"><Icon name="person-lock" /></span><h2>Đăng nhập để tiếp tục</h2>{restoreError && <p role="status">{restoreError}</p>}<Link className="nm-button nm-button-primary" to={`/account?next=${section?.path.slice(1) || ""}`}>Đăng nhập</Link></section></div>;
+  const returnPaths: Record<string, string> = { notifications: "/notifications", goals: "/goals", nutrition: "/nutrition?add=meal", workout: "/workout#new", "weekly-plans": "/weekly-plans", progress: "/progress" };
+  const returnPathBase = nextSection && Object.hasOwn(returnPaths, nextSection) ? returnPaths[nextSection] : "/";
+  const notification = new URLSearchParams(location.search).get("notification");
+  const notificationId = notification && /^[\w-]{1,128}$/.test(notification) ? notification : null;
+  const returnPath = returnPathBase === "/notifications" && notificationId ? `/notifications?notification=${encodeURIComponent(notificationId)}` : returnPathBase;
+  const privateView = (content: React.ReactNode) => restoring ? <p className="nm-loading" role="status">Đang kiểm tra phiên đăng nhập…</p> : account ? content : <div className="nm-signed-out"><div className="nm-title"><div><h1>{current}</h1><p>Mở dữ liệu cá nhân của bạn trên NutriMate.</p></div></div><section className="nm-card nm-form"><span className="nm-icon nm-mint"><Icon name="person-lock" /></span><h2>Đăng nhập để tiếp tục</h2>{restoreError && <p role="status">{restoreError}</p>}<Link className="nm-button nm-button-primary" to={`/account?next=${section?.path.slice(1) || location.pathname.slice(1)}${notificationId ? `&notification=${encodeURIComponent(notificationId)}` : ""}`}>Đăng nhập</Link></section></div>;
   const accountStatus = (value: Account | null) => { setAccount(value); setRestoreError(""); };
 
   return <div className="nm-shell">
@@ -81,13 +92,13 @@ function App() {
       <header className="nm-topbar"><div className="nm-topbar-inner">
         <Link className="nm-brand nm-mobile-brand" to="/"><span><Icon name="heart-pulse-fill" /></span>Nutri<b>Mate</b></Link>
         <span className="nm-breadcrumb">NutriMate <Icon name="chevron-right" /> <strong>{current}</strong></span>
-        <div className="nm-top-actions"><Link className="nm-top-icon" to="/notifications" aria-label="Thông báo"><Icon name="bell" /></Link><Link className="nm-top-profile" to="/account" aria-label={account ? "Hồ sơ" : "Đăng nhập"}><span className="nm-avatar"><Icon name="person" /></span><span>{account ? "Hồ sơ" : "Đăng nhập"}</span></Link></div>
+        <div className="nm-top-actions"><Link className="nm-top-icon" to="/notifications" aria-label="Thông báo"><Icon name="bell" />{unread > 0 && <span className="nm-a-badge" aria-label={`${unread} thông báo chưa đọc`}>{unread > 99 ? "99+" : unread}</span>}</Link><Link className="nm-top-profile" to="/account" aria-label={account ? "Hồ sơ" : "Đăng nhập"}><span className="nm-avatar"><Icon name="person" /></span><span>{account ? "Hồ sơ" : "Đăng nhập"}</span></Link></div>
       </div></header>
       <main className="nm-main" id="main-content" key={account?.id ?? "guest"}>
         {current === "Kế hoạch" && <PlansNavigation />}
         <Suspense fallback={<p className="nm-loading" role="status">Đang tải màn hình…</p>}>
           <Routes>
-            <Route path="/" element={reset && /^[\w-]{20,128}$/.test(reset) ? <Navigate to="/account" replace state={{ resetCode: reset }} /> : <Today account={account} />} />
+            <Route path="/" element={notificationId ? <Navigate to={`/notifications?notification=${encodeURIComponent(notificationId)}`} replace /> : reset && /^[\w-]{20,128}$/.test(reset) ? <Navigate to="/account" replace state={{ resetCode: reset }} /> : <Today account={account} />} />
             <Route path="/nutrition/*" element={privateView(<Nutrition />)} />
             <Route path="/nutrition/plan-drafts/:id" element={privateView(<PlanMeal />)} />
             <Route path="/diary" element={privateView(<Nutrition />)} />
@@ -100,7 +111,7 @@ function App() {
             <Route path="/recipes/:id/edit" element={privateView(<EditRecipePage />)} />
             <Route path="/weekly-plans" element={privateView(<WeeklyPlansPage />)} />
             <Route path="/shopping" element={privateView(<ShoppingPage />)} />
-            <Route path="/account" element={<AccountPage key={resetCode ? "reset" : "account"} account={resetCode ? null : account} onAccount={accountStatus} onSignedIn={() => navigate(returnPath, { replace: true })} returnTo={nextSection} resetCode={resetCode} passwordResetDone={location.state?.passwordResetDone === true} onResetComplete={() => navigate("/account", { replace: true, state: { passwordResetDone: true } })} />} />
+            <Route path="/account" element={<AccountPage key={resetCode ? "reset" : "account"} account={resetCode ? null : account} onAccount={accountStatus} onSignedIn={(needsProfile) => navigate(needsProfile ? "/account?setup=profile" : returnPath, { replace: true })} returnTo={nextSection} resetCode={resetCode} passwordResetDone={location.state?.passwordResetDone === true} onResetComplete={() => navigate("/account", { replace: true, state: { passwordResetDone: true } })} />} />
             <Route path="/goals" element={privateView(<GoalsPage />)} />
             <Route path="/notifications" element={privateView(<NotificationsPage />)} />
             <Route path="*" element={<Navigate to="/" replace />} />
