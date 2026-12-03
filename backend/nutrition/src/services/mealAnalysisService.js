@@ -13,6 +13,8 @@ const mealSchema = {
     meal_name: { type: 'string' },
     items: {
       type: 'array',
+      minItems: 1,
+      maxItems: 20,
       items: {
         type: 'object',
         properties: {
@@ -73,38 +75,74 @@ async function requestGemini({ image, mimeType, description }) {
   }
 
   const prompt = `Bạn là trợ lý nhận diện món ăn cho ứng dụng ghi nhật ký dinh dưỡng Việt Nam.\n` +
-    `Hãy liệt kê riêng từng món nhìn thấy hoặc được mô tả. Ước tính khối lượng phần ăn bằng gram; ` +
+    `Phải trả về ít nhất một món trong items. Hãy liệt kê riêng từng món nhìn thấy hoặc được mô tả. ` +
+    `Nếu ảnh chưa rõ, chọn thức ăn nhìn thấy rõ nhất và ước lượng thận trọng, không để items rỗng. ` +
+    `Ước tính khối lượng phần ăn bằng gram; ` +
     `nếu ảnh không đủ thông tin, vẫn đưa ra ước lượng thận trọng và ghi rõ hạn chế trong note. ` +
     `Không khẳng định dinh dưỡng chính xác từ ảnh. confidence là mức tự tin ước lượng từ 0 đến 1. ` +
     `Không suy đoán người dùng đã ăn hết phần thức ăn. Chỉ trả về JSON theo schema.\n` +
     (description ? `Mô tả của người dùng: ${description}` : '');
 
-  const input = [{ type: 'text', text: prompt }];
-  if (image) input.push({ type: 'image', data: image.toString('base64'), mime_type: mimeType });
-
   let response;
-  try {
-    response = await axios.post(
-      'https://generativelanguage.googleapis.com/v1beta/interactions',
-      {
-        model: process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
-        input,
-        response_format: { type: 'text', mime_type: 'application/json', schema: mealSchema },
-      },
-      {
-        timeout: 60000,
-        headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json', 'Api-Revision': '2026-05-20' },
-      },
-    );
-  } catch (error) {
-    const providerMessage = error.response?.data?.error?.message;
-    const mapped = new Error(providerMessage || 'Dịch vụ nhận diện đang bận. Hãy thử lại hoặc nhập món thủ công.');
-    mapped.status = error.response?.status === 429 ? 429 : 502;
-    mapped.code = 'AI_PROVIDER_ERROR';
-    throw mapped;
+  const models = [...new Set([
+    process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+    ...(process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite').split(',').map((model) => model.trim()).filter(Boolean),
+  ])].slice(0, 3);
+  for (let index = 0; index < models.length; index += 1) {
+    const model = models[index];
+    const parts = [{ text: prompt }];
+    if (image) parts.push({ inlineData: { mimeType, data: image.toString('base64') } });
+    try {
+      response = await axios.post(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: mealSchema,
+            temperature: 0.2,
+          },
+        },
+        { timeout: 90000, headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' } },
+      );
+      break;
+    } catch (error) {
+      const status = error.response?.status;
+      if ([404, 429, 503].includes(status) && index < models.length - 1) {
+        console.warn('[nutrition-ai] Gemini model unavailable; trying fallback', { model, status });
+        continue;
+      }
+      const responseData = error.response?.data;
+      const providerError = Array.isArray(responseData) ? responseData[0]?.error : responseData?.error;
+      const providerMessage = (typeof providerError === 'string' ? providerError : providerError?.message)
+        || responseData?.message
+        || (typeof responseData === 'string' ? responseData : null)
+        || error.message;
+      const providerReason = typeof providerError === 'object'
+        ? providerError?.status || providerError?.details?.find((detail) => detail?.reason)?.reason
+        : null;
+      const invalidApiKey = providerReason === 'API_KEY_INVALID' || /api key not valid/i.test(providerMessage);
+      console.error('[nutrition-ai] Gemini request failed', {
+        model,
+        status: status || null,
+        reason: providerReason || null,
+        detail: providerMessage,
+      });
+      const mapped = new Error(invalidApiKey
+        ? 'GEMINI_API_KEY không hợp lệ. Hãy cập nhật khóa Google AI Studio trong back_end/.env.'
+        : providerMessage || 'Dịch vụ nhận diện đang bận. Hãy thử lại hoặc nhập món thủ công.');
+      mapped.status = invalidApiKey || status === 503
+        ? 503
+        : status === 429 ? 429 : 502;
+      mapped.code = invalidApiKey ? 'AI_INVALID_KEY' : 'AI_PROVIDER_ERROR';
+      throw mapped;
+    }
   }
 
-  const outputText = response.data?.output_text || response.data?.output?.find((part) => part.type === 'text')?.text;
+  const outputText = response.data?.candidates?.[0]?.content?.parts
+    ?.map((part) => part.text || '')
+    .join('')
+    .trim();
   if (!outputText) {
     const error = new Error('AI chưa trả kết quả món ăn. Hãy thử ảnh khác hoặc nhập mô tả rõ hơn.');
     error.status = 502;

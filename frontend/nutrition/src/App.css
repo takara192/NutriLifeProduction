@@ -83,7 +83,7 @@ kbd { min-width: 20px; height: 20px; display: grid; place-items: center; padding
 .quantity-control { height: 36px; display: flex; align-items: center; border: 1px solid #e3e9e3; border-radius: 6px; }
 .quantity-control button { width: 29px; height: 34px; border: 0; background: transparent; color: #668267; }
 .quantity-control button:hover { color: #345e39; }
-.quantity-control span { min-width: 21px; color: #4b5b4d; text-align: center; font-size: 10px; font-weight: 700; }
+.quantity-control span { min-width: 54px; padding: 0 3px; color: #4b5b4d; text-align: center; white-space: nowrap; font-size: 9px; font-weight: 700; }
 .grams-hint { margin-top: 6px; color: #9ba49c; font-size: 9px; text-align: right; }
 .grams-hint strong { color: #647565; font-weight: 700; }
 .nutrition-heading { display: flex; align-items: center; justify-content: space-between; padding: 11px 0 8px; border-top: 1px solid #eef1ed; color: #657369; font-size: 10px; font-weight: 700; }

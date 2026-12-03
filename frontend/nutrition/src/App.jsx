@@ -21,6 +21,7 @@ const foodEmoji = (food) => {
 };
 
 const formatNumber = (number) => Number(number).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+const servingOptionName = (name) => name.replace(/^1\s+/, '');
 
 function App({ embedded = false } = {}) {
   const navigate = useNavigate();
@@ -68,6 +69,11 @@ function App({ embedded = false } = {}) {
 
   const chosenServing = servings[servingIndex];
   const totalGrams = chosenServing ? chosenServing.grams * portionCount : 0;
+  const selectedServingLabel = chosenServing
+    ? /^1\s+/.test(chosenServing.name)
+      ? `${portionCount} ${servingOptionName(chosenServing.name)}`
+      : `${portionCount} × ${chosenServing.name}`
+    : `${portionCount} phần`;
   const totals = useMemo(() => selectedFood ? ({
     calories: selectedFood.calories * totalGrams / 100,
     protein: selectedFood.protein * totalGrams / 100,
@@ -183,13 +189,13 @@ function App({ embedded = false } = {}) {
               <>
                 <div className="detail-topline"><span className="detail-label">CHI TIẾT MÓN</span><button type="button" className="icon-button" aria-label="Bỏ chọn món" onClick={() => setSelectedFood(null)}><i className="bi bi-x-lg" /></button></div>
                 <div className="detail-food-hero"><span className={`detail-illustration tone-${selectedFood.category.replaceAll(' ', '-').toLowerCase()}`}>{foodEmoji(selectedFood)}</span><span className="detail-category">{selectedFood.category}{selectedFood.source === 'manual' && ' · Món riêng'}</span><h2>{selectedFood.name}</h2><p>Thông tin dinh dưỡng chuẩn hóa theo 100 g.</p></div>
-                <div className="serving-control"><label htmlFor="serving-select">Khẩu phần</label><div className="serving-fields"><ChoiceField aria-label="Khẩu phần" id="serving-select" value={servingIndex} onChange={(event) => setServingIndex(Number(event.target.value))} disabled={!servings.length}>{servings.map((serving, index) => <option value={index} key={`${serving.name}-${index}`}>{serving.name} · {formatNumber(serving.grams)} g</option>)}</ChoiceField><div className="quantity-control"><button type="button" onClick={() => setPortionCount((value) => Math.max(0.25, Math.round((value - 0.25) * 100) / 100))} aria-label="Giảm khẩu phần"><i className="bi bi-dash" /></button><span>{formatNumber(portionCount)}</span><button type="button" onClick={() => setPortionCount((value) => Math.min(20, Math.round((value + 0.25) * 100) / 100))} aria-label="Tăng khẩu phần"><i className="bi bi-plus" /></button></div></div><div className="grams-hint">Tổng lượng ăn <strong>{formatNumber(totalGrams)} g</strong></div></div>
+                <div className="serving-control"><label htmlFor="serving-select">Khẩu phần</label><div className="serving-fields"><ChoiceField aria-label="Khẩu phần" id="serving-select" value={servingIndex} onChange={(event) => setServingIndex(Number(event.target.value))} disabled={!servings.length}>{servings.map((serving, index) => <option value={index} key={`${serving.name}-${index}`}>{servingOptionName(serving.name)} · {formatNumber(serving.grams)} g</option>)}</ChoiceField><div className="quantity-control"><button type="button" onClick={() => setPortionCount((value) => Math.max(0, value - 1))} aria-label="Giảm khẩu phần"><i className="bi bi-dash" /></button><span aria-live="polite">{selectedServingLabel}</span><button type="button" onClick={() => setPortionCount((value) => Math.min(20, value + 1))} aria-label="Tăng khẩu phần"><i className="bi bi-plus" /></button></div></div><div className="grams-hint">Tổng lượng ăn <strong>{formatNumber(totalGrams)} g</strong></div></div>
                 <div className="nutrition-heading"><span>Dinh dưỡng ước tính</span><span>CHO PHẦN ĐÃ CHỌN</span></div>
                 <div className="calorie-card"><span className="calorie-icon"><i className="bi bi-lightning-charge-fill" /></span><span><strong>{totals ? formatNumber(totals.calories) : '—'}</strong><small>kcal</small></span><span className="calorie-caption">Năng lượng</span></div>
                 <div className="macro-list">
                   {[['Đạm', totals?.protein, 'g', 'macro-protein'], ['Tinh bột', totals?.carbs, 'g', 'macro-carbs'], ['Chất béo', totals?.fat, 'g', 'macro-fat']].map(([label, value, unit, color]) => <div className="macro-row" key={label}><span className={`macro-dot ${color}`} /><span>{label}</span><strong>{value === undefined ? '—' : `${formatNumber(value)} ${unit}`}</strong></div>)}
                 </div>
-                <button className="primary-button select-food-button" type="button" onClick={() => { sessionStorage.setItem('nutrilife.pending-food', JSON.stringify({ food: selectedFood, grams: totalGrams })); navigate('/diary'); }}><i className="bi bi-journal-plus" /> Thêm vào nhật ký</button>
+                <button className="primary-button select-food-button" type="button" disabled={totalGrams <= 0} onClick={() => { sessionStorage.setItem('nutrilife.pending-food', JSON.stringify({ food: selectedFood, grams: totalGrams })); navigate('/diary'); }}><i className="bi bi-journal-plus" /> Thêm vào nhật ký</button>
                 <p className="detail-footnote"><i className="bi bi-shield-check" /> Món ăn được lưu kèm giá trị dinh dưỡng tại thời điểm ghi.</p>
               </>
             ) : (

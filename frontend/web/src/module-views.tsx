@@ -19,10 +19,12 @@ export function Nutrition() {
   const scan = location.pathname === "/meal-ai" || location.pathname === "/nutrition/scan";
   const food = location.pathname === "/nutrition/foods";
   const style = food ? foodStyles : scan ? scanStyles : diaryStyles;
+  // Nutrition dialogs portal to document.body, outside the route's CSS scope.
+  const renderedStyle = scan ? `@scope (.nm-nutrition) { ${style} }` : style;
   return <>
     <nav className="nm-subnav" aria-label="Dinh dưỡng"><NavLink end to="/nutrition">Nhật ký ăn uống</NavLink><NavLink to="/nutrition/foods">Thực phẩm</NavLink><NavLink to="/nutrition/scan">Nhận diện món</NavLink></nav>
     <section className="nm-nutrition" key={location.pathname + location.search}>
-      <style>{`@scope (.nm-nutrition) { ${style} }`}</style>
+      <style>{renderedStyle}</style>
       {food ? <FoodCatalog embedded /> : scan ? <MealScan embedded /> : <Diary embedded initialDate={dateParam(query)} openMeal={query.get("add") === "meal"} />}
     </section>
   </>;

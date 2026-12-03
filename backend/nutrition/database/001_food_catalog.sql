@@ -43,13 +43,13 @@ INSERT INTO food_servings (food_id, name, grams)
 SELECT f.id, s.name, s.grams
 FROM (
   SELECT 1 food_id, '1 chén cơm' name, 150 grams UNION ALL SELECT 1, '1/2 chén', 75 UNION ALL
-  SELECT 2, '1 miếng vừa', 100 UNION ALL SELECT 2, '1/2 miếng', 50 UNION ALL
+  SELECT 2, '1 miếng', 100 UNION ALL SELECT 2, '1/2 miếng', 50 UNION ALL
   SELECT 3, '1 quả', 50 UNION ALL SELECT 3, '2 quả', 100 UNION ALL
-  SELECT 4, '1 đĩa nhỏ', 100 UNION ALL SELECT 4, '1 bát', 60 UNION ALL
-  SELECT 5, '1 quả vừa', 118 UNION ALL SELECT 5, '1 quả nhỏ', 80 UNION ALL
-  SELECT 6, '1 củ vừa', 130 UNION ALL SELECT 6, '1/2 củ', 65 UNION ALL
+  SELECT 4, '1 đĩa', 100 UNION ALL SELECT 4, '1 bát', 60 UNION ALL
+  SELECT 5, '1 quả', 118 UNION ALL
+  SELECT 6, '1 củ', 130 UNION ALL SELECT 6, '1/2 củ', 65 UNION ALL
   SELECT 7, '1 miếng', 100 UNION ALL SELECT 7, '1/2 miếng', 50 UNION ALL
-  SELECT 8, '1 miếng vừa', 120 UNION ALL SELECT 8, '1/2 miếng', 60 UNION ALL
+  SELECT 8, '1 miếng', 120 UNION ALL SELECT 8, '1/2 miếng', 60 UNION ALL
   SELECT 9, '1/2 quả', 75 UNION ALL SELECT 9, '1 quả', 150 UNION ALL
   SELECT 10, '1 hộp', 100 UNION ALL SELECT 10, '2 hộp', 200 UNION ALL
   SELECT 11, '1/2 cốc', 40 UNION ALL SELECT 11, '1 cốc', 80 UNION ALL
@@ -58,3 +58,10 @@ FROM (
 WHERE NOT EXISTS (
   SELECT 1 FROM food_servings existing WHERE existing.food_id = f.id AND existing.name = s.name
 );
+
+UPDATE food_servings SET name = '1 miếng' WHERE food_id = 2 AND name = '1 miếng vừa';
+UPDATE food_servings SET name = '1 đĩa' WHERE food_id = 4 AND name = '1 đĩa nhỏ';
+UPDATE food_servings SET name = '1 miếng' WHERE food_id = 8 AND name = '1 miếng vừa';
+DELETE FROM food_servings WHERE food_id = 5 AND name = '1 quả nhỏ';
+UPDATE food_servings SET name = '1 quả' WHERE food_id = 5 AND name = '1 quả vừa';
+UPDATE food_servings SET name = '1 củ' WHERE food_id = 6 AND name = '1 củ vừa';
