@@ -27,7 +27,7 @@
 		respond 404
 	}
 	handle {
-		root * {$NUTRIMATE_WEB_ROOT:front_end/dist}
+		root * {$NUTRIMATE_WEB_ROOT:frontend/web/dist}
 		try_files {path} /index.html
 		file_server
 	}

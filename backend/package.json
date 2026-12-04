@@ -1,0 +1,50 @@
+{
+  "name": "@nutrimate/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env planning/dev/main.ts",
+    "build": "node scripts/prepare-build.mjs && tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=.env dist/planning/src/main.js",
+    "dev:account": "node --watch --env-file-if-exists=.env --env-file-if-exists=account/.env account/src/server.js",
+    "start:account": "node --env-file-if-exists=.env --env-file-if-exists=account/.env account/src/server.js",
+    "schedule:account": "pnpm run start:account --schedule-once",
+    "test:account": "node --env-file-if-exists=.env.test --test account/test/*.test.js",
+    "dev:workout": "node --watch --env-file-if-exists=.env workout/src/server.js --dev",
+    "start:workout": "node --env-file-if-exists=.env workout/src/server.js",
+    "test:workout": "node --env-file-if-exists=.env.test --test --test-concurrency=1 workout/test/*.test.js",
+    "dev:nutrition": "node --watch --env-file-if-exists=.env nutrition/src/app.js",
+    "start:nutrition": "node --env-file-if-exists=.env nutrition/src/app.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-isolation=none \"planning/test/*.test.ts\"",
+    "test:sql": "node --env-file-if-exists=.env.test --test --test-isolation=none \"planning/test/sql/*.test.ts\"",
+    "db:seed:c1-demo": "node --env-file-if-exists=.env planning/dev/seed.ts",
+    "db:seed:c2-demo": "node --env-file-if-exists=.env planning/dev/seed.ts --weekly-plans",
+    "db:import-legacy": "node --env-file-if-exists=.env db/import-legacy.mjs",
+    "db:setup:local": "node --env-file=.env db/setup-local.ts",
+    "db:migrate": "pnpm run build && node --env-file-if-exists=.env dist/db/run.js migrate",
+    "db:seed": "pnpm run build && node --env-file-if-exists=.env dist/db/run.js seed"
+  },
+  "dependencies": {
+    "argon2": "^0.45.2",
+    "axios": "^1.21.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "cron-parser": "^5.10.7",
+    "decimal.js": "^10.6.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "google-auth-library": "^11.3.4",
+    "jsonwebtoken": "^9.0.3",
+    "knex": "3.3.0",
+    "multer": "^2.5.0",
+    "mysql2": "3.24.6",
+    "nodemailer": "^10.6.3",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.3"
+  }
+}

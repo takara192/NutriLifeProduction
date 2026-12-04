@@ -22,7 +22,7 @@ Danh sách đầy đủ và schema chính xác của phần đã chạy luôn c�
   - **Mobile:** header `Authorization: Bearer <token>` (token lấy từ `POST /auth/login` với `"client": "mobile"`).
   - **Web:** cookie HttpOnly do server đặt. Với request không phải GET/HEAD/OPTIONS phải thêm header `X-Nutrimate-Client: web`, nếu không server trả 403.
 - Thiếu hoặc hết hạn phiên: **401** kèm header `WWW-Authenticate: Bearer`. Client phải quay về màn hình đăng nhập.
-- Module viết **trong cùng ứng dụng FastAPI** không cần gọi HTTP: dùng dependency có sẵn trong `back_end/nutrimate/dependencies.py`: `Depends(current)` cho phiên, `Depends(current_user)` cho user. Chỉ dùng `GET /auth/me` khi gọi từ ngoài (app, service riêng).
+- Các API B, C và D xác minh phiên qua `GET /api/auth/me` của A, sử dụng adapter chung tại `backend/integration/account-session.ts`.
 
 ### 1.2 Định danh
 
@@ -239,7 +239,7 @@ Người dùng đã lập thực đơn cho tuần đó chưa.
 | `planned` | boolean | `true` nếu `days_planned > 0`. |
 | `days_planned` | integer 0–7 | Số ngày trong tuần đã có thực đơn. |
 
-A đổi ngày của lần nhắc sang tuần bằng lịch ISO (`date.isocalendar()` trong Python). Ví dụ lần nhắc ngày `2026-12-03` hỏi `week=2026-W49`. **Tuần ISO có thể khác năm lịch** (ngày `2027-01-01` thuộc `2026-W53`), nên `week` phải có năm ISO chứ không phải năm của ngày.
+A đổi ngày của lần nhắc sang tuần bằng lịch ISO. Ví dụ lần nhắc ngày `2026-12-03` hỏi `week=2026-W49`. **Tuần ISO có thể khác năm lịch** (ngày `2027-01-01` thuộc `2026-W53`), nên `week` phải có năm ISO chứ không phải năm của ngày.
 
 ### 3.5 Lỗi của ba endpoint
 
@@ -260,7 +260,7 @@ A đổi ngày của lần nhắc sang tuần bằng lịch ISO (`date.isocalend
 - **Khi hàm kiểm tra lỗi: hoãn và thử lại trong cửa sổ 5 phút.** Scheduler không coi lỗi đọc trạng thái là chưa hoàn thành. Adapter tích hợp phải giới hạn thời gian truy vấn; sau cửa sổ này không gửi nhắc cũ. Lỗi kiểm tra được ghi vào log máy chủ.
 - A không lưu kết quả. Một nhắc có thể bị hỏi **lặp lại mỗi phút trong tối đa 5 phút** quanh giờ đến hạn (A bù cho trường hợp server tạm dừng), cho đến khi nó được gửi hoặc bị bỏ qua. Vì vậy các endpoint này phải **nhanh và rẻ**: một truy vấn đếm theo `user_id` + ngày, có chỉ mục.
 - Một nhắc đã gửi thì **không** bị thu hồi nếu người dùng ghi bữa ngay sau đó.
-- Phía A, điểm gắn là `conditions.register(kind, ham_kiem_tra)` trong `back_end/nutrimate/conditions.py`. Nếu B, C, D nằm cùng ứng dụng thì có thể đăng ký thẳng một hàm Python đọc dữ liệu của mình thay vì gọi HTTP; hàm nhận `(db, user_id, due_local)` và trả `True` nếu đã làm. Cho tới khi có hàm nào được đăng ký, **mọi nhắc đều được gửi**. Hợp đồng dữ liệu ở §3 vẫn là chuẩn để hai bên hiểu giống nhau.
+- Scheduler A hiện tạo thông báo theo lịch, khoảng hiệu lực và ngoại lệ đã lưu. Việc bỏ nhắc theo trạng thái hoàn thành ở B/C/D vẫn là đề xuất theo hợp đồng ở §3.
 
 ## Bổ sung Module A 1.1
 
@@ -289,7 +289,7 @@ A đổi ngày của lần nhắc sang tuần bằng lịch ISO (`date.isocalend
 
 | # | Câu hỏi | Ai trả lời | Đề xuất mặc định |
 |---|---|---|---|
-| 1 | A xác thực với B/C/D thế nào khi gọi `…-status`? Token nội bộ chung, hay gọi hàm Python trực tiếp (cùng ứng dụng)? | Cả nhóm | Cùng ứng dụng: gọi hàm. Nếu tách service: một token nội bộ trong biến môi trường, không dùng token người dùng. |
+| 1 | A xác thực với B/C/D thế nào khi gọi `…-status`? Token nội bộ chung, hay gọi hàm nội bộ trực tiếp (cùng ứng dụng)? | Cả nhóm | Cùng ứng dụng: gọi hàm. Nếu tách service: một token nội bộ trong biến môi trường, không dùng token người dùng. |
 | 2 | Bảng phân công B/C/D ở §3 có đúng không (ai cung cấp endpoint nào)? | B, C, D | Theo bảng trên. |
 | 3 | `meal-status`: một nhắc `meal_log` được coi là "đã làm" khi có **bất kỳ** bữa nào trong ngày, hay phải đúng loại bữa/đúng khung giờ? | B cùng A | Bất kỳ bữa nào trong ngày (đơn giản, ít nhắc thừa nhất). |
 | 4 | `meal_type` gồm những giá trị nào? | B | `breakfast`, `lunch`, `dinner`, `snack`. |

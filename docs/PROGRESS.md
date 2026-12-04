@@ -573,3 +573,46 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 ## 2026-12-03 — Chuẩn bị nhánh C1–C3 để chia sẻ
 
 - Chọn `feat/c1-c3-test-workflow` từ snapshot local `8e067a6` theo yêu cầu đưa phiên bản hiện tại lên một nhánh riêng. Xác minh tên nhánh chưa có tại `origin`; cấu hình và thông tin đăng nhập QA local nằm trong Git ignore. Chạy lại `pnpm typecheck`, `pnpm --filter @nutrimate/web build` và `pnpm test` (26/26), đều đạt.
+
+## 2026-12-03 — Đối chiếu phạm vi C1–C3 trên Android
+
+- Trên `main` tại `458f9f2`, launcher `ProductActivity` mở giao diện React qua WebView. Sau khi đăng nhập, mục **Kế hoạch** có Công thức (xem, tạo, sửa, chọn đơn vị, xem trước dinh dưỡng, lưu nháp, công bố, lưu trữ), Thực đơn tuần (xem, lập, gợi ý, chỉnh, xem lịch sử, chuyển sang nhật ký ăn) và Mua sắm (đổi tuần trực tiếp, làm mới từ thực đơn, xem nguồn, lọc trạng thái, chỉnh lượng, đánh dấu đã mua). Màn Kotlin C2–C3 trong mã nguồn hỗ trợ xem thực đơn, xem và làm mới danh sách mua, đánh dấu hoặc bỏ đánh dấu đã mua.
+- Đối chiếu manifest, điều hướng và mã màn hình. `pnpm test` đạt 26/26 test backend. Môi trường hiện tại chưa có `adb` hoặc emulator để kiểm tra lại giao diện Android. Luồng ghi bữa đã có kết quả smoke trên emulator ngày 2026-12-02.
+
+## 2026-12-04 — Báo cáo đồ án nhóm NutriMate
+
+- Hoàn thành báo cáo Word tại `docs/Bao_cao_do_an_NutriMate.docx` và bản PDF tại `output/pdf/Bao_cao_do_an_NutriMate.pdf`. Báo cáo bám khung ba chương của mẫu, trình bày đều A–D và đối chiếu mã nguồn tại `458f9f2`. Bìa giữ tên đề tài theo báo cáo thiết kế nhóm, chừa thông tin hành chính và thông tin sinh viên chưa chốt.
+- Kết quả chạy lại: `pnpm typecheck` và `pnpm --filter @nutrimate/web build` đạt. `pnpm test` 26/26, `pnpm --filter @nutrimate/web test:account` 1/1 tệp, `pnpm --filter @nutrimate/backend test:workout` 39/39. `python -m pytest -q` tại `back_end/account` trên Python 3.12 đạt 190, bỏ qua 1 ca Gemini thật và có 1 cảnh báo deprecation từ Starlette/AnyIO.
+- `pnpm db:migrate` áp dụng 5 migration trên schema thử. `pnpm test:sql` đạt 8/8 trên MySQL 26.10.0 ở schema riêng sau khi chạy lại với binary logging tắt trong instance test để ca tạo trigger kiểm chứng rollback chạy được. Kịch bản `scripts/product-smoke.mjs` kèm bước chụp Chromium đạt 3 nhóm kiểm tra tích hợp và chụp 5 màn hình. Báo cáo dùng 4 hình đại diện A–D. Dữ liệu kiểm thử ở thư mục tạm, dịch vụ thử đã dừng.
+- Đã render và rà 36 trang A4, kiểm số trang mục lục và đối chiếu 12 hình, 16 bảng với các danh mục tương ứng. Kết quả camera/Android/HTTPS phát hành được trích từ hồ sơ trước đó. Lượt này chạy Chromium trên web, không kiểm lại Android, Gemini thật, FCM thật hoặc Health Connect trên thiết bị có nguồn.
+
+## 2026-12-04 — Đồng bộ bốn API về Node.js, Express và MySQL
+
+- Chuyển A (tài khoản, phiên, hồ sơ, mục tiêu, lịch nhắc, Google và push) sang Express tại `back_end/account/src/`. Chuyển D (buổi tập, nháp, camera, timer, Health Connect và báo cáo) sang MySQL tại `back_end/workout/src/`. Bốn API dùng cùng cấu hình `DB_*`. Giữ các đường dẫn web/Android và quy tắc định danh A qua adapter hiện có.
+- Migration `006_account_mysql.ts` và `007_workouts_mysql.ts` bổ sung các bảng A/D. Chuyển launcher, script scheduler, mẫu môi trường và hướng dẫn triển khai. Công cụ `pnpm db:import-legacy` đọc bản sao SQLite theo yêu cầu, giữ ID và phiên bản cũ, rồi nhập trong một giao dịch. Đã nhập thử 4 tài khoản, 6 phiên, 2 buổi tập cùng dữ liệu liên quan từ bản sao tổng hợp vào schema riêng. Tệp dữ liệu đang sử dụng chưa được chuyển.
+- Kiểm chứng bằng Node 24.21.0, pnpm 12.23.0 và MySQL 26.10.0 trên loopback riêng. `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, `pnpm db:migrate` (7 migration trên schema mới) và `git diff --check` đạt. `pnpm test` 26/26, `pnpm test:sql` 8/8, backend `test:workout` 39/39, backend `test:account` 3/3 và web `test:account` 6/6.
+- Khởi động đủ bốn API và web bằng `pnpm dev:product`. `scripts/account-a-smoke.mjs` và `scripts/product-smoke.mjs` đạt trên dữ liệu thử. Đã chạy lệnh `schedule:account` và ca retry outbox bằng sender giả lập. Chưa xác nhận Google, SMTP, FCM/Gemini thật hoặc build/chạy lại Android trong lượt này. Bộ pytest cũ được gỡ cùng backend Python. Kết quả Express hiện hành đến từ các ca Node và smoke nêu trên.
+
+## 2026-12-04 — Sắp xếp mã nguồn theo frontend, backend và Android
+
+- Chuyển web tích hợp vào `frontend/web/`, cùng tầng với `frontend/account/`, `frontend/nutrition/` và `frontend/workout/`. Chuyển bốn API vào `backend/{account,nutrition,planning,workout}/`, dùng chung migration và tiện ích MySQL trong `backend/db/`. Dự án Gradle nằm trong `android/`. Giữ các biến môi trường và tệp dữ liệu local trong Git ignore.
+- Cập nhật đường dẫn import, cấu hình workspace và lockfile, điểm chạy Vite/Express, bài kiểm thử, Compose, Caddy và tài liệu. Web build ra `frontend/web/dist/`. Bộ giao thức API và schema nghiệp vụ giữ theo bản trước khi chuyển thư mục.
+- `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, `pnpm build:apps` và `git diff --check` đạt. Các test đạt gồm backend C 26/26, SQL 8/8, backend A 3/3, backend D 39/39, web A 6/6, web D 9/9 và Expo A 7/7.
+- Áp 7 migration và 3 tệp SQL của B trên MySQL 26.10.0 riêng. Hai script `scripts/account-a-smoke.mjs` và `scripts/product-smoke.mjs` đạt qua launcher mới. Xác nhận tiến trình C chạy từ bản biên dịch, D phục vụ được bản build web riêng. `docker compose config --quiet` và `caddy validate` đạt. Chromium mở 6 màn A–D từ bản build do Caddy phục vụ. Dừng các dịch vụ thử sau khi kiểm tra.
+- `./android/gradlew -p android :app:assembleFullDebug` đạt với Gradle 9.8.2, daemon JDK 25, SDK Platform 37 và Build Tools 36.0.0 trong môi trường tạm. APK nằm trong `android/app/build/outputs/apk/full/debug/`. ADB không thấy thiết bị hoặc emulator để kiểm tra khi chạy app.
+- `./android/gradlew -p android :app:testFullDebugUnitTest` đạt 42/42 ca, gồm 12 lớp test.
+
+## 2026-12-04 — Chạy lại sản phẩm để xác minh lệnh khởi động
+
+- Checkout hiện tại dùng `backend/`, `frontend/` và bốn API Node.js. `pnpm install --frozen-lockfile` ban đầu gặp lỗi khóa store do sandbox chỉ đọc; chạy lại với quyền truy cập cache hoàn tất, lockfile giữ nguyên.
+- MySQL hệ thống đang chạy. Database dev `NutriMateProductLocal` có 5 migration trước kiểm tra; `DB_NAME=NutriMateProductLocal pnpm db:migrate` áp dụng thêm 2 migration A/D. Khởi động bằng `NUTRIMATE_PLAN_PORT=3010 node --env-file=backend/.env.product.local scripts/dev-product.mjs`. Web trả HTTP 200 ở cổng 5173, Nutrition health trả 200, A/C trả 401 cho khách chưa đăng nhập như dự kiến.
+- `node scripts/product-smoke.mjs` đạt 3 nhóm: phiên và quyền, danh mục → kế hoạch → bữa ăn, vận động → báo cáo → dẫn chứng. Script tạo tài khoản và dữ liệu thử trong schema dev này. Launcher báo `account/.env not found` vì cấu hình riêng là tùy chọn; API A vẫn khởi động và smoke đạt.
+- Dừng launcher bằng Ctrl+C. Một tiến trình Node `--watch` in assertion `FSEventWrap::GetInitialized` khi đóng watcher, nhưng launcher thoát mã 0 và cả năm cổng web/API đều ngừng phản hồi. Chưa kiểm gợi ý Ollama, Gemini hoặc Android trong lượt này.
+
+## 2026-12-04 — Bộ dữ liệu kiểm thử đa phân hệ cho một tài khoản dev
+
+- Trên schema dev `NutriMateProductLocal`, tạo tài khoản test theo email và mật khẩu người dùng cung cấp qua API đăng ký. Mật khẩu chỉ gửi tới API, không ghi vào Git hoặc tài liệu. Tạo hồ sơ, hai phiên bản mục tiêu và hai quy tắc nhắc lịch.
+- Qua API C1, tạo 15 công thức từ 12 thực phẩm danh mục B: 12 công thức đang công bố, hai công thức chỉ có bản nháp, một công thức lưu trữ. Một công thức đang công bố còn có bản nháp sửa mới để kiểm lịch sử phiên bản.
+- Qua API C2/C3, tạo ba tuần bắt đầu 30/11, 07/12 và 14/12/2026 với tổng 61 mục thực đơn, sáu bữa xác nhận từ kế hoạch. Làm mới hai danh sách mua (24 dòng), đánh dấu hai dòng đã mua và chỉnh một lượng thành 250,5 g; danh sách tuần thứ ba vẫn `STALE` để thử thao tác làm mới.
+- Qua API B/D, tạo thêm ba bữa ghi tay, 30 lần ghi nước và năm buổi tập trong các ngày 30/11–04/12. Một yêu cầu bài tập lúc đầu bị từ chối 422 vì thời gian ở tương lai; các buổi sau được đặt trong ngày hợp lệ. Kiểm tra đăng nhập, đọc thực đơn, nhật ký, báo cáo vận động, nhắc lịch và đếm trực tiếp trên MySQL: 15 công thức, ba tuần, 61 mục, 24 dòng mua, chín bữa, 30 lần uống nước, năm buổi tập, hai quy tắc nhắc lịch. Chưa tạo dữ liệu ảnh AI hoặc xác nhận tích hợp ngoại vi.
+- Phiên Vite ở cổng 5173 đã tồn tại trước thao tác; launcher khởi động thêm bị khóa cổng và tự thoát. Dữ liệu được nạp qua phiên đang chạy, không dừng tiến trình có sẵn.

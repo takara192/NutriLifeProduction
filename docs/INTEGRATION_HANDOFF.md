@@ -12,7 +12,7 @@ Ngày 2026-11-30. Sau lượt triển khai M4–M6 bỏ test, người dùng đ�
 
 ## Ghép backend vào ứng dụng chung
 
-`back_end/src/integration/member-c.ts` cung cấp `createMemberCModule(database, adapters, menuAi?)` (`menuAi` mặc định đọc từ biến môi trường `MENU_AI_*`); tất cả mô-đun dùng cùng Knex instance. Module trả `{ router, readers }`. Router gắn tại `/api/v1`, sau JSON parser. Có thể ghép trực tiếp vào composition root của nhóm, hoặc dùng entrypoint `pnpm --filter @nutrimate/backend start` sau build với `MEMBER_C_ADAPTER_MODULE`.
+`backend/planning/src/integration/member-c.ts` cung cấp `createMemberCModule(database, adapters, menuAi?)` (`menuAi` mặc định đọc từ biến môi trường `MENU_AI_*`); tất cả mô-đun dùng cùng Knex instance. Module trả `{ router, readers }`. Router gắn tại `/api/v1`, sau JSON parser. Có thể ghép trực tiếp vào composition root của nhóm, hoặc dùng entrypoint `pnpm --filter @nutrimate/backend start` sau build với `MEMBER_C_ADAPTER_MODULE`.
 
 Biến `MEMBER_C_ADAPTER_MODULE` là đường dẫn tệp JavaScript ESM do deployment cung cấp, tương đối với working directory backend hoặc tuyệt đối. Không lấy giá trị này từ request. Tệp export hàm đồng bộ `createAdapters(database): MemberCAdapters`. Nếu cần kết nối B/D, export thêm `connectMemberC(readers): void`; hook được gọi trước khi server listen. Không có adapter hoặc thiếu các phương thức bắt buộc thì server không mở API tích hợp. Entrypoint development vẫn dùng fixture riêng như trước.
 
@@ -33,7 +33,7 @@ Shape tường minh là `PlanReadResult` trong `plan-service.ts`: `{ plan, weekS
 
 ## FK khi A/B cung cấp migration
 
-`back_end/db/integration/member-c-foreign-keys.ts` nằm ngoài thư mục migration standalone. Sau khi hợp nhất migration thật `Users`/`Foods`, thêm một migration của chuỗi chung re-export `up`, `down`, `config` từ tệp này (bản build là `.js`). Thứ tự: A/B → bốn migration C (001–004) → FK tích hợp. Không chạy FK trước khi nguồn tồn tại, không tạo bảng giả A/B.
+`backend/db/integration/member-c-foreign-keys.ts` nằm ngoài thư mục migration standalone. Sau khi hợp nhất migration thật `Users`/`Foods`, thêm một migration của chuỗi chung re-export `up`, `down`, `config` từ tệp này (bản build là `.js`). Thứ tự: A/B → bốn migration C (001–004) → FK tích hợp. Không chạy FK trước khi nguồn tồn tại, không tạo bảng giả A/B.
 
 Migration 004 thêm `ShoppingItems.archivedSnapshotJson` nullable. Khi archive mới, C lưu status, computedQty, overrideQty, purchaseQty và contributions trước archive; API trả `archivedSnapshot`. Web/Android hiển thị snapshot này, còn computedQty hiện hành vẫn là 0. Archive có trước migration trả null vì không thể suy ra dấu PURCHASED đã mất; không backfill trạng thái giả. Snapshot gần nhất được giữ khi nguyên liệu xuất hiện lại, nhưng dòng hiện hành vẫn NEEDS_REVIEW.
 
@@ -43,7 +43,7 @@ MySQL DDL implicit commit: lỗi trong lúc gắn FK có thể để lại một
 
 ## Kết nối web và Android
 
-Web giữ API cùng origin và cookie do A quản lý. A gọi `configureApiWriteProtection` từ `front_end/src/recipes/api.ts` với hàm trả các header CSRF hiện hành, ví dụ `configureApiWriteProtection(() => auth.csrfHeaders())` khi ghép auth vào web. Tên header và cách lấy token do A cung cấp; C không tự tạo token. Hàm được gọi lại trước mỗi write để hỗ trợ xoay token. Xóa provider bằng `configureApiWriteProtection(undefined)` khi tháo tích hợp; logout và đổi tài khoản phải xóa dữ liệu màn hình cũ.
+Web giữ API cùng origin và cookie do A quản lý. A gọi `configureApiWriteProtection` từ `frontend/web/src/recipes/api.ts` với hàm trả các header CSRF hiện hành, ví dụ `configureApiWriteProtection(() => auth.csrfHeaders())` khi ghép auth vào web. Tên header và cách lấy token do A cung cấp; C không tự tạo token. Hàm được gọi lại trước mỗi write để hỗ trợ xoay token. Xóa provider bằng `configureApiWriteProtection(undefined)` khi tháo tích hợp; logout và đổi tài khoản phải xóa dữ liệu màn hình cũ.
 
 Android nhận API origin qua Gradle property `NUTRIMATE_API_BASE_URL`, ví dụ cấu hình trong `~/.gradle/gradle.properties` hoặc truyền `-PNUTRIMATE_API_BASE_URL=https://<máy-chủ-thật>/`. URL phải là HTTPS origin kết thúc `/`, không chứa tài khoản/query/fragment. Giá trị mặc định api.example.com chỉ giữ khả năng cấu hình source; không phải máy chủ đang hoạt động. Không đặt token trong Gradle/BuildConfig hoặc Git.
 
@@ -55,7 +55,7 @@ Android C3 dùng ViewModel giữ request qua tái tạo view, khóa thao tác kh
 
 1. Cấp database MySQL riêng, TLS production và biến môi trường theo README; backup trước migration trên DB có dữ liệu. Chạy migration qua chuỗi chung đã phối hợp A/B, không dùng lệnh setup dev cho production.
 2. Build backend/web bằng Node 24 và pnpm theo lockfile. Cấp module adapter thật, đặt `MEMBER_C_ADAPTER_MODULE`, khởi động API. Dùng reverse proxy HTTPS cho API và web; SPA fallback trả index.html cho route web, giữ `/api/v1` chuyển tới Express. Readiness hiện chỉ phản ánh kết nối DB, không chứng minh migration hay adapter hoạt động đúng.
-3. Gợi ý C2 dùng AI cục bộ: chạy Ollama trên máy chủ nội bộ (không công khai cổng 11434), tải mô hình, đặt `MENU_AI_PROVIDER=ollama`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `MENU_AI_TIMEOUT_MS` theo `back_end/.env.example`. `createMemberCModule` đọc cấu hình này mặc định; `MENU_AI_PROVIDER=off` hoặc AI lỗi thì gợi ý chạy bằng thuật toán. Reverse proxy cần cho phép request gợi ý kéo dài tới thời gian timeout đã đặt.
+3. Gợi ý C2 dùng AI cục bộ: chạy Ollama trên máy chủ nội bộ (không công khai cổng 11434), tải mô hình, đặt `MENU_AI_PROVIDER=ollama`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `MENU_AI_TIMEOUT_MS` theo `backend/.env.example`. `createMemberCModule` đọc cấu hình này mặc định; `MENU_AI_PROVIDER=off` hoặc AI lỗi thì gợi ý chạy bằng thuật toán. Reverse proxy cần cho phép request gợi ý kéo dài tới thời gian timeout đã đặt.
 4. Cấu hình URL Android và kết nối `ApiSession` với auth A; build bằng JDK 17, SDK 37. Bản debug đã build/xác minh chữ ký trong lượt sửa runtime; đường dẫn và giới hạn chạy thiết bị nằm trong PROGRESS.md.
 5. Luồng trình diễn có sẵn: C tạo/công bố công thức → tạo tuần → refresh mua sắm → B tạo/xác nhận draft → C đổi món chưa ghi → refresh thấy NEEDS_REVIEW → D đọc nguồn lịch sử. Số liệu F-GEN/F-INT trong spec là fixture tổng hợp, không dùng làm dữ liệu dinh dưỡng production.
 6. Bàn giao source, cấu hình mẫu và danh sách phần chờ ở đầu tài liệu. Không đính kèm token, mật khẩu hoặc dữ liệu người dùng thật. Nếu nghiệm thu được yêu cầu lại, dùng ma trận SPEC_C_V2 mục 20–21 và 29; actual/pass/fail còn để trống cho bản thay đổi này.
