@@ -1,0 +1,41 @@
+.training-page { display: grid; gap: 1rem; max-width: 72rem; margin-inline: auto; }
+.training-page .nm-title { margin-bottom: .25rem; }
+.training-grid, .training-library { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.training-today { background: linear-gradient(140deg, #edf6ee, #f8fbf6); }
+.training-card { display: grid; gap: .75rem; padding: 1.1rem; min-width: 0; }
+.training-card h2, .training-card p, .training-card ul, .training-card ol { margin: 0; }
+.training-card h2 { color: #214738; font-size: 1.15rem; }
+.training-card p, .training-card span { color: #4d6357; }
+.training-card a { text-decoration: none; }
+.training-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.training-actions, .training-choice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.training-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .65rem; }
+.training-fields > label { display: grid; gap: .35rem; color: #345547; }
+.training-fields input { border: 1px solid #d8e3db; border-radius: .65rem; min-height: 2.75rem; padding: .5rem .65rem; font: inherit; min-width: 0; background: #fff; }
+.training-fieldset { border: 0; margin: 0; padding: 0; }
+.training-fieldset legend { margin-bottom: .4rem; }
+.training-list li, .training-steps li { padding: .75rem 0; border-top: 1px solid #e5eee5; }
+.training-list { list-style: none; padding: 0; }
+.training-list li { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+.training-list li > div, .training-steps li > div { display: grid; gap: .25rem; }
+.training-steps { padding-inline-start: 1.4rem; }
+.training-steps li > p { margin-top: .35rem; font-size: .88rem; }
+.training-library summary, .training-manual summary { cursor: pointer; color: #245c44; padding-block: .3rem; }
+.training-library summary span { display: block; margin-top: .3rem; }
+.training-library details[open] > p { margin: .5rem 0; }
+.training-library { align-items: start; }
+.training-metric, .training-clock, .training-metrics strong { color: #245c44; font-size: clamp(1.2rem, 5vw, 1.75rem); font-weight: 800; }
+.training-clock { font-variant-numeric: tabular-nums; }
+.training-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.training-metrics > div { display: grid; gap: .3rem; background: #f0f7f0; padding: .7rem; border-radius: .75rem; }
+.training-manual form, .training-manual .training-fields { margin-top: .55rem; }
+.training-manual form { display: grid; gap: .65rem; }
+.training-active progress { flex: 1; min-width: 7rem; accent-color: #245c44; }
+.training-progress { margin-block: 1rem; }
+.workout-navigation [aria-current="page"] { font-weight: 750; background: #e6f2e8; }
+
+@media (max-width: 640px) {
+  .training-grid, .training-library { grid-template-columns: 1fr; }
+  .training-card { padding: .9rem; }
+  .training-list li { align-items: start; }
+}

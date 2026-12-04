@@ -495,3 +495,6 @@ a {
     font-size: 16px;
   }
 }
+.coach-energy { background: #edf5ed; border-color: #cdded0; }
+.coach-energy > strong { color: #245c44; font-size: 1.75rem; }
+.coach-energy > p { margin: .4rem 0 0; }

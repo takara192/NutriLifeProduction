@@ -165,3 +165,24 @@ export async function runScheduler(db, send, now = Date.now()) {
   }
   return count;
 }
+export function startScheduler(db, env) {
+  const interval = Number(env.SCHEDULER_INTERVAL_SECONDS ?? 60);
+  if (!Number.isInteger(interval) || interval !== 0 && (interval < 5 || interval > 600)) {
+    throw new Error("SCHEDULER_INTERVAL_SECONDS must be 0 or an integer from 5 to 600.");
+  }
+  const send = pushSender(env);
+  let activeJob;
+  const tick = () => {
+    if (!activeJob) {
+      activeJob = runScheduler(db, send).catch((error) =>
+        console.error("Reminder job failed", error.code ?? error.name)
+      ).finally(() => { activeJob = undefined; });
+    }
+  };
+  const timer = interval ? setInterval(tick, interval * 1000) : undefined;
+  if (timer) tick();
+  return async () => {
+    clearInterval(timer);
+    await activeJob;
+  };
+}

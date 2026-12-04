@@ -78,7 +78,6 @@ export function NotificationsPage() {
   return <>
     <div className="nm-title"><div><h1>Thông báo</h1><p>Xem lời nhắc và các thông báo của bạn.</p></div><button className="nm-button nm-button-secondary" onClick={refresh} disabled={busy}>Làm mới</button></div>
     {error && <p className="nm-feedback nm-feedback-error" role="alert">{error}</p>}{notice && <p className="nm-feedback" role="status">{notice}</p>}
-    {navigator.userAgent.includes("NutriMateAndroid/") && <a className="nm-button nm-button-secondary" href="/android/push">Thông báo trên Android</a>}
     <div className="nm-account-grid">
       <section className="nm-card nm-form"><h2>Hộp thư</h2><label>Lọc thông báo<ChoiceField aria-label="Lọc thông báo" value={filter} onChange={e => { setFilter(e.target.value); setPage(1); setInbox(null); }}><option value="all">Tất cả</option><option value="unread">Chưa đọc</option><option value="read">Đã đọc</option></ChoiceField></label>
       {inboxLoading ? <p role="status">Đang tải hộp thư…</p> : !inbox?.items.length ? <p>{filter === "unread" ? "Bạn đã đọc hết thông báo." : "Chưa có thông báo."}</p> : <ul className="nm-clean-list">{inbox.items.map(entry => <li key={entry.id}><div><strong>{reminderNames[entry.reminder_type ?? ""] ?? "Lịch nhắc"}{!entry.read_at && " · Chưa đọc"}</strong><small>{when(entry.scheduled_at)}</small></div><button className="nm-text-button" onClick={() => setQuery({ notification: entry.id })}>Mở thông báo</button></li>)}</ul>}

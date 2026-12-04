@@ -644,3 +644,25 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 - Qua API C2/C3, tạo ba tuần bắt đầu 30/11, 07/12 và 14/12/2026 với tổng 61 mục thực đơn, sáu bữa xác nhận từ kế hoạch. Làm mới hai danh sách mua (24 dòng), đánh dấu hai dòng đã mua và chỉnh một lượng thành 250,5 g; danh sách tuần thứ ba vẫn `STALE` để thử thao tác làm mới.
 - Qua API B/D, tạo thêm ba bữa ghi tay, 30 lần ghi nước và năm buổi tập trong các ngày 30/11–04/12. Một yêu cầu bài tập lúc đầu bị từ chối 422 vì thời gian ở tương lai; các buổi sau được đặt trong ngày hợp lệ. Kiểm tra đăng nhập, đọc thực đơn, nhật ký, báo cáo vận động, nhắc lịch và đếm trực tiếp trên MySQL: 15 công thức, ba tuần, 61 mục, 24 dòng mua, chín bữa, 30 lần uống nước, năm buổi tập, hai quy tắc nhắc lịch. Chưa tạo dữ liệu ảnh AI hoặc xác nhận tích hợp ngoại vi.
 - Phiên Vite ở cổng 5173 đã tồn tại trước thao tác; launcher khởi động thêm bị khóa cổng và tự thoát. Dữ liệu được nạp qua phiên đang chạy, không dừng tiến trình có sẵn.
+
+## 2026-12-03 — Tập cùng HLV bản đầu
+
+- Android có lối vào **Vận động → Tập cùng HLV**. Camera dựa vào tư thế bắt đầu nhìn ngang để tự chọn squat hoặc chống đẩy. Người dùng có thể sửa lựa chọn trước hiệp. Sau đếm ngược, thuật toán `nm-motion-3` ghi chu kỳ quan sát được, đánh giá biên độ và tư thế cuối lần, đồng thời nhắc bằng chữ và giọng cục bộ. Với chống đẩy, ứng dụng có thể nhắc chỉnh đường hông trong pha đẩy lên. Tiêu chí và ngưỡng đang ở mức thử nghiệm.
+- Sau khi xác nhận, hiệp được thêm vào bản nháp Vận động. Có thể tập nhiều hiệp, chọn tiếp tục hiệp đang dở và lưu hoàn chỉnh. Android và web đọc cùng số đếm gốc, số người dùng xác nhận và nhận xét từng lần từ API D. Phân tích camera cũ tiếp tục được đọc theo phiên bản đã lưu.
+- Schema D lên 5, thêm kết quả kcal cho các hiệp HLV. Backend dùng thời gian chuyển động có đủ dữ liệu đánh giá, cân nặng từ hồ sơ A và MET 3,0 theo mã `02056` của Adult Compendium 2024. Hiển thị phần kcal tăng thêm so với khi nghỉ. Thiếu cân nặng hoặc dữ liệu chuyển động thì hiển thị lý do. Số đã lưu giữ cân nặng làm căn cứ. Dữ liệu đầu vào chỉ gồm tóm tắt từng hiệp.
+- Đã build APK Full Debug và web. Trước khi người dùng yêu cầu dừng kiểm thử, bộ test Android Full Debug, 40 ca API D và 9 ca web D đã qua. Chưa đối chiếu khả năng nhận diện, độ chính xác đếm và lời nhắc trên clip người tập thật.
+
+## 2026-12-03 — Vận động theo mục tiêu và giáo án
+
+- Web và Android mở Vận động tại **Buổi hôm nay**. Người dùng đặt mục tiêu tập, trình độ, thời gian và ngày rảnh. D chọn một trong sáu giáo án định sẵn, hỗ trợ bản 10 phút và dời buổi trong cùng tuần. Thư viện, nhật ký và Health Connect có lối vào riêng.
+- Buổi được giao lưu lại thứ tự bài, số lần hoặc số giây và thời gian nghỉ. Android mở camera hoặc đồng hồ theo bước đã giao. HLV hướng dẫn squat/chống đẩy góc ngang, đếm và góp ý bằng giao diện/giọng thiết bị. Kết quả từng bước lưu trên server và có thể tiếp tục. Trình duyệt có đồng hồ đi bộ và cách xác nhận kết quả bằng tay. Bài camera ngoài squat/chống đẩy tiếp tục nằm trong luồng ghi riêng.
+- Kết thúc lưu một buổi tập vào nhật ký và cập nhật tiến độ theo mục tiêu tuần. Phân biệt hoàn thành, một phần và dừng. Tổng kết kcal dựa trên thời lượng có dữ liệu từ camera hoặc đồng hồ, cân nặng A và MET tham chiếu theo bài. Giáo án và kết quả lịch sử được giữ theo từng buổi. Schema SQLite D lên 6, thêm mục tiêu, lịch và kết quả từng bước.
+- TypeScript, build Vite và đóng gói Android Full Debug thành công. Bỏ qua chạy test và kiểm chứng động tác thật theo yêu cầu người dùng.
+
+## 2026-12-04 — Chuẩn hóa backend A–D và Android native
+
+- Backend sản phẩm chạy một tiến trình Express. Tuyến công khai giữ tiền tố hiện có. B/C/D dùng hợp đồng phiên nội bộ do A cung cấp. Scheduler A dùng chung vòng đời tiến trình. Giữ cấu hình chạy riêng cho từng phân hệ khi phát triển.
+- Web React dùng một API upstream. App Android khởi động vào màn native, dùng phiên Bearer riêng theo thiết bị và tổ chức màn hình theo tính năng. Đã nối các luồng A, B, C và D với API hiện có, tái sử dụng nhật ký vận động, camera, timer, Health Connect và xem thực đơn native.
+- Không tạo hoặc áp migration. Giữ các tệp schema và thay đổi giáo án có trước trong checkout.
+- `pnpm typecheck` và `pnpm build` đạt. Launcher trả 200 cho web và `/healthz`. API A, B, C, D và tiền tố Android D trả 401 khi không có phiên. Dùng cấu hình smoke không trỏ tới CSDL người dùng, readiness MySQL trả 503 như dự kiến. Chưa kiểm chứng luồng đăng nhập hoặc ghi dữ liệu trên MySQL thật trong lượt này.
+- `:app:assembleFullDebug` và `:app:assembleCoreDebug` đạt. Cài Full Debug lên emulator và mở thành công màn đăng nhập native. Cây giao diện có trường email/mật khẩu và không có WebView. Phạm vi kiểm tra này chưa bao gồm Google, FCM hay Health Connect với nguồn thật.

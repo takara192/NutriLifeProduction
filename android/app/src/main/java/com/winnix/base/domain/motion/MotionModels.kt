@@ -25,7 +25,7 @@ object MotionModels {
 )
 data class PosePoint(val x: Float,val y: Float,val visibility: Float,val presence: Float)
 data class PoseObservation(val timestampMs: Long,val width: Int,val height: Int,val poses: List<List<PosePoint>>,val inferenceMs: Double)
-data class MotionFeatures(val jointAngle: Double,val alignmentAngle: Double,val side: String,val reliable: Boolean,val holdQualified: Boolean=true,val startReady: Boolean=true,val rangeReached: Boolean=true)
+data class MotionFeatures(val jointAngle: Double,val alignmentAngle: Double,val side: String,val reliable: Boolean,val holdQualified: Boolean=true,val startReady: Boolean=true,val rangeReached: Boolean=true,val hipOffset: Double?=null)
 enum class PoseIssue { NO_PERSON, MULTIPLE_PEOPLE, MISSING_JOINTS, LOW_CONFIDENCE, OUT_OF_FRAME, NEED_SIDE_VIEW, FRAME_GAP }
 data class PoseInspection(val features: MotionFeatures?,val issue: PoseIssue?=null)
 fun poseIssueMessage(issue: PoseIssue?,exercise: String): String = when(issue){
@@ -46,7 +46,8 @@ fun poseIssueMessage(issue: PoseIssue?,exercise: String): String = when(issue){
     val observationIssues: Map<String,Int> = emptyMap(),
     val algorithmVersion: String?=null,val qualifiedMs: Long=0,val needsAdjustmentMs: Long=0,
 )
-data class MotionDisplay(val phase: CapturePhase,val repetitions: Int,val activeDurationMs: Long,val message: String,val jointAngle: Double?,val observedFrames: Int,val totalFrames: Int,val qualifiedMs: Long=0)
+data class MotionCoachCue(val code: String, val atMs: Long)
+data class MotionDisplay(val phase: CapturePhase,val repetitions: Int,val activeDurationMs: Long,val message: String,val jointAngle: Double?,val observedFrames: Int,val totalFrames: Int,val qualifiedMs: Long=0,val coachCue: MotionCoachCue?=null)
 @Serializable data class MotionCaptureResult(val analysis: MotionAnalysis,val confirmedReps: Long,val confirmedHoldSeconds: Long?=null)
 @Serializable data class MotionLease(val captureId: String,val leaseToken: String,val expiresAt: String)
 @Serializable data class MotionLeaseRequest(val captureId: String,val controllerId: String,val draftId: String?=null,val draftRevision: Int?=null)
@@ -57,6 +58,9 @@ fun feedbackLabel(code: String)=when(code){
     "BODY_ALIGNMENT"->"Vai, hông và cổ chân chưa giữ thẳng theo góc quan sát"
     "FAST_REPETITION"->"Chu kỳ quá nhanh để đánh giá ổn định"
     "OBSERVATION_GAP"->"Quan sát chưa đủ tin cậy để đánh giá lần này"
+    "HIP_DROPPED"->"Hông hạ dưới đường vai–cổ chân trong pha đẩy lên"
+    "HIP_RAISED"->"Hông cao hơn đường vai–cổ chân trong pha đẩy lên"
+    "INCOMPLETE_EXTENSION"->"Chưa trở về tư thế trên ở cuối lần"
     else->code
 }
 fun assessmentLabel(value: RepAssessment)=when(value){

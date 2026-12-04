@@ -6,7 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createApp } from "./app.js";
 import { openStore } from "./store.js";
 import { ApiError } from "./errors.js";
-import { accountCredentials, accountWriteAllowed, verifyAccount } from "../../integration/account-session.ts";
+import { accountCredentials, accountWriteAllowed, callAccount, verifyAccount } from "../../integration/account-session.ts";
 
 const development = process.argv.includes("--dev");
 if (development && process.env.NODE_ENV === "production")
@@ -55,6 +55,16 @@ const app = createApp({
   approvedHealthOrigins: JSON.parse(process.env.HEALTH_CONNECT_APPROVED_ORIGINS || '{}'),
   store,
   resolveUser,
+  async resolveProfileWeight(req) {
+    const credentials = accountCredentials(req);
+    if (!process.env.ACCOUNT_API_URL || !credentials) return null;
+    try {
+      const response = await callAccount('/api/profile', credentials);
+      return response.ok ? (await response.json()).weight_kg ?? null : null;
+    } catch {
+      return null;
+    }
+  },
   cursorSecret:
     process.env.CURSOR_SECRET ||
     (development && !process.env.ACCOUNT_API_URL ? "local-development-cursor-secret" : undefined),

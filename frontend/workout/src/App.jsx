@@ -41,6 +41,7 @@ function Results({ workout }) {
           </div>
         </div>
       </section>
+      {workout.coachEnergy && <CoachEnergy energy={workout.coachEnergy} />}
       <h2>Kết quả từng bài</h2>
       {workout.items.map((i, index) => (
         <section className="panel" key={i.id || index}>
@@ -101,13 +102,35 @@ function Results({ workout }) {
   );
 }
 
+const coachNumber = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+
+function CoachEnergy({ energy }) {
+  return <section className="panel coach-energy" aria-label="Kcal vận động ước tính">
+    <h3>Kcal vận động ước tính</h3>
+    {energy.status === "ESTIMATED" ? <>
+      <strong>{coachNumber.format(energy.activeKcal)} kcal</strong>
+      <p>{coachNumber.format(energy.observedMovementMs / 1000)} giây có dữ liệu tính · {coachNumber.format(energy.weightKg)} kg
+        {energy.met != null && " · " + energy.met + " MET"}</p>
+      <p className="muted">{energy.recordedSteps != null ?
+        energy.measuredSteps + "/" + energy.recordedSteps + " bước có dữ liệu từ camera hoặc đồng hồ." :
+        "Tính cho các hiệp camera, trên mức tiêu hao khi nghỉ."}</p>
+    </> : <p>{energy.status === "MISSING_WEIGHT" ? "Chưa đủ dữ liệu để ước tính. Cần cân nặng trong hồ sơ." :
+      "Chưa đủ dữ liệu để ước tính. Camera chưa quan sát đủ lần tập."}</p>}
+  </section>;
+}
+
 const assessment = { MEETS_CRITERIA: "Đạt tiêu chí đã kiểm tra", NEEDS_ADJUSTMENT: "Cần điều chỉnh", INSUFFICIENT_DATA: "Chưa đủ dữ liệu đánh giá" };
-const feedback = { SHALLOW_RANGE: "Biên độ còn nông", BODY_ALIGNMENT: "Kiểm tra đường vai–hông–cổ chân", FAST_REPETITION: "Động tác quá nhanh", OBSERVATION_GAP: "Quan sát chưa đủ ổn định" };
+const feedback = {
+  SHALLOW_RANGE: "Biên độ còn nông", BODY_ALIGNMENT: "Kiểm tra đường vai–hông–cổ chân", FAST_REPETITION: "Động tác quá nhanh",
+  OBSERVATION_GAP: "Quan sát chưa đủ ổn định", HIP_DROPPED: "Hông hạ dưới đường vai–cổ chân trong pha đẩy lên",
+  HIP_RAISED: "Hông cao hơn đường vai–cổ chân trong pha đẩy lên", INCOMPLETE_EXTENSION: "Chưa trở về tư thế trên ở cuối lần",
+};
 function MotionResults({ analysis: a, confirmed }) {
+  const label = a.algorithmVersion === "nm-motion-3" ? "HLV" : "Camera";
   return <details className="panel">
-    <summary>{a.hold ? `Camera: giữ ${Math.floor(a.hold.qualifiedMs/1000)} giây · Bạn xác nhận ${confirmed} giây` : `Camera: máy đếm ${a.machineReps} · Bạn xác nhận ${confirmed} lần`}</summary>
+    <summary>{a.hold ? `${label}: giữ ${Math.floor(a.hold.qualifiedMs/1000)} giây · Bạn xác nhận ${confirmed} giây` : `${label}: máy đếm ${a.machineReps} · Bạn xác nhận ${confirmed} lần`}</summary>
     {a.hold ? <p>Thời gian hiệp {formatDuration(Math.ceil(a.activeDurationMs/1000))}; giữ đáp ứng tiêu chí {Math.floor(a.hold.qualifiedMs/1000)} giây; cần điều chỉnh {Math.floor(a.hold.needsAdjustmentMs/1000)} giây; chưa quan sát đủ {Math.floor(a.hold.unobservedMs/1000)} giây.</p> : <p>{a.meetsCriteriaReps} đạt tiêu chí đã kiểm tra · {a.needsAdjustmentReps} cần điều chỉnh · {a.unassessedReps} chưa đủ dữ liệu</p>}
-    <p className="muted">Chỉ đánh giá biên độ quan sát được, nhịp và đường thân khi chống đẩy. Đây là tiêu chí thử nghiệm; không đánh giá toàn bộ kỹ thuật tập.</p>
+    <p className="muted">{label === "HLV" ? "Đánh giá thử nghiệm theo biên độ, tư thế cuối lần và đường thân khi chống đẩy nhìn ngang." : "Đánh giá thử nghiệm theo biên độ quan sát được, nhịp và đường thân khi chống đẩy."}</p>
     <p>Quan sát rõ {a.observedFrames}/{a.totalFrames} khung hình · {a.observationGaps} lần gián đoạn.</p>
     {a.observationIssues && <p className="muted">Khung chưa dùng được: {Object.entries(a.observationIssues).map(([code,n]) => ({NO_PERSON:"chưa thấy người",MULTIPLE_PEOPLE:"nhiều người",MISSING_JOINTS:"thiếu điểm khớp",LOW_CONFIDENCE:"khớp chưa rõ",OUT_OF_FRAME:"ngoài khung",NEED_SIDE_VIEW:"góc máy chưa phù hợp",FRAME_GAP:"gián đoạn khung"}[code] || code) + " " + n).join("; ")}</p>}
     <ol>{a.repetitions.map(r => <li key={r.index}>{assessment[r.status]}{r.feedbackCodes.length ? ": " + r.feedbackCodes.map(c => feedback[c] || c).join("; ") : ""}</li>)}</ol>
@@ -668,9 +691,10 @@ export function App({ sharedSession = false, historyDate = "" } = {}) {
                     <>
                       <Results workout={detail} />
                       <div className="row">
-                        <button disabled={locked} onClick={editWorkout}>
+                        {!detail.trainingSessionId && <button disabled={locked} onClick={editWorkout}>
                           Sửa buổi tập
-                        </button>
+                        </button>}
+                        {sharedSession && detail.trainingSessionId && <a href={"/workout?session=" + encodeURIComponent(detail.trainingSessionId)}>Xem tổng kết giáo án</a>}
                         <button
                           className="danger"
                           disabled={locked}

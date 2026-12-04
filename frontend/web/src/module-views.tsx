@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import FoodCatalog from "../../nutrition/src/App.jsx";
 import Diary from "../../nutrition/src/DiaryPage.jsx";
 import MealScan from "../../nutrition/src/MealAiPage.jsx";
@@ -7,6 +7,7 @@ import foodStyles from "../../nutrition/src/App.css?inline";
 import diaryStyles from "../../nutrition/src/DiaryPage.css?inline";
 import scanStyles from "../../nutrition/src/MealAiPage.css?inline";
 import workoutStyles from "../../workout/src/styles.css?inline";
+import { TrainingHome, TrainingSession } from "./training";
 
 const dateParam = (search: URLSearchParams) => {
   const date = search.get("date");
@@ -31,10 +32,22 @@ export function Nutrition() {
 }
 
 export function Workout() {
-  const { search } = useLocation();
-  const isAndroid = navigator.userAgent.includes("NutriMateAndroid/");
-  return <div className="nm-workout" key={search}><style>{`@scope (.nm-workout) { ${workoutStyles.replace(":root", ":scope")} }`}</style>
-    {isAndroid && <div className="nm-subnav" aria-label="Tính năng thiết bị"><a href="/android/native-workout">Tập với camera</a><a href="/android/native-workout?screen=health">Kết nối Health Connect</a></div>}
-    <WorkoutModule sharedSession historyDate={dateParam(new URLSearchParams(search))} />
-  </div>;
+  const { search, hash } = useLocation();
+  const query = new URLSearchParams(search);
+  const session = query.get("session");
+  const history = query.get("view") === "history" || Boolean(hash) || Boolean(dateParam(query));
+  const library = query.get("view") === "library";
+  return <>
+    <nav className="nm-subnav workout-navigation" aria-label="Vận động">
+      <Link to="/workout" aria-current={!history && !library ? "page" : undefined}>Buổi hôm nay</Link>
+      <Link to="/workout?view=library" aria-current={library ? "page" : undefined}>Thư viện</Link>
+      <Link to="/workout?view=history" aria-current={history ? "page" : undefined}>Nhật ký</Link>
+      <Link to="/workout#/health">Health Connect</Link>
+    </nav>
+    {session ? <TrainingSession key={session} id={session} /> : history ?
+      <div className="nm-workout" key={search}>
+        <style>{`@scope (.nm-workout) { ${workoutStyles.replace(":root", ":scope")} }`}</style>
+        <WorkoutModule sharedSession historyDate={dateParam(query)} />
+      </div> : <TrainingHome key={library ? "library" : "home"} library={library} />}
+  </>;
 }

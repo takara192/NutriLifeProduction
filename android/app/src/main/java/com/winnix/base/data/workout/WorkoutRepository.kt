@@ -5,6 +5,7 @@ import com.winnix.base.domain.motion.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 import okhttp3.MediaType.Companion.toMediaType
 import retrofit2.HttpException
@@ -33,6 +34,10 @@ data class WorkoutErrorContent(val code: String, val message: String, val fields
 class WorkoutApiException(val status: Int, val code: String, override val message: String, val fields: Map<String, String> = emptyMap()) : Exception(message)
 
 interface WorkoutApi {
+    @GET("api/v1/training/sessions/{id}/capture")
+    suspend fun trainingCapture(@Header("Authorization") auth: String, @Path("id") id: String): WorkoutEnvelope<TrainingCaptureStep>
+    @PUT("api/v1/training/sessions/{id}/steps/{index}")
+    suspend fun saveTrainingStep(@Header("Authorization") auth: String, @Path("id") id: String, @Path("index") index: Int, @Body data: JsonObject): WorkoutEnvelope<JsonObject>
     @POST("api/v1/motion-leases") suspend fun acquireMotion(@Header("Authorization") auth: String,@Body body: MotionLeaseRequest): WorkoutEnvelope<MotionLease>
     @PUT("api/v1/motion-leases/{captureId}") suspend fun renewMotion(@Header("Authorization") auth: String,@Path("captureId") captureId: String,@Header("X-Motion-Lease") token: String): WorkoutEnvelope<MotionLease>
     @DELETE("api/v1/motion-leases/{captureId}") suspend fun releaseMotion(@Header("Authorization") auth: String,@Path("captureId") captureId: String,@Header("X-Motion-Lease") token: String): WorkoutEnvelope<MotionLeaseReleased>
@@ -87,6 +92,10 @@ class WorkoutRepository @Inject constructor() {
             page.items.forEach { w -> validateSummary(w.id,w.name,w.startedAt,w.recordedDurationSeconds,w.kind,w.status,w.source,w.durationBasis,w.timeZone,w.revision,w.overview) }
         }
     }
+    suspend fun trainingCapture(s: WorkoutSession, id: String): TrainingCaptureStep =
+        call { api(s).trainingCapture("Bearer ${s.accessToken}", id).data }
+    suspend fun saveTrainingStep(s: WorkoutSession, id: String, index: Int, data: JsonObject) =
+        call { api(s).saveTrainingStep("Bearer ${s.accessToken}", id, index, data).data }
     suspend fun detail(s: WorkoutSession, id: String): WorkoutDetail = call { api(s).detail("Bearer ${s.accessToken}", id).data.also(::validateDetail) }
     suspend fun create(s: WorkoutSession, key: String, payload: CreateWorkout): WorkoutDetail = call { api(s).create("Bearer ${s.accessToken}", key, payload).data.also(::validateDetail) }
     suspend fun context(s: WorkoutSession): WorkoutContext = call { api(s).context("Bearer ${s.accessToken}").data.also { requireValid(it.storageScope.matches(Regex("[a-f0-9]{64}"))) } }

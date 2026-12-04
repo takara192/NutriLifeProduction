@@ -14,6 +14,9 @@ import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
 import com.winnix.base.domain.motion.MotionCaptureResult
+import com.winnix.base.domain.motion.COACH_AUTO_EXERCISE
+import com.winnix.base.domain.motion.COACH_MOTION_ALGORITHM
+import com.winnix.base.domain.motion.coachExercises
 import com.winnix.base.domain.motion.ActivityTimerResult
 import com.winnix.base.data.motion.ActivityTimerStore
 import com.winnix.base.data.motion.MotionCaptureStore
@@ -55,7 +58,7 @@ class WorkoutViewModel @Inject constructor(
     private var active: WorkoutSession?=null
     private var requestJob: Job?=null
     private var generation=0
-    private data class CameraTarget(val item: Int,val set: Int,val captureId: String,val generation: Int,val ownerScope: String)
+    private data class CameraTarget(val item: Int,val set: Int,val captureId: String,val generation: Int,val ownerScope: String,val coach: Boolean=false)
     private var cameraTarget: CameraTarget?=null
     private var serverScope: String?=null
     data class CameraLaunch(val exercise: String,val captureId: String,val ownerScope: String,val draftId: String?,val revision: Int?)
@@ -71,7 +74,11 @@ class WorkoutViewModel @Inject constructor(
         val key=scope?:return
         if(draft!=null||pending!=null){val ok=local.write(key,LocalWorkoutWorkspace(draft=draft,metadata=metadata,pending=pending));if(mutable.value.localIssue==ok)update { it.copy(localIssue=!ok) }}
     }
-    private fun clearLocal(){scope?.let(local::clear);recovery=null;update { it.copy(hasRecovery=false,localIssue=false) }}
+    private fun clearLocal(){
+        val abandoned = metadata.pendingCoachCaptureId ?: recovery?.metadata?.pendingCoachCaptureId
+        if (abandoned != null) serverScope?.let { motionStore.clear(it, abandoned) }
+        scope?.let(local::clear);recovery=null;update { it.copy(hasRecovery=false,localIssue=false) }
+    }
     fun discardRecovery(){if(mutable.value.loading)return;clearLocal()}
     fun restoreRecovery(){
         if(mutable.value.loading)return
@@ -99,6 +106,10 @@ class WorkoutViewModel @Inject constructor(
     fun editSet(index: Int,si: Int,block: (DraftSet)->DraftSet){editItem(index){it.copy(sets=it.sets.mapIndexed { i,set->if(i==si)block(set)else set })}}
     fun prepareCamera(index: Int,si: Int): CameraLaunch? {
         if(locked)return null;val form=draft?:return null;val item=form.items.getOrNull(index)?:return null;val set=item.sets.getOrNull(si)?:return null
+        if (metadata.pendingCoachCaptureId != null) {
+            failure(IllegalArgumentException("Hoàn tất hoặc bỏ hiệp HLV đang dở trước khi mở camera khác."))
+            return null
+        }
         val exercise=mutable.value.catalog.find { it.id==item.exerciseTypeId }?:return null
         if(!exercise.cameraAvailable||set.analysis!=null)return null
         val owner=serverScope?:return null;val captureId=set.pendingCaptureId?:UUID.randomUUID().toString()
@@ -108,11 +119,77 @@ class WorkoutViewModel @Inject constructor(
     }
     fun prepareTimer(index: Int): CameraLaunch? {
         if(locked)return null;val item=draft?.items?.getOrNull(index)?:return null
+        if (metadata.pendingCoachCaptureId != null) {
+            failure(IllegalArgumentException("Hoàn tất hoặc bỏ hiệp HLV đang dở trước khi dùng đồng hồ."))
+            return null
+        }
         val type=mutable.value.catalog.find {it.id==item.exerciseTypeId}?:return null
         if(type.measurementMode!=MeasurementMode.CONTINUOUS_DURATION||item.timer!=null)return null
         val owner=serverScope?:return null;val captureId=item.pendingTimerId?:UUID.randomUUID().toString()
         editItem(index){it.copy(pendingTimerId=captureId)};cameraTarget=CameraTarget(index,-1,captureId,generation,owner)
         return CameraLaunch(type.code,captureId,owner,metadata.draftId,metadata.draftId?.let {metadata.draftRevision})
+    }
+    fun prepareCoach(): CameraLaunch? {
+        if (locked || cameraTarget != null) return null
+        val owner = serverScope ?: return null
+        val fresh = draft == null && recovery == null
+        if (draft == null) start()
+        val form = draft ?: return null
+        if (metadata.pendingCoachCaptureId == null && hasPendingCapture()) {
+            failure(IllegalArgumentException("Xử lý hiệp camera hoặc đồng hồ đang dở trước khi tập cùng HLV."))
+            return null
+        }
+        if (form.items.sumOf { it.sets.size } >= 500 || form.items.size >= 50) {
+            failure(IllegalArgumentException("Buổi tập đã đạt giới hạn. Hãy lưu buổi này rồi bắt đầu buổi mới."))
+            return null
+        }
+        val captureId = metadata.pendingCoachCaptureId ?: UUID.randomUUID().toString()
+        metadata = metadata.copy(pendingCoachCaptureId = captureId, autoCoachDuration = fresh || metadata.autoCoachDuration)
+        if (fresh) draft = form.copy(name = "Buổi camera tự nhận diện").withSuggestedDuration(60)
+        persist()
+        cameraTarget = CameraTarget(-1, -1, captureId, generation, owner, coach = true)
+        redraw()
+        return CameraLaunch(COACH_AUTO_EXERCISE, captureId, owner, metadata.draftId, metadata.draftId?.let { metadata.draftRevision })
+    }
+
+    fun discardPendingCoach() {
+        if (locked) return
+        val id = metadata.pendingCoachCaptureId ?: return
+        serverScope?.let { motionStore.clear(it, id) }
+        metadata = metadata.copy(pendingCoachCaptureId = null)
+        persist()
+        redraw()
+    }
+
+    private fun appendCoachSet(target: CameraTarget, result: MotionCaptureResult) {
+        val form = draft ?: return
+        val type = mutable.value.catalog.firstOrNull { it.code == result.analysis.exerciseCode && it.code in coachExercises }
+        if (metadata.pendingCoachCaptureId != target.captureId || type == null ||
+            result.analysis.algorithmVersion != COACH_MOTION_ALGORITHM) {
+            failure(IllegalArgumentException("Hiệp HLV không khớp với bản nháp đang mở."))
+            return
+        }
+        val newSet = DraftSet(reps = result.confirmedReps.toString(),
+            seconds = ((result.analysis.activeDurationMs + 999) / 1000).toString(), analysis = result.analysis)
+        val last = form.items.lastOrNull()
+        val items = if (last != null && last.exerciseTypeId == type.id && last.sets.size < 50)
+            form.items.dropLast(1) + last.copy(sets = last.sets + newSet)
+        else if (form.items.size < 50) form.items + DraftExercise(type.id, sets = listOf(newSet))
+        else {
+            failure(IllegalArgumentException("Đã đủ 50 lượt bài. Xóa một lượt hoặc lưu hiệp vào buổi khác."))
+            return
+        }
+        val updated = form.copy(items = items)
+        val recorded = items.sumOf { (it.continuousSeconds.toLongOrNull() ?: 0L) +
+            it.sets.sumOf { set -> set.seconds.toLongOrNull() ?: 0L } }
+        draft = if (metadata.autoCoachDuration && form.usesSuggestedDuration()) updated.withSuggestedDuration(recorded.coerceAtLeast(1))
+            else updated
+        metadata = metadata.copy(pendingCoachCaptureId = null)
+        cameraTarget = null
+        review = null
+        persist()
+        if (!mutable.value.localIssue) motionStore.clear(target.ownerScope, target.captureId)
+        update { it.copy(screen = WorkoutScreen.EDITOR, notice = "Đã thêm hiệp ${type.name}. Tập hiệp tiếp hoặc hoàn tất để xem kcal.") }
     }
     fun applyTimer(result: ActivityTimerResult){
         val target=cameraTarget?:return;val item=draft?.items?.getOrNull(target.item)
@@ -122,12 +199,16 @@ class WorkoutViewModel @Inject constructor(
     }
     fun cameraCancelled(discardedId: String?=null){
         val target=cameraTarget?:return
-        if(discardedId==target.captureId&&target.generation==generation){if(target.set<0){editItem(target.item){it.copy(pendingTimerId=null)};timerStore.clear(target.ownerScope,target.captureId)}else{editSet(target.item,target.set){it.copy(pendingCaptureId=null)};motionStore.clear(target.ownerScope,target.captureId)}}
+        if(discardedId==target.captureId&&target.generation==generation){if(target.coach)discardPendingCoach()else if(target.set<0){editItem(target.item){it.copy(pendingTimerId=null)};timerStore.clear(target.ownerScope,target.captureId)}else{editSet(target.item,target.set){it.copy(pendingCaptureId=null)};motionStore.clear(target.ownerScope,target.captureId)}}
         cameraTarget=null;redraw()
     }
     fun applyCamera(result: MotionCaptureResult){
         val target=cameraTarget
         if(target==null||target.generation!=generation||target.ownerScope!=serverScope||result.analysis.captureId!=target.captureId){failure(IllegalArgumentException("Không còn đúng bản nhập/tài khoản để nhận hiệp. Khôi phục bản nháp rồi mở lại camera ở đúng hiệp."));return}
+        if (target.coach) {
+            appendCoachSet(target, result)
+            return
+        }
         val item=draft?.items?.getOrNull(target.item);val set=item?.sets?.getOrNull(target.set)
         if(set?.pendingCaptureId!=target.captureId||mutable.value.catalog.find { it.id==item.exerciseTypeId }?.code!=result.analysis.exerciseCode){failure(IllegalArgumentException("Bài/hiệp đang nhập đã thay đổi."));return}
         editSet(target.item,target.set){it.copy(reps=if(result.analysis.measurement=="HOLD")""else result.confirmedReps.toString(),seconds=(result.confirmedHoldSeconds?:((result.analysis.activeDurationMs+999)/1000)).toString(),analysis=result.analysis,pendingCaptureId=null)}
@@ -142,7 +223,7 @@ class WorkoutViewModel @Inject constructor(
     fun removeSet(index: Int,si: Int){editItem(index){it.copy(sets=it.sets.filterIndexed { i,_->i!=si })};redraw()}
     fun removeItem(index: Int){editItems { it.filterIndexed { i,_->i!=index } };redraw()}
     fun showReview(){if(locked)return;if(hasPendingCapture()){failure(IllegalArgumentException("Xác nhận hoặc bỏ lần ghi camera/đồng hồ đang dở trước khi lưu buổi."));return};try{review=draft?.toRequest(mutable.value.catalog)?:return;update { it.copy(screen=WorkoutScreen.REVIEW,error=null,errorCode=null,fields=emptyMap()) }}catch(e: WorkoutInputException){update { it.copy(error=e.message,fields=mapOf(e.field to e.message)) }}}
-    private fun hasPendingCapture()=draft?.items?.any {i->i.pendingTimerId!=null||i.sets.any {it.pendingCaptureId!=null}}==true
+    private fun hasPendingCapture()=metadata.pendingCoachCaptureId!=null||draft?.items?.any {i->i.pendingTimerId!=null||i.sets.any {it.pendingCaptureId!=null}}==true
     fun openDetail(id: String,savedNotice: String?=null){
         val s=active?:return;if(mutable.value.loading)return;val g=generation
         update { it.copy(screen=WorkoutScreen.DETAIL,loading=true,detail=null,detailId=id,error=null,errorCode=null,fields=emptyMap(),notice=savedNotice) }
@@ -158,6 +239,10 @@ class WorkoutViewModel @Inject constructor(
         execute(PendingWorkoutOperation(kind,UUID.randomUUID().toString(),path,if(kind=="update")metadata.editRevision else if(kind=="complete")metadata.draftRevision else null,body))
     }
     fun saveServerDraft(){
+        if (metadata.pendingCoachCaptureId != null) {
+            failure(IllegalArgumentException("Hoàn tất hoặc bỏ hiệp HLV đang dở trước khi lưu bản nháp lên hệ thống."))
+            return
+        }
         if(locked||metadata.editId!=null)return;val form=draft?:return
         if(hasPendingCapture()){failure(IllegalArgumentException("Xác nhận hoặc bỏ lần ghi đang dở trước khi lưu nháp lên hệ thống. Phần đang ghi vẫn giữ trên máy."));return}
         val id=metadata.draftId?:UUID.randomUUID().toString();metadata=metadata.copy(draftId=id)

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ApiError, invalid } from "./errors.js";
+import { estimateCoachEnergy } from './coach-energy.js';
 import {attachAnalysis} from './motion-analysis.js';
 import {attachTimer} from './activity-timers.js';
 import {quarantineImportedOverlaps} from './import-duplicates.js';
@@ -57,12 +58,14 @@ export function installMilestoneTwo(store) {
       throw new ApiError(410, "WORKOUT_DELETED", "Buổi tập đã bị xóa.");
     return row;
   }
-  function update(userId, id, revision, key, hash, payload) {
+  function update(userId, id, revision, key, hash, payload, profileWeight = null) {
     return db.write(userId, async () => {
       const replay = await receipt(userId, key, "update", id, hash);
       if (replay) return { data: await detail(userId, id), replayed: true };
       const original = await ownedWorkout(userId, id);
       checkVersion(original.revision, revision);
+      if (await db.prepare('SELECT 1 FROM training_sessions WHERE workout_id=?').get(id))
+        throw new ApiError(409, 'TRAINING_LINKED', 'Buổi được giao giữ nguyên kết quả từng bước. Mở tổng kết buổi để xem chi tiết.');
       const old = await detail(userId, id),
         itemIds = new Set(),
         setIds = new Set();
@@ -150,14 +153,16 @@ export function installMilestoneTwo(store) {
           await attachAnalysis(db,userId,s.id,s.analysis);
         }
       }
+      const coachEnergy = estimateCoachEnergy(prepared, profileWeight, old.coachEnergy);
       await db.prepare(
-        "UPDATE workouts SET name=?,started_at=?,ended_at=?,duration_seconds=?,notes=?,revision=revision+1,updated_at=? WHERE id=?",
+        "UPDATE workouts SET name=?,started_at=?,ended_at=?,duration_seconds=?,notes=?,coach_energy_json=?,revision=revision+1,updated_at=? WHERE id=?",
       ).run(
         payload.name,
         payload.startedAt,
         payload.endedAt,
         payload.recordedDurationSeconds,
         payload.notes,
+        coachEnergy ? JSON.stringify(coachEnergy) : null,
         new Date().toISOString(),
         id,
       );
@@ -177,10 +182,11 @@ export function installMilestoneTwo(store) {
       const row = await ownedWorkout(userId, id);
       checkVersion(row.revision, revision);
       const now = new Date().toISOString();
+      await db.prepare("UPDATE training_sessions SET status='VOID',workout_id=NULL,results_json='[]',summary_json=NULL WHERE workout_id=?").run(id);
       await db.prepare("DELETE FROM workout_exercises WHERE workout_id=?").run(id);
       // Keep a tombstone and creation key so a delayed original POST cannot resurrect it.
       await db.prepare(
-        "UPDATE workouts SET name='Buổi đã xóa',notes=NULL,ended_at=NULL,started_at=created_at,duration_seconds=1,deleted_at=?,updated_at=?,revision=revision+1 WHERE id=?",
+        "UPDATE workouts SET name='Buổi đã xóa',notes=NULL,coach_energy_json=NULL,ended_at=NULL,started_at=created_at,duration_seconds=1,deleted_at=?,updated_at=?,revision=revision+1 WHERE id=?",
       ).run(now, now, id);
       const data = { id, deleted: true, revision: revision + 1 };
       await remember(userId, key, "delete", id, hash, data);
@@ -293,7 +299,7 @@ export function installMilestoneTwo(store) {
       return { data, replayed: false };
     });
   }
-  function completeDraft(userId, id, revision, key, hash, payload, clock = Date.now) {
+  function completeDraft(userId, id, revision, key, hash, payload, clock = Date.now, profileWeight = null) {
     return db.write(userId, async () => {
       await checkCameraLease(userId, id, clock());
       const replay = await receipt(userId, key, "draft-complete", id, hash);
@@ -301,7 +307,7 @@ export function installMilestoneTwo(store) {
       const row = await draft(userId, id);
       checkVersion(row.revision, revision);
       // create joins this transaction; draft closure and completed workout are inseparable.
-      const result = await store.create(userId, key, hash, payload);
+      const result = await store.create(userId, key, hash, payload, profileWeight);
       await db.prepare(
         "UPDATE mutation_receipts SET response_json=? WHERE user_id=? AND target_id=? AND operation='draft-save'",
       ).run(JSON.stringify({ closed: true }), userId, id);

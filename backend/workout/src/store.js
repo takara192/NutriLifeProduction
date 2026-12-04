@@ -6,6 +6,7 @@ import {readAnalysis,attachAnalysis} from './motion-analysis.js';
 import {CAMERA_PROFILES,CONTINUOUS_CODES} from './exercise-profiles.js';
 import {readTimer,attachTimer} from './activity-timers.js';
 import {quarantineImportedOverlaps} from './import-duplicates.js';
+import { estimateCoachEnergy } from './coach-energy.js';
 
 export const EXERCISES = [
   ["squat", "Squat", "REPS", "Ghi số lần thực sự làm ở từng hiệp."],
@@ -34,8 +35,8 @@ export const EXERCISES = [
   ],
 ];
 
-export async function openStore(config) {
-  const db = openWorkoutDatabase(config);
+export async function openStore(config, sharedPool) {
+  const db = openWorkoutDatabase(config, sharedPool);
   try {
     const seed = db.prepare("INSERT INTO exercise_types(id,code,name,measurement_mode,instructions,display_order) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id");
     for (const [i, [code, name, mode, instructions]] of EXERCISES.entries()) {
@@ -113,8 +114,11 @@ export async function openStore(config) {
         "WORKOUT_DELETED",
         "Buổi tập đã bị xóa và không còn được tính vào báo cáo.",
       );
+    const trainingSessionId = (await db.prepare('SELECT id FROM training_sessions WHERE workout_id=?').get(id))?.id;
     return {
       ...(await summary(row)),
+      ...(trainingSessionId ? { trainingSessionId } : {}),
+      ...(row.coach_energy_json ? { coachEnergy: typeof row.coach_energy_json === 'string' ? JSON.parse(row.coach_energy_json) : row.coach_energy_json } : {}),
       items: await Promise.all((await db
         .prepare(
           "SELECT * FROM workout_exercises WHERE workout_id=? ORDER BY position",
@@ -167,7 +171,7 @@ export async function openStore(config) {
         })),
     };
   }
-  function create(userId, key, hash, payload) {
+  function create(userId, key, hash, payload, profileWeight = null, guidedEnergy = undefined) {
     return db.write(userId, async () => {
       const previous = await db
         .prepare(
@@ -186,8 +190,9 @@ export async function openStore(config) {
       }
       const id = randomUUID(),
         now = new Date().toISOString();
+      const coachEnergy = guidedEnergy ?? estimateCoachEnergy(payload.items, profileWeight);
       await db.prepare(
-        "INSERT INTO workouts(id,user_id,name,started_at,ended_at,duration_seconds,notes,request_key,payload_hash,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO workouts(id,user_id,name,started_at,ended_at,duration_seconds,notes,request_key,payload_hash,created_at,coach_energy_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
         id,
         userId,
@@ -199,6 +204,7 @@ export async function openStore(config) {
         key,
         hash,
         now,
+        coachEnergy ? JSON.stringify(coachEnergy) : null,
       );
       const insertItem = db.prepare(
         "INSERT INTO workout_exercises VALUES(?,?,?,?,?,?,?,?,?)",

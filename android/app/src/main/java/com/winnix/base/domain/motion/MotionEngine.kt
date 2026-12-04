@@ -21,16 +21,26 @@ class MotionEngine(private var saved: MotionSnapshot) {
     private var reliable=true
     private var cycleFrames=0
     private val profile=ExerciseProfiles.find(saved.exerciseCode)
+    private val coaching = saved.algorithmVersion == COACH_MOTION_ALGORITHM
+    private var coachCue: MotionCoachCue? = null
+    private var hipIssue: String? = null
+    private var hipIssueSince = 0L
+    private var recordedHipIssue: String? = null
+    private var returnMaximum = 0.0
     private var lastHold: Boolean?=null
     private var minRawAngle=180.0
     private var message="Đứng/nghiêng máy theo hướng dẫn, đưa toàn thân vào khung"
     init { if(saved.phase==CapturePhase.RUNNING)saved=saved.copy(phase=CapturePhase.PAUSED) }
-    @Synchronized fun start(now: Long,wall: String=Instant.now().toString()) {
+    @Synchronized fun start(now: Long,wall: String=Instant.now().toString(), preflightReady: Boolean = false) {
         if(saved.phase !in listOf(CapturePhase.READY,CapturePhase.PAUSED))return
         saved=saved.copy(phase=CapturePhase.RUNNING,startedAt=saved.startedAt?:wall,endedAt=null);runSince=now;resetCycle();message="Giữ tư thế trên ổn định để bắt đầu đếm"
+        if (coaching && preflightReady) {
+            cycle = Cycle.TOP
+            message = "Bắt đầu đếm. Thực hiện động tác."
+        }
     }
     private fun active(now: Long)=saved.activeDurationMs+(runSince?.let { (now-it).coerceAtLeast(0) }?:0)
-    private fun resetCycle(){cycle=Cycle.WAIT_TOP;side=null;smooth=null;stableSince=null;stableFrames=0;stableKey="";lastFrame=null;lost=false;lastHold=null}
+    private fun resetCycle(){cycle=Cycle.WAIT_TOP;side=null;smooth=null;stableSince=null;stableFrames=0;stableKey="";lastFrame=null;lost=false;lastHold=null;coachCue=null}
     @Synchronized fun pause(now: Long){if(saved.phase==CapturePhase.RUNNING){saved=saved.copy(activeDurationMs=active(now),phase=CapturePhase.PAUSED);runSince=null;resetCycle();message="Đã tạm dừng. Khi tiếp tục cần trở về tư thế trên."}}
     @Synchronized fun finish(now: Long,wall: String=Instant.now().toString()) {
         if(saved.phase==CapturePhase.REVIEW)return
@@ -45,7 +55,7 @@ class MotionEngine(private var saved: MotionSnapshot) {
         return stableFrames>=3&&now-(stableSince?:now)>=120
     }
     @Synchronized fun observe(observation: PoseObservation): MotionDisplay {
-        val inspected=PoseFeatures.inspect(observation,saved.exerciseCode,side)
+        val inspected=if (coaching) inspectCoachPose(observation,saved.exerciseCode,side) else PoseFeatures.inspect(observation,saved.exerciseCode,side)
         return feed(observation.timestampMs,inspected.features,observation.inferenceMs,observation.poses.size,inspected.issue)
     }
     @Synchronized fun feed(now: Long,features: MotionFeatures?,inferenceMs: Double=0.0,personCount: Int=1,issue: PoseIssue?=null): MotionDisplay {
@@ -60,7 +70,7 @@ class MotionEngine(private var saved: MotionSnapshot) {
             val reason=if(gap)PoseIssue.FRAME_GAP else issue?:if(personCount>1)PoseIssue.MULTIPLE_PEOPLE else PoseIssue.MISSING_JOINTS
             saved=saved.copy(observationIssues=saved.observationIssues+(reason.name to ((saved.observationIssues[reason.name]?:0)+1)))
             if(!lost)saved=saved.copy(observationGaps=saved.observationGaps+1)
-            cycle=Cycle.WAIT_TOP;side=null;smooth=null;stableKey="";stableSince=null;stableFrames=0;lost=true
+            cycle=Cycle.WAIT_TOP;side=null;smooth=null;stableKey="";stableSince=null;stableFrames=0;lost=true;coachCue=null
             message=poseIssueMessage(reason,saved.exerciseCode)
             lastHold=null
             return display(now)
@@ -81,6 +91,10 @@ class MotionEngine(private var saved: MotionSnapshot) {
         val raw=ExerciseProfiles.counterValue(saved.exerciseCode,features.jointAngle)
         val value=smooth?.let { it+0.45*(raw-it) }?:raw;smooth=value
         val offset=active(now)
+        if (coaching) {
+            recordCoachRep(now, previous, offset, value, features)
+            return display(now)
+        }
         val top=value>=profile.top&&features.startReady;val bottom=value<=profile.bottom&&features.rangeReached
         val isStable=stable(if(top)"TOP"else if(bottom)"BOTTOM"else "MIDDLE",now)
         if(cycle==Cycle.WAIT_TOP){if(top&&isStable){cycle=Cycle.TOP;message="Đã sẵn sàng. Thực hiện động tác."};return display(now)}
@@ -105,14 +119,98 @@ class MotionEngine(private var saved: MotionSnapshot) {
         }
         return display(now)
     }
-    @Synchronized fun display(now: Long)=MotionDisplay(saved.phase,saved.repetitions.size,active(now),message,smooth,saved.observedFrames,saved.totalFrames,saved.qualifiedMs)
+    private fun recordCoachRep(now: Long, previous: Long?, offset: Long, value: Double, features: MotionFeatures) {
+        if (cycle == Cycle.WAIT_TOP) {
+            if (stable(if (value >= profile.top - 3) "TOP" else "OTHER", now) && value >= profile.top - 3) {
+                cycle = Cycle.TOP
+                message = "Đã nhận tư thế bắt đầu. Thực hiện động tác."
+            }
+            return
+        }
+        if (cycle == Cycle.TOP) {
+            if (value >= profile.lowerStart || saved.repetitions.size >= 500) return
+            cycle = Cycle.LOWERING
+            cycleStart = offset
+            minAngle = value
+            minRawAngle = features.jointAngle
+            reliable = true
+            cycleFrames = 0
+            hipIssue = null
+            recordedHipIssue = null
+            returnMaximum = 0.0
+        }
+
+        minAngle = min(minAngle, value)
+        minRawAngle = min(minRawAngle, features.jointAngle)
+        reliable = reliable && features.reliable && (previous == null || now - previous <= 350)
+        cycleFrames++
+        if (offset - cycleStart > 15000) {
+            cycle = Cycle.WAIT_TOP
+            message = "Hãy về lại tư thế bắt đầu để tiếp tục đếm."
+            return
+        }
+        if (value - minAngle >= 5 && value < profile.top - 8 && reliable) {
+            val issue = when {
+                (features.hipOffset ?: 0.0) > .065 -> "HIP_DROPPED"
+                (features.hipOffset ?: 0.0) < -.065 -> "HIP_RAISED"
+                else -> null
+            }
+            if (issue == null || issue != hipIssue) {
+                hipIssue = issue
+                hipIssueSince = now
+            } else if (now - hipIssueSince >= 110 && recordedHipIssue == null) {
+                recordedHipIssue = issue
+                cue(issue, now)
+            }
+        } else hipIssue = null
+
+        val returning = value >= profile.top - 12 && value - minAngle >= 12
+        returnMaximum = if (returning) max(returnMaximum, features.jointAngle) else 0.0
+        if (!stable(if (returning) "RETURN" else "MOVING", now) || !returning) return
+
+        val length = offset - cycleStart
+        val codes = when {
+            length < 300 || cycleFrames < 4 || !reliable -> listOf("OBSERVATION_GAP")
+            else -> buildList {
+                if (minRawAngle > profile.depth) add("SHALLOW_RANGE")
+                if (returnMaximum < profile.top) add("INCOMPLETE_EXTENSION")
+                recordedHipIssue?.let(::add)
+            }.sorted()
+        }
+        val assessment = when {
+            "OBSERVATION_GAP" in codes -> RepAssessment.INSUFFICIENT_DATA
+            codes.isNotEmpty() -> RepAssessment.NEEDS_ADJUSTMENT
+            else -> RepAssessment.MEETS_CRITERIA
+        }
+        saved = saved.copy(repetitions = saved.repetitions + MotionRepetition(
+            saved.repetitions.size + 1, assessment, cycleStart, offset, minRawAngle, codes,
+        ))
+        message = "Lần ${saved.repetitions.size}: ${assessmentLabel(assessment)}"
+        val suggestion = if (recordedHipIssue in codes) recordedHipIssue else codes.firstOrNull()
+        if (suggestion != recordedHipIssue || recordedHipIssue != coachCue?.code) {
+            suggestion?.let { cue(it, now) }
+        }
+        cycle = Cycle.TOP
+    }
+
+    private fun cue(code: String, now: Long) {
+        if (coachCue?.let { now - it.atMs < 4500 } == true) return
+        coachCue = MotionCoachCue(code, now)
+    }
+
+    @Synchronized fun display(now: Long): MotionDisplay {
+        val recent = coachCue?.takeIf { saved.phase == CapturePhase.RUNNING && now - it.atMs < 3300 }
+        return MotionDisplay(saved.phase,saved.repetitions.size,active(now),
+            recent?.let { coachHint(it.code, saved.exerciseCode) } ?: message,
+            smooth,saved.observedFrames,saved.totalFrames,saved.qualifiedMs,recent)
+    }
     @Synchronized fun snapshot(now: Long)=saved.copy(activeDurationMs=active(now))
     @Synchronized fun analysis(): MotionAnalysis? {
         if(saved.phase!=CapturePhase.REVIEW||saved.observedFrames==0||saved.activeDurationMs<1||saved.startedAt==null||saved.endedAt==null)return null
         val model=MotionModels.find(saved.modelId)
         return MotionAnalysis(saved.captureId,saved.exerciseCode,algorithmVersion=saved.algorithmVersion?:MOTION_ALGORITHM,modelId=model.id,modelSha256=model.sha256,cameraFacing=saved.cameraFacing,startedAt=saved.startedAt!!,endedAt=saved.endedAt!!,activeDurationMs=saved.activeDurationMs,
             machineReps=saved.repetitions.size,meetsCriteriaReps=saved.repetitions.count { it.status==RepAssessment.MEETS_CRITERIA },needsAdjustmentReps=saved.repetitions.count { it.status==RepAssessment.NEEDS_ADJUSTMENT },unassessedReps=saved.repetitions.count { it.status==RepAssessment.INSUFFICIENT_DATA },totalFrames=saved.totalFrames,observedFrames=saved.observedFrames,observationGaps=saved.observationGaps,meanInferenceMs=saved.inferenceTotalMs/saved.totalFrames,repetitions=saved.repetitions,observationIssues=saved.observationIssues,
-            measurement=if(saved.algorithmVersion==CURRENT_MOTION_ALGORITHM)profile.measurement.name else null,profileVersion=if(saved.algorithmVersion==CURRENT_MOTION_ALGORITHM)profile.version else null,
+            measurement=if(saved.algorithmVersion in listOf(CURRENT_MOTION_ALGORITHM, COACH_MOTION_ALGORITHM))profile.measurement.name else null,profileVersion=if(saved.algorithmVersion in listOf(CURRENT_MOTION_ALGORITHM, COACH_MOTION_ALGORITHM))profile.version else null,
             hold=if(profile.measurement==CameraMeasurement.HOLD)HoldAssessment(saved.qualifiedMs,saved.needsAdjustmentMs,(saved.activeDurationMs-saved.qualifiedMs-saved.needsAdjustmentMs).coerceAtLeast(0))else null)
     }
 }

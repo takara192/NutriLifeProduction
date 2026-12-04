@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { dateInVietnam, formatNumber, productRequest, shiftDate, weekOf } from "./product-api";
 import { Icon } from "./today";
+import { TrainingProgress } from "./training";
 
 type Report = {
   workoutCount: number; recordedDurationSeconds: number; recordedDayCount: number;
@@ -78,6 +79,7 @@ export function ProgressPage() {
   return <div className="nm-progress">
     <div className="nm-title"><div><h1>Tiến độ</h1><p>Đối chiếu bữa ăn và buổi tập đã ghi trong tuần.</p></div><div className="nm-week-picker"><button type="button" aria-label="Tuần trước" onClick={() => setWeek(shiftDate(week, -7))}><Icon name="chevron-left" /></button><span>{shortDate(week)} – {shortDate(shiftDate(week, 6))}</span><button type="button" aria-label="Tuần sau" onClick={() => setWeek(shiftDate(week, 7))}><Icon name="chevron-right" /></button></div></div>
     {loadError && <p className="nm-feedback nm-feedback-error" role="alert">{loadError}</p>}
+    <TrainingProgress week={week} />
     <div className="nm-dashboard-bottom">
       <section className="nm-card nm-summary-card">
         <div className="nm-section-title"><h2>Vận động trong tuần</h2><Link to="/workout#/progress">Báo cáo theo nguồn <Icon name="arrow-right" /></Link></div>

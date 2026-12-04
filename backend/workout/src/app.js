@@ -8,6 +8,8 @@ import {
 import { ApiError, invalid } from "./errors.js";
 import {registerMotionLeases} from './motion-leases.js';
 import {registerHealthConnect} from './health-connect.js';
+import { hasCoachSets } from './coach-energy.js';
+import { registerTraining } from './training.js';
 import {
   normalizeWorkout,
   listQuery,
@@ -22,6 +24,7 @@ export function createApp({
   cursorSecret,
   now = () => Date.now(),
   approvedHealthOrigins = {},
+  resolveProfileWeight = async () => null,
 }) {
   if (!resolveUser || !cursorSecret)
     throw new Error(
@@ -54,6 +57,7 @@ export function createApp({
   app.use(express.json({ limit: "1mb", strict: true }));
   registerMotionLeases(app,store,now);
   registerHealthConnect(app,store,now,approvedHealthOrigins);
+  registerTraining(app, store, now, resolveProfileWeight);
   app.get("/api/v1/exercise-types", async (_req, res) =>
     res.json({ data: await store.catalog() }),
   );
@@ -77,7 +81,8 @@ export function createApp({
     const hash = createHash("sha256")
       .update(JSON.stringify(payload))
       .digest("hex");
-    const result = await store.create(req.userId, key, hash, payload);
+    const profileWeight = hasCoachSets(payload.items) ? await resolveProfileWeight(req) : null;
+    const result = await store.create(req.userId, key, hash, payload, profileWeight);
     res
       .status(result.replayed ? 200 : 201)
       .location(`/api/v1/workouts/${result.data.id}`)
@@ -166,6 +171,7 @@ export function createApp({
   app.put("/api/v1/workouts/:id", async (req, res) => {
     const { key, revision } = mutation(req);
     const payload = normalizeWorkout(req.body, await store.catalog(), now(), true);
+    const profileWeight = hasCoachSets(payload.items) ? await resolveProfileWeight(req) : null;
     const result = await store.update(
       req.userId,
       req.params.id,
@@ -173,6 +179,7 @@ export function createApp({
       key,
       digest({ revision, payload }),
       payload,
+      profileWeight,
     );
     res
       .set("ETag", '"' + result.data.revision + '"')
@@ -231,6 +238,7 @@ export function createApp({
   app.post("/api/v1/workout-drafts/:id/complete", async (req, res) => {
     const { key, revision } = mutation(req),
       payload = normalizeWorkout(req.body, await store.catalog(), now());
+    const profileWeight = hasCoachSets(payload.items) ? await resolveProfileWeight(req) : null;
     const result = await store.completeDraft(
       req.userId,
       req.params.id,
@@ -239,6 +247,7 @@ export function createApp({
       digest({ revision, payload }),
       payload,
       now,
+      profileWeight,
     );
     res
       .status(result.replayed ? 200 : 201)

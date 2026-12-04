@@ -19,16 +19,21 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        if (savedInstanceState == null && intent.getBooleanExtra(OPEN_WORKOUT, false)) {
+        if (savedInstanceState == null && (intent.getBooleanExtra(OPEN_WORKOUT, false) || intent.getBooleanExtra(OPEN_WEEK, false))) {
             val host = supportFragmentManager.findFragmentById(R.id.fragmentContainer) as NavHostFragment
             val navigation = host.navController
             navigation.graph = navigation.navInflater.inflate(R.navigation.nav_graph).apply {
-                setStartDestination(R.id.workoutFragment)
+                setStartDestination(if (intent.getBooleanExtra(OPEN_WEEK, false)) R.id.weeklyPlanFragment else R.id.workoutFragment)
             }
         }
     }
 
-    companion object { const val OPEN_WORKOUT = "openWorkout" }
+    companion object {
+        const val OPEN_WORKOUT = "openWorkout"
+        const val OPEN_COACH = "openCoach"
+        const val OPEN_WEEK = "openWeek"
+        const val OPEN_WORKOUT_ID = "workoutId"
+    }
 
     /**
      * Draws behind both system bars and the display cutout on every API level, not only on 35+ where

@@ -1,252 +1,240 @@
 package com.winnix.base.ui.core
 
-import android.annotation.SuppressLint
-import android.Manifest
+import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.os.Build
-import android.content.pm.PackageManager
-import android.view.Gravity
-import android.view.View
-import android.webkit.CookieManager
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.enableEdgeToEdge
+import android.text.InputType
+import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.lifecycleScope
-import com.winnix.base.ui.components.NutriMateOverlay
-import com.winnix.base.ui.components.nutriAction
-import com.winnix.base.ui.components.nutriNotice
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import com.winnix.base.BuildConfig
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.winnix.base.R
-import com.winnix.base.data.push.PushEnrollment
-import com.winnix.base.data.workout.WorkoutSessionManager
+import com.winnix.base.databinding.ActivityProductBinding
 import com.winnix.base.ui.health.HealthConnectActivity
+import com.winnix.base.ui.motion.ActivityTimerActivity
+import com.winnix.base.ui.motion.MotionCaptureActivity
+import com.winnix.base.ui.product.*
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
 class ProductActivity : AppCompatActivity() {
-    @Inject lateinit var workoutSession: WorkoutSessionManager
-
-    private lateinit var web: WebView
-    private lateinit var errorScreen: LinearLayout
-    private lateinit var message: TextView
-    private lateinit var origin: Uri
-    private var fileResult: ValueCallback<Array<Uri>>? = null
-    private var changingPush = false
-
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) changePush(true)
-        else nutriNotice("Bạn có thể bật quyền thông báo trong Cài đặt.")
+    private lateinit var binding: ActivityProductBinding
+    internal val model: ProductViewModel by viewModels()
+    internal val content: LinearLayout get() = binding.content
+    private var lastRender: ProductUiState? = null
+    private var launchedCapture = false
+    private var photoDescription = ""
+    private val camera = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val capture = model.state.value.capture
+        model.receiveCapture()
+        launchedCapture = false
+        if (capture != null && result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringExtra(MotionCaptureActivity.RESULT)?.let { model.saveCapture(capture, it) }
+        }
     }
-
-    private val selectImage = registerForActivityResult(ActivityResultContracts.GetContent()) { selected ->
-        fileResult?.onReceiveValue(selected?.let { arrayOf(it) })
-        fileResult = null
+    private val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) model.analyze(uri, photoDescription)
     }
-    private val nativeWorkout = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        workoutSession.updateFromTeamSession(origin.toString(), null)
-        if (::web.isInitialized) web.reload()
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) model.setPush(true)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        val root = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.nutrimate_page)) }
-        setContentView(root)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
-            view.updatePadding(safe.left, safe.top, safe.right, maxOf(safe.bottom, keyboard.bottom))
-            insets
+        binding = ActivityProductBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, values ->
+            val bars = values.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.updatePadding(top = bars.top, bottom = bars.bottom)
+            values
         }
-        origin = Uri.parse(BuildConfig.PRODUCT_URL)
-        errorScreen = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(24, 24, 24, 24)
-            visibility = View.GONE
+        launchedCapture = savedInstanceState?.getBoolean("captureLaunched") == true
+        photoDescription = savedInstanceState?.getString("photoDescription").orEmpty()
+        if (savedInstanceState == null) openIntent(intent)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { model.state.collect(::render) }
         }
-        message = TextView(this).apply { gravity = Gravity.CENTER; textSize = 17f }
-        errorScreen.addView(message)
-        errorScreen.addView(nutriAction("Thử lại", primary = true).apply {
-            setOnClickListener {
-                if (::web.isInitialized) {
-                    errorScreen.visibility = View.GONE
-                    web.visibility = View.VISIBLE
-                    web.loadUrl(origin.toString())
-                }
-            }
-        })
-        if (!validOrigin(origin)) {
-            root.addView(errorScreen, FrameLayout.LayoutParams(-1, -1))
-            showError("NutriMate cần địa chỉ máy chủ HTTPS để kết nối.")
-            return
-        }
-
-        web = WebView(this)
-        root.addView(web, FrameLayout.LayoutParams(-1, -1))
-        root.addView(errorScreen, FrameLayout.LayoutParams(-1, -1))
-        configureWeb()
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) loadStart(intent)
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                web.evaluateJavascript(
-                    "document.querySelector('[data-nutri-overlay]') ? (window.dispatchEvent(new Event('nutrimate:close-overlay')), true) : false"
-                ) { handled ->
-                    if (handled != "true") {
-                        if (web.canGoBack()) web.goBack() else finish()
-                    }
-                }
-            }
-        })
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (PushEnrollment.available(this) && PushEnrollment.enrolled(this)) PushEnrollment.queueRefresh(this)
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("captureLaunched", launchedCapture)
+        outState.putString("photoDescription", photoDescription)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (::web.isInitialized && intent.getBooleanExtra(OPEN_NOTIFICATIONS, false)) loadStart(intent)
+        openIntent(intent)
     }
 
-    private fun loadStart(intent: Intent) {
-        val url = if (intent.getBooleanExtra(OPEN_NOTIFICATIONS, false)) origin.buildUpon().path("/notifications").build() else origin
-        web.loadUrl(url.toString())
+    private fun openIntent(intent: Intent) {
+        if (intent.getBooleanExtra(OPEN_NOTIFICATIONS, false)) show(ProductPage.NOTIFICATIONS)
+        intent.data?.takeIf { it.scheme == "nutrimate" && it.host == "oauth" && it.path == "/google" }
+            ?.let { model.finishGoogle(it.getQueryParameter("code")) }
     }
 
-    private fun promptPush() {
-        if (changingPush) return
-        if (!PushEnrollment.available(this)) {
-            nutriNotice("Bản Android chưa có cấu hình Firebase.")
-            return
-        }
-        val enable = !PushEnrollment.enrolled(this)
-        NutriMateOverlay(this, "Thông báo trên Android")
-            .message(if (enable) "Nhận lịch nhắc NutriMate trên điện thoại này?" else "Tắt thông báo trên điện thoại này? Lịch nhắc vẫn có trong hộp thư.")
-            .action("Đóng").action(if (enable) "Bật" else "Tắt", primary = true) { if (enable && Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else changePush(enable)
-            }.show()
-    }
-
-    private fun changePush(enable: Boolean) {
-        if (changingPush) return
-        changingPush = true
-        lifecycleScope.launch {
+    private fun render(state: ProductUiState) {
+        binding.progress.isVisible = state.busy
+        binding.feedback.text = state.message
+        binding.feedback.isVisible = !state.message.isNullOrBlank()
+        state.browser?.let { url ->
+            model.receiveBrowser()
             try {
-                withContext(Dispatchers.IO) { PushEnrollment.change(applicationContext, enable) }
-                nutriNotice(if (enable) "Đã bật thông báo." else "Đã tắt thông báo.")
-            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                throw cancel
-            } catch (error: IllegalStateException) {
-                nutriNotice(error.message ?: "Chưa cập nhật được thông báo.")
-            } catch (_: Exception) {
-                nutriNotice("Chưa kết nối được dịch vụ thông báo. Hãy thử lại.")
-            } finally { changingPush = false }
+                startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (_: android.content.ActivityNotFoundException) {
+                toast("Thiết bị chưa có trình duyệt để đăng nhập Google.")
+            }
+        }
+        if (!state.busy && state.capture != null && !launchedCapture) openCapture(state.capture)
+        val previous = lastRender
+        val changed = previous == null || previous.email != state.email || previous.screen != state.screen
+            || previous.data !== state.data || previous.result !== state.result
+        if (!changed) return
+        lastRender = state
+        binding.navigationBar.isVisible = state.email != null
+        binding.navigation.removeAllViews()
+        content.removeAllViews()
+        if (state.email == null) return renderLogin()
+        for (page in topPages) {
+            val tab = Button(this).apply {
+                text = page.label
+                isSelected = state.screen.page == page
+                setOnClickListener { show(page) }
+            }
+            binding.navigation.addView(tab)
+        }
+        title(state.screen.page.label)
+        when (state.screen.page) {
+            ProductPage.TODAY -> renderToday(state)
+            ProductPage.NUTRITION -> renderNutrition(state)
+            ProductPage.FOODS -> renderFoods(state)
+            ProductPage.PLANNING -> renderPlanning(state)
+            ProductPage.RECIPES -> renderRecipes(state)
+            ProductPage.RECIPE -> renderRecipe(state)
+            ProductPage.PLAN_RECIPES -> renderPlanRecipes(state)
+            ProductPage.PLAN_DRAFT -> renderPlanDraft(state)
+            ProductPage.SHOPPING -> renderShopping(state)
+            ProductPage.WORKOUT -> renderWorkout(state)
+            ProductPage.TRAINING -> renderTraining(state)
+            ProductPage.PROGRESS -> renderProgress(state)
+            ProductPage.EXERCISE -> renderExerciseHistory(state)
+            ProductPage.ACCOUNT -> renderAccount(state)
+            ProductPage.NOTIFICATIONS -> renderNotifications(state)
+            ProductPage.SESSIONS -> renderSessions(state)
         }
     }
 
-    private fun validOrigin(uri: Uri): Boolean = uri.host != null &&
-        (uri.scheme == "https" || BuildConfig.DEBUG && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1", "10.0.2.2"))
+    private fun openCapture(capture: GuidedCapture) {
+        val step = capture.step
+        val intent = if (step.mode == "CAMERA") Intent(this, MotionCaptureActivity::class.java)
+            .putExtra(MotionCaptureActivity.GUIDED_REPS, requireNotNull(step.targetReps))
+        else Intent(this, ActivityTimerActivity::class.java)
+            .putExtra(ActivityTimerActivity.GUIDED_SECONDS, requireNotNull(step.targetSeconds))
+        intent.putExtra(MotionCaptureActivity.EXERCISE, step.exerciseCode)
+            .putExtra(MotionCaptureActivity.CAPTURE, step.captureId)
+            .putExtra(MotionCaptureActivity.OWNER, capture.scope)
+        launchedCapture = true
+        camera.launch(intent)
+    }
 
-    private fun sameOrigin(uri: Uri) = uri.scheme == origin.scheme && uri.host == origin.host && uri.port == origin.port
+    internal fun choosePhoto(description: String) {
+        photoDescription = description
+        pickPhoto.launch("image/*")
+    }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun configureWeb() {
-        web.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            allowFileAccess = false
-            allowContentAccess = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            setSupportMultipleWindows(false)
-            userAgentString += " NutriMateAndroid/${BuildConfig.VERSION_NAME}"
+    internal fun enablePush() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        else model.setPush(true)
+    }
+
+    internal fun openHealth() = startActivity(Intent(this, HealthConnectActivity::class.java))
+
+    internal fun openJournal(coach: Boolean = false, workoutId: String? = null) = startActivity(Intent(this, MainActivity::class.java)
+        .putExtra(MainActivity.OPEN_WORKOUT, true).putExtra(MainActivity.OPEN_COACH, coach)
+        .putExtra(MainActivity.OPEN_WORKOUT_ID, workoutId))
+
+    internal fun openWeeklyNative() = startActivity(Intent(this, MainActivity::class.java)
+        .putExtra(MainActivity.OPEN_WEEK, true))
+
+    internal fun show(page: ProductPage, item: String = "") = model.show(ProductScreen(page, item = item))
+
+    internal fun title(text: String) {
+        content.addView(TextView(this).apply {
+            this.text = text
+            textSize = 25f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, dp(12))
+        })
+    }
+
+    internal fun label(text: String) {
+        content.addView(TextView(this).apply { this.text = text; textSize = 16f; setPadding(0, dp(6), 0, dp(6)) })
+    }
+
+    internal fun action(text: String, click: () -> Unit) {
+        content.addView(Button(this).apply {
+            this.text = text
+            isAllCaps = false
+            setOnClickListener { if (!model.state.value.busy) safely(click) }
+        })
+    }
+
+    internal fun input(parent: LinearLayout, name: String, initial: String = "", type: Int = InputType.TYPE_CLASS_TEXT): EditText {
+        val field = EditText(this).apply { hint = name; inputType = type; setText(initial) }
+        parent.addView(TextView(this).apply { text = name })
+        parent.addView(field)
+        return field
+    }
+
+    internal fun form(title: String, button: String, build: (LinearLayout) -> (() -> Unit)) {
+        val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(12)) }
+        val scroll = ScrollView(this).apply { addView(fields) }
+        val send = build(fields)
+        val dialog = AlertDialog.Builder(this).setTitle(title).setView(scroll).setNegativeButton("Hủy", null)
+            .setPositiveButton(button, null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (safely(send)) dialog.dismiss()
+            }
         }
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (!request.isForMainFrame) return false
-                val requested = request.url
-                if (!sameOrigin(requested)) return true
-                if (requested.path == "/android/push") {
-                    promptPush()
-                    return true
-                }
-                if (requested.path != "/android/native-workout") return false
-                val cookies = CookieManager.getInstance().getCookie(origin.toString()).orEmpty()
-                val token = cookies.split(';').map(String::trim).firstOrNull { it.startsWith("nutrimate_session=") }?.substringAfter('=')
-                if (token.isNullOrBlank()) {
-                    web.loadUrl(origin.buildUpon().path("/account").appendQueryParameter("next", "workout").build().toString())
-                    return true
-                }
-                val api = origin.buildUpon().path("/native-workout/").build().toString()
-                workoutSession.updateFromTeamSession(api, token)
-                val intent = if (requested.getQueryParameter("screen") == "health") Intent(this@ProductActivity, HealthConnectActivity::class.java)
-                else Intent(this@ProductActivity, MainActivity::class.java).putExtra(MainActivity.OPEN_WORKOUT, true)
-                nativeWorkout.launch(intent)
-                return true
-            }
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) showError("Chưa kết nối được NutriMate. Hãy kiểm tra mạng rồi thử lại.")
-            }
-
-            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-                if (request.isForMainFrame) showError("Máy chủ NutriMate đang không phản hồi. Vui lòng thử lại.")
-            }
-        }
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(view: WebView, result: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                if (!sameOrigin(Uri.parse(view.url.orEmpty())) || !params.acceptTypes.any { it.startsWith("image/") }) return false
-                fileResult?.onReceiveValue(null)
-                fileResult = result
-                selectImage.launch("image/*")
-                return true
-            }
-        }
+        dialog.show()
     }
 
-    private fun showError(text: String) {
-        if (::web.isInitialized) web.visibility = View.GONE
-        message.text = text
-        errorScreen.visibility = View.VISIBLE
+    internal fun choose(title: String, items: List<String>, choose: (Int) -> Unit) {
+        if (items.isEmpty()) return toast("Chưa có mục nào.")
+        AlertDialog.Builder(this).setTitle(title).setItems(items.toTypedArray()) { _, position -> safely { choose(position) } }.show()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        if (::web.isInitialized) web.saveState(outState)
-        super.onSaveInstanceState(outState)
+    internal fun confirm(title: String, confirm: () -> Unit) {
+        AlertDialog.Builder(this).setMessage(title).setNegativeButton("Hủy", null)
+            .setPositiveButton("Xác nhận") { _, _ -> safely(confirm) }.show()
     }
 
-    override fun onDestroy() {
-        fileResult?.onReceiveValue(null)
-        if (::web.isInitialized) web.destroy()
-        super.onDestroy()
+    private fun safely(action: () -> Unit): Boolean = try {
+        action()
+        true
+    } catch (error: IllegalArgumentException) {
+        toast(error.message ?: "Kiểm tra lại dữ liệu đã nhập.")
+        false
     }
 
-    companion object { const val OPEN_NOTIFICATIONS = "openNutriMateNotifications" }
+    internal fun toast(text: String) { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
+    private fun dp(value: Int) = (resources.displayMetrics.density * value).toInt()
+
+    companion object {
+        const val OPEN_NOTIFICATIONS = "openNotifications"
+        private val topPages = listOf(ProductPage.TODAY, ProductPage.NUTRITION, ProductPage.PLANNING,
+            ProductPage.WORKOUT, ProductPage.PROGRESS, ProductPage.ACCOUNT)
+    }
 }

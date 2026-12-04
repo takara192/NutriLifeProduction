@@ -5,7 +5,7 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "dev:product": "node scripts/dev-product.mjs",
-    "dev": "pnpm -r --parallel run dev",
+    "dev": "pnpm dev:product",
     "build": "pnpm -r run build",
     "build:apps": "pnpm --filter @nutrimate/web build:nutrition && pnpm --filter @nutrimate/web build:workout && pnpm --filter @nutrimate/web build:account",
     "typecheck": "pnpm -r run typecheck",

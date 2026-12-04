@@ -61,7 +61,7 @@ export function Today({ account }: { account: Account | null }) {
         <p>Xem lại bữa ăn và buổi tập đã lưu trong báo cáo tuần.</p>
         <div className="nm-hero-actions">
           <Link className="nm-button nm-button-light" to={account ? "/nutrition?add=meal" : "/account?next=nutrition"}><Icon name="plus-lg" /> Thêm bữa ăn</Link>
-          <Link className="nm-button nm-button-outline" to={account ? "/workout#new" : "/account?next=workout"}><Icon name="activity" /> Ghi buổi tập</Link>
+          <Link className="nm-button nm-button-outline" to={account ? "/workout" : "/account?next=workout"}><Icon name="activity" /> Buổi tập hôm nay</Link>
         </div>
       </div>
       <div className="nm-hero-picture" aria-hidden="true" />

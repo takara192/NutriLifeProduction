@@ -1,7 +1,6 @@
 package com.winnix.base.data.push
 
 import android.content.Context
-import android.webkit.CookieManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -14,6 +13,11 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.winnix.base.BuildConfig
+import com.winnix.base.data.product.ProductRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +29,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface PushSessionAccess {
+    fun productRepository(): ProductRepository
+}
+
 internal object PushEnrollment {
     private const val SESSION = "enabled_session"
     private val json = "application/json".toMediaType()
@@ -32,27 +42,25 @@ internal object PushEnrollment {
         .followRedirects(false).followSslRedirects(false).build()
 
     private fun prefs(context: Context) = context.getSharedPreferences("nutrimate_push", Context.MODE_PRIVATE)
-    private fun base() = BuildConfig.PRODUCT_URL.toHttpUrlOrNull()?.takeIf {
+    private fun base() = BuildConfig.BASE_URL.toHttpUrlOrNull()?.takeIf {
         it.isHttps || (BuildConfig.DEBUG && it.host in setOf("localhost", "127.0.0.1", "10.0.2.2"))
     }
 
-    private fun currentSession(): String? = base()?.let { origin ->
-        CookieManager.getInstance().getCookie(origin.toString())?.split(';')?.asSequence()?.map(String::trim)
-            ?.firstOrNull { it.startsWith("nutrimate_session=") }?.substringAfter('=')?.takeIf(String::isNotBlank)
-    }
+    private fun currentSession(context: Context): String? =
+        EntryPointAccessors.fromApplication(context, PushSessionAccess::class.java).productRepository().savedToken()
 
     private fun fingerprint(session: String) = MessageDigest.getInstance("SHA-256")
         .digest(session.toByteArray()).joinToString("") { "%02x".format(it) }
 
     fun available(context: Context) = FirebaseApp.getApps(context).any { it.name == FirebaseApp.DEFAULT_APP_NAME }
 
-    fun enrolled(context: Context): Boolean = currentSession()?.let { session ->
+    fun enrolled(context: Context): Boolean = currentSession(context)?.let { session ->
         prefs(context).getString(SESSION, null) == fingerprint(session)
     } ?: false
 
     @Synchronized
     fun change(context: Context, enable: Boolean) {
-        val session = currentSession() ?: error("Đăng nhập để quản lý thông báo.")
+        val session = currentSession(context) ?: error("Đăng nhập để quản lý thông báo.")
         if (!enable) {
             prefs(context).edit().remove(SESSION).commit()
             NotificationManagerCompat.from(context).cancelAll()
@@ -64,7 +72,7 @@ internal object PushEnrollment {
         check(available(context)) { "Bản Android chưa có cấu hình Firebase." }
         check(NotificationManagerCompat.from(context).areNotificationsEnabled()) { "Hãy cấp quyền thông báo cho NutriMate." }
         register(session)
-        check(currentSession() == session) { "Phiên đã thay đổi. Hãy bật thông báo lại trong tài khoản hiện tại." }
+        check(currentSession(context) == session) { "Phiên đã thay đổi. Hãy bật thông báo lại trong tài khoản hiện tại." }
         prefs(context).edit().putString(SESSION, fingerprint(session)).commit()
         FirebaseMessaging.getInstance().isAutoInitEnabled = true
     }
@@ -72,7 +80,7 @@ internal object PushEnrollment {
     @Synchronized
     fun refresh(context: Context) {
         if (!available(context) || !enrolled(context) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-        val session = currentSession() ?: return
+        val session = currentSession(context) ?: return
         if (prefs(context).getString(SESSION, null) == fingerprint(session)) register(session)
     }
 
@@ -91,11 +99,11 @@ internal object PushEnrollment {
 
     fun unreadReminder(context: Context, id: String): Boolean {
         if (!id.matches(Regex("[a-f0-9]{32}"))) return false
-        val session = currentSession() ?: return false
+        val session = currentSession(context) ?: return false
         val binding = fingerprint(session)
         if (prefs(context).getString(SESSION, null) != binding) return false
         val (status, body) = exchange("/api/notifications/$id", session, "GET")
-        if (status != 200 || body == null || currentSession() != session || prefs(context).getString(SESSION, null) != binding) return false
+        if (status != 200 || body == null || currentSession(context) != session || prefs(context).getString(SESSION, null) != binding) return false
         return JSONObject(body).let { it.optString("id") == id && it.has("read_at") && it.isNull("read_at") }
     }
 

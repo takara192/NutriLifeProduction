@@ -77,6 +77,8 @@ fun WorkoutDraft.toRequest(catalog: List<ExerciseType>, clock: Clock = Clock.sys
 }
 
 private fun durationMinutes(seconds: Long)=BigDecimal(seconds).divide(BigDecimal(60),8,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+fun WorkoutDraft.withSuggestedDuration(seconds: Long) = copy(minutes = durationMinutes(seconds), originalDurationSeconds = seconds)
+fun WorkoutDraft.usesSuggestedDuration() = originalDurationSeconds?.let { minutes == durationMinutes(it) } == true
 fun WorkoutDetail.toDraft(): WorkoutDraft {
     val local=java.time.Instant.parse(startedAt).atZone(workoutZone)
     return WorkoutDraft(name,local.toLocalDate().toString(),local.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")),durationMinutes(recordedDurationSeconds),notes.orEmpty(),
@@ -84,7 +86,10 @@ fun WorkoutDetail.toDraft(): WorkoutDraft {
 }
 fun mondayFor(date: String=java.time.LocalDate.now(workoutZone).toString()): String=LocalDate.parse(date).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).toString()
 
-@Serializable data class DraftMetadata(val editId: String? = null,val editRevision: Int? = null,val draftId: String? = null,val draftRevision: Int = 0)
+@Serializable data class DraftMetadata(
+    val editId: String? = null, val editRevision: Int? = null, val draftId: String? = null, val draftRevision: Int = 0,
+    val pendingCoachCaptureId: String? = null, val autoCoachDuration: Boolean = false,
+)
 @Serializable data class PendingWorkoutOperation(val kind: String,val key: String,val path: String,val revision: Int? = null,val payload: CreateWorkout? = null,val form: WorkoutDraft? = null)
 @Serializable data class LocalWorkoutWorkspace(val version: Int = 2,val draft: WorkoutDraft? = null,val metadata: DraftMetadata = DraftMetadata(),val pending: PendingWorkoutOperation? = null)
 

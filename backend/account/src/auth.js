@@ -83,13 +83,17 @@ export function accountAuth(db, env) {
     }
     const session = await identify(req);
     if (!session) throw noSession();
+    await touchSession(session);
+    req.session = session;
+    next();
+  }
+
+  async function touchSession(session) {
     const threshold = stamp(Date.now() - 60000);
     if (!session.last_seen || session.last_seen < threshold) {
       await db("sessions").where({ id: session.id }).whereNull("revoked")
         .where((q) => q.whereNull("last_seen").orWhere("last_seen", "<", threshold)).update({ last_seen: now() });
     }
-    req.session = session;
-    next();
   }
 
   async function createSession(connection, user, client, device) {
@@ -234,5 +238,5 @@ export function accountAuth(db, env) {
     });
   }
 
-  return { required, identify, createSession, deliverSession, mount };
+  return { required, identify, touchSession, createSession, deliverSession, mount };
 }

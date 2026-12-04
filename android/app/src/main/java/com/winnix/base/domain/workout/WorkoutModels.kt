@@ -47,6 +47,21 @@ data class WorkoutDetail(
     val recordedDurationSeconds: Long, val durationBasis: String, val notes: String?,
     val revision: Int, val createdAt: String, val updatedAt: String,
     val overview: WorkoutOverview, val exerciseNames: List<String>, val items: List<WorkoutExercise>,
+    val coachEnergy: CoachEnergy? = null,
+    val trainingSessionId: String? = null,
+)
+
+@Serializable
+data class CoachEnergy(
+    val method: String, val activityCode: String? = null, val met: Double? = null, val status: String,
+    val observedMovementMs: Long, val weightKg: Double? = null, val activeKcal: Double? = null,
+    val measuredSteps: Int? = null, val recordedSteps: Int? = null,
+)
+
+@Serializable
+data class TrainingCaptureStep(
+    val index: Int, val captureId: String, val exerciseCode: String, val mode: String,
+    val targetReps: Int? = null, val targetSeconds: Int? = null,
 )
 
 @Serializable

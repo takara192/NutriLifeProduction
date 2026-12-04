@@ -73,7 +73,7 @@ function App() {
   const nextSection = new URLSearchParams(location.search).get("next");
   const reset = new URLSearchParams(location.search).get("reset");
   const resetCode = typeof location.state?.resetCode === "string" ? location.state.resetCode : "";
-  const returnPaths: Record<string, string> = { notifications: "/notifications", goals: "/goals", nutrition: "/nutrition?add=meal", workout: "/workout#new", "weekly-plans": "/weekly-plans", progress: "/progress" };
+  const returnPaths: Record<string, string> = { notifications: "/notifications", goals: "/goals", nutrition: "/nutrition?add=meal", workout: "/workout", "weekly-plans": "/weekly-plans", progress: "/progress" };
   const returnPathBase = nextSection && Object.hasOwn(returnPaths, nextSection) ? returnPaths[nextSection] : "/";
   const notification = new URLSearchParams(location.search).get("notification");
   const notificationId = notification && /^[\w-]{1,128}$/.test(notification) ? notification : null;

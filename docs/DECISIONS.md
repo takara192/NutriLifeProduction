@@ -2,6 +2,8 @@
 
 ## Đã xác nhận
 
+- 2026-12-04. Người dùng duyệt chuẩn hóa toàn bộ A–D. Sản phẩm khởi động một Express backend theo mô-đun, web React và Android native Kotlin/XML/ViewBinding theo MVVM. Giữ schema hiện có, phạm vi công việc này không có migration mới và kiểm tra tập trung vào build, khởi động.
+
 - 2026-12-04. Người dùng duyệt cấu trúc `frontend/`, `backend/` và `android/`. Web tích hợp nằm trong `frontend/web/`, còn các giao diện riêng của A, B và D cùng nằm trong `frontend/`. Bốn API đặt trong các thư mục theo nghiệp vụ dưới `backend/`, với migration MySQL chung ở `backend/db/`. Dự án Kotlin và Gradle nằm ở `android/`.
 
 - 2026-12-04. Người dùng yêu cầu đồng bộ toàn bộ backend về Node.js, Express và MySQL. A và D dùng cùng schema cấu hình `DB_*` với B/C. Giữ các tuyến API và payload tích hợp để web/Android tiếp tục dùng hợp đồng hiện hành. `users.id` giữ UUID dạng 32 ký tự của A. Adapter tích hợp chuẩn hóa sang UUID có dấu gạch như trước. Dữ liệu cũ được hỗ trợ nhập có chủ đích và bảo toàn ID.

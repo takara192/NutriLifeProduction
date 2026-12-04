@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node --experimental-strip-types --env-file-if-exists=.env planning/dev/main.ts",
     "build": "node scripts/prepare-build.mjs && tsc -p tsconfig.build.json",
-    "start": "node --env-file-if-exists=.env dist/planning/src/main.js",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=account/.env product.js",
     "dev:account": "node --watch --env-file-if-exists=.env --env-file-if-exists=account/.env account/src/server.js",
     "start:account": "node --env-file-if-exists=.env --env-file-if-exists=account/.env account/src/server.js",
     "schedule:account": "pnpm run start:account --schedule-once",

@@ -3,6 +3,12 @@ import type { Request } from "express";
 type Credentials = { headers: Record<string, string>; bearer: boolean };
 type Identity = { id: string; timezone: string };
 
+export type AccountAccess = {
+  verify: (credentials: Credentials) => Promise<Identity | null>;
+  profile: (userId: string) => Promise<{ dietary_preferences: string[]; allergies: string[]; weight_kg?: number | null }>;
+  activeGoal: (userId: string, date: string) => Promise<{ id: string; effective_date: string; calories_target: number } | null>;
+};
+
 export function accountCredentials(req: Request): Credentials | null {
   const authorization = req.get("authorization");
   if (authorization) return /^Bearer [^\s]+$/i.test(authorization) ? { headers: { Authorization: authorization }, bearer: true } : null;
@@ -27,8 +33,12 @@ export async function verifyAccount(credentials: Credentials): Promise<Identity 
   if (!response.ok) throw new Error("Account service could not verify the session.");
   const body = await response.json();
   if (typeof body?.id !== "string") throw new Error("Account service returned an invalid identity.");
-  const compact = body.id.replaceAll("-", "").toLowerCase();
+  return accountIdentity(body.id, body.timezone);
+}
+
+export function accountIdentity(userId: string, timezone = "Asia/Ho_Chi_Minh"): Identity {
+  const compact = userId.replaceAll("-", "").toLowerCase();
   if (!/^[0-9a-f]{32}$/.test(compact)) throw new Error("Account service returned an unsupported identity.");
   const id = [compact.slice(0, 8), compact.slice(8, 12), compact.slice(12, 16), compact.slice(16, 20), compact.slice(20)].join("-");
-  return { id, timezone: body.timezone || "Asia/Ho_Chi_Minh" };
+  return { id, timezone: timezone || "Asia/Ho_Chi_Minh" };
 }

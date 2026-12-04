@@ -29,6 +29,7 @@ import javax.inject.Inject
     private var engine: ActivityTimerEngine?=null
     private var identity: WorkoutSession?=null
     private var owner="";private var id="";private var code=""
+    private var guidedSeconds = 0
     private var lease: MotionLease?=null;private var heartbeat: Job?=null;private var releaseJob: Job?=null;private var acquiring: Job?=null
     private lateinit var counter: TextView;private lateinit var status: TextView;private lateinit var start: TextView;private lateinit var pauseButton: TextView;private lateinit var finishButton: TextView;private lateinit var confirm: TextView;private lateinit var seconds: EditText
     override fun onCreate(savedInstanceState: Bundle?){
@@ -55,14 +56,16 @@ import javax.inject.Inject
             root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = spacing / 2 })
         }
         code=intent.getStringExtra(MotionCaptureActivity.EXERCISE).orEmpty();id=intent.getStringExtra(MotionCaptureActivity.CAPTURE).orEmpty();owner=intent.getStringExtra(MotionCaptureActivity.OWNER).orEmpty()
+        guidedSeconds = intent.getIntExtra(GUIDED_SECONDS, 0)
         label(mapOf("walking" to "Đi bộ","running" to "Chạy bộ","cycling" to "Đạp xe")[code]?:"Đồng hồ hoạt động")
         label("Thời gian bạn chủ động ghi, loại phần tạm dừng. Đồng hồ không tự nhận biết bạn đang vận động; chưa đo GPS/quãng đường.")
+        if (guidedSeconds > 0) label("Mục tiêu bước này · $guidedSeconds giây")
         counter=label("0 giây");counter.textSize=32f;status=label("Đang kiểm tra tài khoản…")
         fun button(text: String, primary: Boolean = false, action: () -> Unit) = nutriAction(text, primary).apply {
             setOnClickListener { action() }
             root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = spacing / 2 })
         }
-        start=button("Bắt đầu / Tiếp tục", primary = true){startTimer()};pauseButton=button("Tạm dừng"){pause()};finishButton=button("Kết thúc"){engine?.finish(now());save();release();render()}
+        start=button("Bắt đầu / Tiếp tục", primary = true){startTimer()};pauseButton=button("Tạm dừng"){pause()};finishButton=button("Kết thúc"){finishTimer()}
         seconds=EditText(this).apply {hint="Số giây bạn xác nhận";inputType=InputType.TYPE_CLASS_NUMBER;setTextColor(0xFF192B22.toInt());setHintTextColor(0xFF52695C.toInt());root.addView(this)}
         confirm=button("Xác nhận hoạt động", primary = true){
             val evidence=engine?.evidence()?:return@button;val value=seconds.text.toString().toLongOrNull()
@@ -74,11 +77,19 @@ import javax.inject.Inject
         render();lifecycleScope.launch {try{
             require(code in listOf("walking","running","cycling"));val session=sessions.session.value?:error("Cần mở phiên đăng nhập.")
             check(repository.context(session).storageScope==owner){"Phạm vi tài khoản đã thay đổi."};identity=session
-            engine=ActivityTimerEngine(snapshots.read(owner,id)?:ActivityTimerSnapshot(id,code));status.text="Sẵn sàng. Phần đóng nền không được cộng thêm.";render()
+            val snapshot = snapshots.read(owner,id)
+            engine=ActivityTimerEngine(snapshot?:ActivityTimerSnapshot(id,code));status.text="Sẵn sàng. Phần đóng nền không được cộng thêm.";render()
+            if (guidedSeconds > 0 && snapshot == null) startTimer()
         }catch(e: Exception){status.text=e.message}}
-        lifecycleScope.launch {while(isActive){delay(500);engine?.let {counter.text="${it.elapsed(now())/1000} giây";save()}}}
+        lifecycleScope.launch {while(isActive){delay(500);engine?.let {
+            val snapshot = it.snapshot(now())
+            counter.text = "${snapshot.elapsedMs/1000} giây"
+            if (guidedSeconds > 0 && snapshot.phase == CapturePhase.RUNNING && snapshot.elapsedMs >= guidedSeconds * 1000L) finishTimer()
+            else save()
+        }}}
         lifecycleScope.launch {sessions.session.collect {if(identity!=null&&it!=identity){pause();identity=null;status.text="Tài khoản đã thay đổi. Quay lại nhật ký.";render()}}}
     }
+    private fun finishTimer() { engine?.finish(now()); save(); release(); render() }
     private fun startTimer(){
         if(acquiring?.isActive==true||engine==null)return
         val session=identity?:return;if(sessions.session.value!=session)return
@@ -94,4 +105,5 @@ import javax.inject.Inject
     private fun render(){if(!::start.isInitialized)return;val snapshot=engine?.snapshot(now());val phase=snapshot?.phase;counter.text="${(snapshot?.elapsedMs?:0)/1000} giây";start.isEnabled=identity!=null&&phase in listOf(CapturePhase.READY,CapturePhase.PAUSED);pauseButton.isEnabled=phase==CapturePhase.RUNNING;finishButton.isEnabled=phase in listOf(CapturePhase.RUNNING,CapturePhase.PAUSED);seconds.visibility=if(phase==CapturePhase.REVIEW)android.view.View.VISIBLE else android.view.View.GONE;confirm.visibility=seconds.visibility;confirm.isEnabled=engine?.evidence()!=null&&identity!=null;if(phase==CapturePhase.REVIEW&&seconds.text.isEmpty())seconds.setText((((snapshot?.elapsedMs?:0)+999)/1000).toString())}
     private fun now()=SystemClock.elapsedRealtime()
     override fun onStop(){pause();super.onStop()}
+    companion object { const val GUIDED_SECONDS = "guidedTargetSeconds" }
 }

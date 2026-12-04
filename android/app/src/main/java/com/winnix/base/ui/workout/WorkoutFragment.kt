@@ -23,6 +23,7 @@ import com.google.android.material.textfield.TextInputLayout
 import com.winnix.base.BuildConfig
 import com.winnix.base.databinding.FragmentWorkoutBinding
 import com.winnix.base.domain.workout.*
+import com.winnix.base.ui.core.MainActivity
 import com.winnix.base.ui.core.WindowInsetStrategy
 import com.winnix.base.ui.core.base.BaseFragment
 import com.winnix.base.ui.utils.repeatOnView
@@ -49,6 +50,18 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         else viewModel.cameraCancelled(if(result.resultCode==MotionCaptureActivity.RESULT_DISCARDED)result.data?.getStringExtra(MotionCaptureActivity.CAPTURE)else null)
     }
     private val ctx get() = requireContext()
+    private fun launchCoach() {
+        val target = viewModel.prepareCoach() ?: return
+        val intent = Intent(ctx, MotionCaptureActivity::class.java)
+            .putExtra(MotionCaptureActivity.EXERCISE, target.exercise)
+            .putExtra(MotionCaptureActivity.CAPTURE, target.captureId)
+            .putExtra(MotionCaptureActivity.OWNER, target.ownerScope)
+        target.draftId?.let {
+            intent.putExtra(MotionCaptureActivity.DRAFT, it)
+            target.revision?.let { revision -> intent.putExtra(MotionCaptureActivity.REVISION, revision) }
+        }
+        cameraLauncher.launch(intent)
+    }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     override val insetStrategy: WindowInsetStrategy by lazy {
         WindowInsetStrategy.ManualHandle(listenToKeyboard = true) { top, bottom -> binding.workoutRoot.updatePadding(top = top, bottom = bottom) }
@@ -170,10 +183,21 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
             }
         }
         if (previous.screen != state.screen) binding.workoutScroll.scrollTo(0,0)
+        val entry = activity?.intent
+        val workoutId = entry?.getStringExtra(MainActivity.OPEN_WORKOUT_ID)
+        if (!workoutId.isNullOrBlank() && !state.loading && state.catalog.isNotEmpty()) {
+            entry?.removeExtra(MainActivity.OPEN_WORKOUT_ID)
+            binding.root.post { if (view != null) viewModel.openDetail(workoutId) }
+        }
+        if (entry?.getBooleanExtra(MainActivity.OPEN_COACH, false) == true && !state.loading && state.catalog.isNotEmpty()) {
+            entry.removeExtra(MainActivity.OPEN_COACH)
+            binding.root.post { if (view != null) launchCoach() }
+        }
     }
     private fun history(parent: LinearLayout) {
         title(parent,"Nhật ký vận động")
         text(parent,"Mới nhất trước · Giờ Việt Nam")
+        button(parent, "Camera tự nhận diện", !viewModel.locked && current.catalog.isNotEmpty()) { launchCoach() }
         button(parent,"+ Ghi buổi đã tập",!current.loading && current.catalog.isNotEmpty()) { viewModel.start() }
         button(parent,"Làm mới",!current.loading) { viewModel.refresh() }
         button(parent,"Lọc nhật ký",!current.loading){filterDialog()}
@@ -192,6 +216,12 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         val d = viewModel.draft ?: return
         title(parent,if(viewModel.metadata.editId!=null)"Chỉnh sửa buổi tập"else "Ghi buổi đã tập")
         text(parent,"Nhập những gì bạn thực sự đã thực hiện.")
+        val pendingCoach = viewModel.metadata.pendingCoachCaptureId != null
+        button(parent, if (pendingCoach) "Tiếp tục hiệp đang ghi" else "Thêm hiệp camera tự nhận diện", !viewModel.locked) { launchCoach() }
+        if (pendingCoach) button(parent, "Bỏ hiệp HLV đang dở", !viewModel.locked) {
+            NutriMateOverlay(requireActivity(), "Bỏ hiệp HLV đang dở?")
+                .action("Giữ lại").action("Bỏ hiệp", primary = true) { viewModel.discardPendingCoach() }.show()
+        }
         card(parent) { body ->
             title(body,"Thông tin buổi",18f)
             input(body,"Tên buổi · tùy chọn",d.name,"name",max=120) { value -> viewModel.editDraft { it.copy(name=value) } }
@@ -289,6 +319,26 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         card(parent) { body ->
             title(body,w.name,19f);text(body,"${dateLabel(w.startedAt)} · Giờ Việt Nam\n${durationLabel(w.recordedDurationSeconds)} · ${w.overview.exerciseEntryCount} lượt bài · ${w.overview.confirmedSetCount} hiệp\nBuổi nội bộ · Đã hoàn tất")
         }
+        w.coachEnergy?.let { energy ->
+            card(parent) { body ->
+                title(body, "Kcal vận động ước tính", 18f)
+                val format = java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag("vi-VN"))
+                    .apply { maximumFractionDigits = 1 }
+                val kcal = energy.activeKcal
+                val weight = energy.weightKg
+                when {
+                    kcal != null && weight != null -> {
+                        title(body, "${format.format(kcal)} kcal", 24f)
+                        val basis = energy.met?.let { " · ${format.format(it)} MET" }.orEmpty()
+                        text(body, "${format.format(energy.observedMovementMs / 1000.0)} giây có dữ liệu tính · ${format.format(weight)} kg$basis")
+                        if (energy.recordedSteps != null) text(body, "${energy.measuredSteps}/${energy.recordedSteps} bước có dữ liệu camera hoặc đồng hồ.")
+                        else text(body, "Tính cho các hiệp camera, trên mức tiêu hao khi nghỉ.")
+                    }
+                    energy.status == "MISSING_WEIGHT" -> text(body, "Chưa đủ dữ liệu để ước tính. Cần cân nặng trong hồ sơ.")
+                    else -> text(body, "Chưa đủ dữ liệu để ước tính. Camera chưa quan sát đủ lần tập.")
+                }
+            }
+        }
         w.items.forEach { i -> card(parent) { body ->
             title(body,"${i.position}. ${i.exerciseNameSnapshot}",18f)
             if (i.measurementModeSnapshot==MeasurementMode.CONTINUOUS_DURATION) text(body,"Liên tục · ${durationLabel(i.continuousDurationSeconds!!)}")
@@ -302,7 +352,7 @@ class WorkoutFragment : BaseFragment<FragmentWorkoutBinding>(FragmentWorkoutBind
         } }
         w.items.filter {it.timer!=null}.forEach {text(parent,"${it.exerciseNameSnapshot}: đồng hồ gốc ${(it.timer!!.activeDurationMs+999)/1000} giây; xác nhận ${it.continuousDurationSeconds} giây.")}
         w.notes?.let { card(parent) { body -> title(body,"Ghi chú",18f);text(body,it) } }
-        button(parent,"Sửa buổi tập",!viewModel.locked){
+        if (w.trainingSessionId == null) button(parent,"Sửa buổi tập",!viewModel.locked){
             if(current.hasRecovery)NutriMateOverlay(requireActivity(), "Thay nội dung giữ trên máy?").message("Bắt đầu sửa buổi này sẽ thay nội dung đang giữ trên máy.").action("Giữ lại").action("Bắt đầu sửa", primary = true) { viewModel.editWorkout()}.show() else viewModel.editWorkout()
         }
         button(parent,"Xóa buổi tập",!viewModel.locked){NutriMateOverlay(requireActivity(), "Xóa buổi ${w.name}?").message("Buổi sẽ rời nhật ký và báo cáo.").action("Giữ lại").action("Xóa buổi", primary = true) { viewModel.deleteWorkout()}.show()}

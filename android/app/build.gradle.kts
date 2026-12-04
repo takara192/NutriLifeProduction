@@ -63,13 +63,14 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "BASE_URL", "\"$memberCApiUrl\"")
+        buildConfigField("String", "BASE_URL", "\"${productUrl?.trimEnd('/')?.plus("/") ?: memberCApiUrl}\"")
         buildConfigField("String", "PRODUCT_URL", "\"${productUrl.orEmpty()}\"")
         firebaseResources.forEach { (name, value) -> resValue("string", name, value) }
     }
 
     buildTypes {
         debug {
+            buildConfigField("String", "BASE_URL", "\"${productUrl?.trimEnd('/')?.plus("/") ?: "http://10.0.2.2:5173/"}\"")
             buildConfigField("String", "PRODUCT_URL", "\"${productUrl ?: "http://10.0.2.2:5173/"}\"")
             buildConfigField("boolean", "ENABLE_LOG", "true")
             // Debug-only switch between the fake and the real remote data sources; see src/debug.

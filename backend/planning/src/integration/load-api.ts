@@ -5,16 +5,19 @@ import { createMemberCModule } from "./member-c.ts";
 import type { MemberCAdapters, MemberCReaders } from "./member-c.ts";
 import { createAdapters as createGroupAdapters } from "./group-adapters.ts";
 import { mountPlanMeals } from "./plan-meals.ts";
+import type { AccountAccess } from "../../../integration/account-session.ts";
+
+export function createIntegratedApi(database: Knex, account?: AccountAccess) {
+  const memberC = createMemberCModule(database, createGroupAdapters(database, account));
+  mountPlanMeals(memberC.router, database, memberC.readers);
+  return memberC.router;
+}
 
 /** A deployment-owned JS module; paths resolve from the backend working directory. */
 export async function loadIntegratedApi() {
   const path = process.env.MEMBER_C_ADAPTER_MODULE;
   if (!path && process.env.ACCOUNT_API_URL) {
-    return (database: Knex) => {
-      const memberC = createMemberCModule(database, createGroupAdapters(database));
-      mountPlanMeals(memberC.router, database, memberC.readers);
-      return memberC.router;
-    };
+    return createIntegratedApi;
   }
   if (!path) throw new Error("Set MEMBER_C_ADAPTER_MODULE to the real A/B adapter module before starting the integrated API.");
   const module: {

@@ -3,6 +3,7 @@ import { Decimal } from "decimal.js";
 import type { Knex } from "knex";
 import { HttpError, unauthorized } from "../http-error.ts";
 import { accountCredentials, accountWriteAllowed, callAccount, verifyAccount } from "../../../integration/account-session.ts";
+import type { AccountAccess } from "../../../integration/account-session.ts";
 import type { MemberCAdapters } from "./member-c.ts";
 import type { FoodSnapshot } from "../modules/recipes/food-reader.ts";
 import type { MealType } from "../modules/weekly-plans/planning-readers.ts";
@@ -23,7 +24,7 @@ function foodSnapshot(food: FoodRow, servings: Serving[]): FoodSnapshot<string> 
     servings: [...byName.values()], tags: [], tagDataComplete: false, dataRevision: 1 };
 }
 
-export function createAdapters(database: Knex): MemberCAdapters {
+export function createAdapters(database: Knex, account?: AccountAccess): MemberCAdapters {
   const authenticated = new AsyncLocalStorage<AuthContext>();
   const visible = (connection: Knex, owner: string) => connection<FoodRow>("foods").where((query) => query.whereNull("owner_id").orWhere("owner_id", owner));
   async function getFood(owner: string, foodId: string, trx?: Knex.Transaction) {
@@ -54,7 +55,7 @@ export function createAdapters(database: Knex): MemberCAdapters {
       const credentials = accountCredentials(req);
       if (!credentials) return next(unauthorized());
       try {
-        const identity = await verifyAccount(credentials);
+        const identity = await (account ? account.verify(credentials) : verifyAccount(credentials));
         if (!identity) return next(unauthorized());
         req.auth = { userId: identity.id };
         authenticated.run({ id: identity.id, credentials }, next);
@@ -77,8 +78,12 @@ export function createAdapters(database: Knex): MemberCAdapters {
       async activeAt(userId, date) {
         const auth = authenticated.getStore();
         if (!auth || auth.id !== userId) throw unauthorized();
-        auth.profile ??= accountJson<Profile>("/api/profile", auth).then((profile) => profile ?? { dietary_preferences: [], allergies: [] });
-        const [goal, profile] = await Promise.all([accountJson<{ id: string; effective_date: string; calories_target: number }>(`/api/goals/active?date=${date}`, auth), auth.profile]);
+        auth.profile ??= account ? account.profile(userId)
+          : accountJson<Profile>("/api/profile", auth).then((profile) => profile ?? { dietary_preferences: [], allergies: [] });
+        const [goal, profile] = await Promise.all([
+          account ? account.activeGoal(userId, date) : accountJson<{ id: string; effective_date: string; calories_target: number }>(`/api/goals/active?date=${date}`, auth),
+          auth.profile,
+        ]).catch(() => { throw new HttpError(503, "ACCOUNT_UNAVAILABLE", "Chưa tải được dữ liệu từ tài khoản NutriMate."); });
         if (!goal && !profile.allergies.length && !profile.dietary_preferences.length) return null;
         return { goalVersionId: goal?.id ?? `profile-${date}`, effectiveFrom: goal?.effective_date ?? date,
           energyKcal: goal ? decimal(goal.calories_target) : null, preferences: profile.dietary_preferences,

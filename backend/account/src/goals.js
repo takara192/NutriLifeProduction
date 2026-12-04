@@ -55,15 +55,23 @@ function editable(row, expected) {
   if (row.revision !== expected) throw conflict();
 }
 
+export async function readProfile(db, userId) {
+  const profile = await db("profiles").where({ user_id: userId }).first();
+  if (!profile) return profileSchema.parse({});
+  const { user_id, ...values } = profile;
+  return { ...values, dietary_preferences: json(values.dietary_preferences), allergies: json(values.allergies) };
+}
+
+export async function readActiveGoal(db, userId, target) {
+  const row = await db("goalversions").where({ user_id: userId }).where("effective_date", "<=", target)
+    .orderBy("effective_date", "desc").first();
+  return row ? goalView(row) : null;
+}
+
 export function mountGoals(router, db, required, env) {
   const assistant = accountAssistant(env);
   router.get("/assistant/config", required, (_req, res) => res.json(assistant.config));
-  router.get("/profile", required, async (req, res) => {
-    const profile = await db("profiles").where({ user_id: req.session.user_id }).first();
-    if (!profile) return res.json(profileSchema.parse({}));
-    const { user_id, ...values } = profile;
-    res.json({ ...values, dietary_preferences: json(values.dietary_preferences), allergies: json(values.allergies) });
-  });
+  router.get("/profile", required, async (req, res) => res.json(await readProfile(db, req.session.user_id)));
   router.put("/profile", required, async (req, res) => {
     const values = parse(profileSchema, req.body);
     await db("profiles").insert({ ...values, user_id: req.session.user_id,
@@ -74,10 +82,9 @@ export function mountGoals(router, db, required, env) {
 
   const active = (parameter) => async (req, res) => {
     const target = parse(z.object({ [parameter]: date }), req.query)[parameter];
-    const row = await db("goalversions").where({ user_id: req.session.user_id }).where("effective_date", "<=", target)
-      .orderBy("effective_date", "desc").first();
-    if (!row) throw new AccountError(404, "Chưa có mục tiêu nào áp dụng cho ngày này");
-    res.json(goalView(row));
+    const goal = await readActiveGoal(db, req.session.user_id, target);
+    if (!goal) throw new AccountError(404, "Chưa có mục tiêu nào áp dụng cho ngày này");
+    res.json(goal);
   };
   router.get("/goals/active", required, active("date"));
   router.get("/goals", required, active("at"));

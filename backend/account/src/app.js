@@ -13,7 +13,7 @@ const limited = new Set([
   "/auth/google/start", "/auth/google/link/start", "/auth/google/exchange",
 ]);
 
-export function createAccountApp(db, env = process.env) {
+export function createAccountApp(db, env = process.env, auth = accountAuth(db, env)) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", "loopback");
@@ -49,7 +49,6 @@ export function createAccountApp(db, env = process.env) {
     next();
   });
   router.use(express.json({ limit: "128kb" }));
-  const auth = accountAuth(db, env);
   auth.mount(router);
   mountGoogle(router, db, auth, env);
   mountGoals(router, db, auth.required, env);

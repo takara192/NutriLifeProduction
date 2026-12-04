@@ -1,6 +1,6 @@
 # NutriMate
 
-Monorepo nhóm cho dinh dưỡng, thực đơn, mua sắm, tài khoản và vận động. Web React, các API theo module và ứng dụng Android Kotlin dùng chung trong repository.
+Monorepo NutriMate gồm web React, app Android Kotlin native và một backend Express phục vụ bốn mô-đun A–D trên cùng schema MySQL.
 
 ## Thành phần
 
@@ -17,7 +17,7 @@ backend/
   workout/     API vận động và tiến độ D
   db/          Migration MySQL và tiện ích cơ sở dữ liệu dùng chung
 android/
-  app/         Ứng dụng Kotlin và WebView dùng chung
+  app/         Ứng dụng Kotlin, XML/ViewBinding và MVVM
 docs/          Đặc tả, hợp đồng API và hướng dẫn triển khai
 ```
 
@@ -25,26 +25,22 @@ Chạy lệnh pnpm từ thư mục gốc. Để build cả các giao diện riê
 
 ## Chạy sản phẩm thống nhất
 
-Dùng `pnpm dev:product` để chạy một giao diện web, một tài khoản và bốn API sau khi cấu hình và chuẩn bị schema MySQL. Xem [hướng dẫn NutriMate thống nhất](docs/PRODUCT_RELEASE.md) cho cài đặt, chuyển dữ liệu cũ, Android và triển khai HTTPS.
+Dùng `pnpm dev:product` để chạy web và một tiến trình API A–D sau khi cấu hình MySQL. Xem [hướng dẫn NutriMate thống nhất](docs/PRODUCT_RELEASE.md) cho cài đặt, Android và triển khai HTTPS.
 
-## Chạy riêng web và dịch vụ chính
+## Chạy local
 
-Cần Node.js 24, pnpm 12 và Docker. Tạo `backend/.env` từ mẫu, điền mật khẩu MySQL và khóa AI cần dùng. Sau đó:
+Cần Node.js 24, pnpm 12 và một MySQL đã có schema NutriMate. Tạo `backend/.env` từ mẫu, điền cấu hình MySQL, `CURSOR_SECRET` và khóa AI nếu dùng. Sau đó:
 
 ```powershell
 pnpm install
-docker compose --env-file backend/.env up -d --wait
-pnpm db:setup:local
-pnpm db:migrate
-pnpm db:seed:c2-demo
-pnpm dev
+pnpm dev:product
 ```
 
-Web chạy ở `http://localhost:5173`, API chính ở `http://127.0.0.1:3000`. Các API dinh dưỡng, vận động và tài khoản có env/port riêng; xem `docs/INTEGRATION_GUIDE.md` để khởi chạy và nối chúng.
+Web chạy ở `http://localhost:5173`, API mặc định ở `http://127.0.0.1:3000`. Các lệnh chạy riêng vẫn đáp ứng mục đích phát triển theo phân hệ. `backend/product.js` là điểm ghép module của sản phẩm.
 
 ## Android
 
-Mở thư mục `android/` bằng Android Studio với Android SDK Platform 37 và Build Tools 36.0.0. Dự án dùng JDK 25 cho Gradle daemon và đích JVM 17 cho mã Kotlin. Từ thư mục gốc, chạy `./android/gradlew -p android :app:assembleFullDebug` trên Linux/macOS hoặc `android\gradlew.bat -p android :app:assembleFullDebug` trên Windows. WebView mặc định mở cổng 5173 trên host `10.0.2.2` của emulator. Để dùng URL khác, truyền `-PNUTRIMATE_PRODUCT_URL=<url>`.
+Mở thư mục `android/` bằng Android Studio với Android SDK Platform 37 và Build Tools 36.0.0. Dự án dùng JDK 25 cho Gradle daemon và đích JVM 17 cho mã Kotlin. Từ thư mục gốc, chạy `./android/gradlew -p android :app:assembleFullDebug` trên Linux/macOS hoặc `android\gradlew.bat -p android :app:assembleFullDebug` trên Windows. Bản debug gọi API qua `http://10.0.2.2:5173/` trên emulator. Để dùng URL khác, truyền `-PNUTRIMATE_PRODUCT_URL=<url>`.
 
 ## UI
 

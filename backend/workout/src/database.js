@@ -3,8 +3,8 @@ import knex from "knex";
 import { readDatabaseConfig } from "../../config.ts";
 import { transaction } from "../../db/transaction.ts";
 
-export function openWorkoutDatabase(config = readDatabaseConfig(process.env)) {
-  const pool = knex(config);
+export function openWorkoutDatabase(config, sharedPool) {
+  const pool = sharedPool ?? knex(config ?? readDatabaseConfig(process.env));
   const scope = new AsyncLocalStorage();
   const execute = async (sql, values) => {
     const [result] = await (scope.getStore()?.trx ?? pool).raw(sql, values);
@@ -38,6 +38,6 @@ export function openWorkoutDatabase(config = readDatabaseConfig(process.env)) {
       });
     },
     exec: (sql) => execute(sql, []),
-    close: () => pool.destroy(),
+    close: () => sharedPool ? Promise.resolve() : pool.destroy(),
   };
 }
