@@ -38,10 +38,10 @@ function launch(name, executable, args, cwd, overrides) {
 
 process.once("SIGINT", () => stop(0));
 process.once("SIGTERM", () => stop(0));
-launch("Tài khoản", process.execPath, ["--watch", "--env-file=.env", "--env-file-if-exists=account/.env", "account/src/server.js"], backend, { ACCOUNT_PORT: accountPort, ACCOUNT_HOST: "127.0.0.1", COOKIE_SECURE: "0" });
-launch("Kế hoạch", process.execPath, ["--watch", "--env-file=.env", "planning/dev/main.ts"], backend, { API_PORT: mainPort });
-launch("Dinh dưỡng", process.execPath, ["--watch", "--env-file=.env", "nutrition/src/app.js"], backend, { NUTRITION_PORT: nutritionPort });
-launch("Vận động", process.execPath, ["--watch", "--env-file=.env", "workout/src/server.js"], backend, { PORT: workoutPort });
+launch("Tài khoản", process.execPath, ["--experimental-strip-types", "--watch", "--env-file=.env", "--env-file-if-exists=account/.env", "account/src/server.js"], backend, { ACCOUNT_PORT: accountPort, ACCOUNT_HOST: "127.0.0.1", COOKIE_SECURE: "0" });
+launch("Kế hoạch", process.execPath, ["--experimental-strip-types", "--watch", "--env-file=.env", "planning/dev/main.ts"], backend, { API_PORT: mainPort });
+launch("Dinh dưỡng", process.execPath, ["--experimental-strip-types", "--watch", "--env-file=.env", "nutrition/src/app.js"], backend, { NUTRITION_PORT: nutritionPort });
+launch("Vận động", process.execPath, ["--experimental-strip-types", "--watch", "--env-file=.env", "workout/src/server.js"], backend, { PORT: workoutPort });
 launch("Web", process.execPath, [resolve(frontend, "node_modules/vite/bin/vite.js"), "--config", "web/vite.config.ts", "--host", "127.0.0.1", "--port", webPort], frontend, {
   API_PROXY_ACCOUNT: address(accountPort), API_PROXY_TARGET: address(mainPort), API_PROXY_NUTRITION: address(nutritionPort), API_PROXY_WORKOUT: address(workoutPort),
 });
