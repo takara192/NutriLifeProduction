@@ -25,7 +25,7 @@ Chi tiết acceptance: `SPEC_C_V2.md` mục 20–21, 23–29. Mỗi milestone c�
 | Quyết định | Ảnh hưởng và phương án để nhóm xem xét |
 | --- | --- |
 | Duyệt stack và ghim phiên bản | Đã chốt Node 24, pnpm, Knex; người dùng xác nhận chuyển sang MySQL/MySQL2 ngày 2026-11-30. `packageManager` và lockfile giữ cấu hình cài đặt nhất quán. [Chuẩn kỹ thuật V1](DECISIONS.md#chuẩn-kỹ-thuật-v1) |
-| Cấu hình workspace và lệnh chung | `front_end/` và `back_end/` dùng một pnpm workspace và lockfile. React/Vite và Express được build/kiểm kiểu từ root. Android dùng Gradle riêng. [pnpm workspaces](https://pnpm.io/workspaces) |
+| Cấu hình workspace và lệnh chung | `frontend/` và `backend/` dùng một pnpm workspace và lockfile. React/Vite và Express được build/kiểm kiểu từ root. Android dùng Gradle riêng. [pnpm workspaces](https://pnpm.io/workspaces) |
 | Cách chạy TypeScript và kiểm thử | Backend dùng ESM/`NodeNext`, kiểm kiểu bằng `tsc --noEmit`, test bằng `node:test`. Runner nghiệp vụ chỉ nạp migration và seed JavaScript từ cây build. [Knexfile TypeScript và `loadExtensions`](https://knexjs.org/guide/migrations.html#knexfile-in-other-languages) |
 | MySQL dev/test và kết nối | MySQL 8.4 LTS trong Compose; đã kiểm chứng trên MySQL 8.0.46, `NutriMateDev` và `NutriMateTest` tách riêng. Backend và runner dùng cùng cấu hình biến môi trường và pool. Hướng dẫn tại `README.md`. |
 

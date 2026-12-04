@@ -1,3 +1,5 @@
 packages:
-  - front_end
-  - back_end
+  - frontend
+  - backend
+allowBuilds:
+  argon2: true

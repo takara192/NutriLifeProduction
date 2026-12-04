@@ -1,5 +1,7 @@
 # Bàn giao phần A trên bản NutriMate tích hợp
 
+Bản bàn giao dưới đây mô tả nghiệm thu ngày 02/12/2026. Từ 04/12/2026, API A dùng Node.js/Express và MySQL. Xem [MODULE_A.md](MODULE_A.md) và [PROGRESS.md](PROGRESS.md) để chạy bản hiện hành và xem kết quả kiểm chứng mới.
+
 ## Nguồn cập nhật
 
 Theo yêu cầu của chủ phần A, mã nguồn được đọc từ `origin/feat/hoang-nutrimate-module-a`, commit `02c4d0d`. Luồng từ nhánh này được chuyển sang giao diện React thống nhất trên nền main `cd800a8`, tại nhánh local `feat/hoang-complete-module-a`.
@@ -12,7 +14,7 @@ Theo yêu cầu của chủ phần A, mã nguồn được đọc từ `origin/f
 | reminder-ui.js, schedule-ui.js | src/account-a/notifications-page.tsx, models.ts |
 | inbox-ui.js, notification-links.js | notifications-page.tsx và liên kết thông báo trong src/main.tsx |
 
-Các đường dẫn `src/` ở bảng trên tính từ `front_end/`. Mã Expo gốc tiếp tục nằm trong `front_end/account/`; API nằm trong `back_end/account/`. Các bổ sung FCM và định danh dùng chung từ main được giữ nguyên.
+Các đường dẫn `src/` ở bảng trên tính từ `frontend/web/`. Mã Expo gốc tiếp tục nằm trong `frontend/account/`; API nằm trong `backend/account/`. Các bổ sung FCM và định danh dùng chung từ main được giữ nguyên.
 
 ## Chức năng hiện có
 
@@ -28,14 +30,14 @@ Dùng cách cài đặt/dịch vụ ở [PRODUCT_RELEASE.md](PRODUCT_RELEASE.md)
 pnpm dev:product
 ```
 
-Mở `http://127.0.0.1:5173/account`. Google giữ callback đã đăng ký trong `back_end/account/.env`; giao diện tự chuyển sang hostname loopback tương ứng trước khi bắt đầu đăng nhập nếu cần. Proxy tài khoản giữ Host của trình duyệt. Google không tự gộp tài khoản chỉ vì email trùng.
+Mở `http://127.0.0.1:5173/account`. Google giữ callback đã đăng ký trong `backend/account/.env`; giao diện tự chuyển sang hostname loopback tương ứng trước khi bắt đầu đăng nhập nếu cần. Proxy tài khoản giữ Host của trình duyệt. Google không tự gộp tài khoản chỉ vì email trùng.
 
 Các API nháp `/api/setup-drafts` được chuyển tới A trong cả Vite và cấu hình Caddy. Các luồng khác tiếp tục dùng API hiện có; không có migration mới trong lượt chuyển giao diện này.
 
-Kiểm thử backend A từ `back_end/account/`:
+Kiểm thử backend A từ workspace với schema MySQL dành riêng cho test:
 
 ```powershell
-py -3.11 -m pytest -q
+pnpm --filter @nutrimate/backend test:account
 ```
 
 Kiểm thử giao diện và API A từ root, dùng Node 24/pnpm 12 theo repository:
@@ -64,4 +66,4 @@ Không dùng script ghi dữ liệu này trên DB production. Giá trị thử c
 
 ## Giới hạn kiểm chứng
 
-Google mới kiểm tra bắt đầu luồng và các unit test hiện có, chưa hoàn tất xác minh tài khoản Google thật trong lượt này. SMTP, FCM/Expo push tới thiết bị thật, camera và SQL Server cần môi trường tương ứng. Việc xét hoàn thành bữa/buổi tập/thực đơn trước khi gửi vẫn dùng các hook điều kiện trong `back_end/account/nutrimate/conditions.py`; nguồn đọc thực tế của B/C/D cần được nối theo hợp đồng đã có trước khi nghiệm thu điều kiện liên module. Mã mobile/Expo gốc và backend A được giữ nguyên trong lượt cập nhật này.
+Google mới kiểm tra bắt đầu luồng và các unit test hiện có, chưa hoàn tất xác minh tài khoản Google thật trong lượt này. SMTP, FCM/Expo push tới thiết bị thật, camera và SQL Server cần môi trường tương ứng. Trong bản Python được dùng khi lập biên bản này, việc xét hoàn thành bữa, buổi tập và thực đơn dùng các hook điều kiện trong `back_end/account/nutrimate/conditions.py`; nguồn đọc thực tế của B/C/D cần được nối theo hợp đồng đã có trước khi nghiệm thu điều kiện liên module. Mã mobile/Expo gốc và backend A được giữ nguyên trong lượt cập nhật này.
