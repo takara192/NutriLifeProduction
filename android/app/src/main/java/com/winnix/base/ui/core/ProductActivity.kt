@@ -31,6 +31,8 @@ class ProductActivity : AppCompatActivity() {
     internal val model: ProductViewModel by viewModels()
     internal val content: LinearLayout get() = binding.content
     private var lastRender: ProductUiState? = null
+    private var defaultLightStatusBar = false
+    private var defaultLightNavigationBar = false
     private var launchedCapture = false
     private var photoDescription = ""
     private val workoutRun = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -59,6 +61,9 @@ class ProductActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityProductBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        val systemBars = androidx.core.view.WindowCompat.getInsetsController(window, binding.root)
+        defaultLightStatusBar = systemBars.isAppearanceLightStatusBars
+        defaultLightNavigationBar = systemBars.isAppearanceLightNavigationBars
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, values ->
             val bars = values.getInsets(WindowInsetsCompat.Type.systemBars())
             view.updatePadding(top = bars.top, bottom = bars.bottom)
@@ -113,16 +118,34 @@ class ProductActivity : AppCompatActivity() {
         binding.navigationBar.isVisible = state.email != null
         binding.navigation.removeAllViews()
         content.removeAllViews()
+        val workout = state.email != null && state.screen.page in workoutPages
+        val systemBars = androidx.core.view.WindowCompat.getInsetsController(window, binding.root)
+        systemBars.isAppearanceLightStatusBars = workout || defaultLightStatusBar
+        systemBars.isAppearanceLightNavigationBars = workout || defaultLightNavigationBar
+        binding.root.setBackgroundColor(if (workout) WorkoutUi.canvas else android.graphics.Color.TRANSPARENT)
+        binding.navigationBar.setBackgroundColor(if (workout) android.graphics.Color.WHITE else android.graphics.Color.TRANSPARENT)
         if (state.email == null) return renderLogin()
         for (page in topPages) {
-            val tab = Button(this).apply {
+            val tab = if (workout) {
+                WorkoutUi.button(this, page.label,
+                    if (page == ProductPage.WORKOUT) WorkoutUi.Action.SELECTED else WorkoutUi.Action.TAB) { show(page) }
+            } else Button(this).apply {
                 text = page.label
                 isSelected = state.screen.page == page
                 setOnClickListener { show(page) }
             }
             binding.navigation.addView(tab)
         }
-        title(state.screen.page.label)
+        if (workout) {
+            content.addView(WorkoutUi.text(this, "NutriMate  ›  Vận động", 13f, WorkoutUi.muted), WorkoutUi.item(this, 8))
+            WorkoutUi.tabs(content, listOf(
+                "Lịch tập" to { show(ProductPage.WORKOUT) },
+                "Buổi tập" to { openWorkoutRun() },
+                "Nhật ký" to { openWorkoutRun("JOURNAL") },
+                "Tiến bộ" to { openWorkoutRun("PROGRESS") },
+                "Thư viện" to { show(ProductPage.WORKOUT_LIBRARY) }
+            ), if (state.screen.page in listOf(ProductPage.WORKOUT_LIBRARY, ProductPage.WORKOUT_EXERCISE)) 4 else 0)
+        } else title(state.screen.page.label)
         when (state.screen.page) {
             ProductPage.TODAY -> renderToday(state)
             ProductPage.NUTRITION -> renderNutrition(state)
@@ -202,6 +225,13 @@ class ProductActivity : AppCompatActivity() {
         })
     }
 
+    internal fun workoutAction(parent: LinearLayout, caption: String,
+        style: WorkoutUi.Action = WorkoutUi.Action.SECONDARY, click: () -> Unit) {
+        parent.addView(WorkoutUi.button(this, caption, style) {
+            if (!model.state.value.busy) safely(click)
+        }, WorkoutUi.item(this))
+    }
+
     internal fun input(parent: LinearLayout, name: String, initial: String = "", type: Int = InputType.TYPE_CLASS_TEXT): EditText {
         val field = EditText(this).apply { hint = name; inputType = type; setText(initial) }
         parent.addView(TextView(this).apply { text = name })
@@ -246,6 +276,7 @@ class ProductActivity : AppCompatActivity() {
 
     companion object {
         const val OPEN_NOTIFICATIONS = "openNotifications"
+        private val workoutPages = setOf(ProductPage.WORKOUT, ProductPage.WORKOUT_LIBRARY, ProductPage.WORKOUT_EXERCISE)
         private val topPages = listOf(ProductPage.TODAY, ProductPage.NUTRITION, ProductPage.PLANNING,
             ProductPage.WORKOUT, ProductPage.PROGRESS, ProductPage.ACCOUNT)
     }

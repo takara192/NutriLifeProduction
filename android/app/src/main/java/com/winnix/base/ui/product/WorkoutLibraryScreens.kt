@@ -15,15 +15,16 @@ import org.json.JSONObject
 private val exerciseGroups = linkedMapOf("WARMUP" to "Khởi động", "MAIN" to "Bài chính", "COOLDOWN" to "Giãn cơ")
 
 internal fun ProductActivity.renderWorkoutLibrary(state: ProductUiState) {
-    action("Về Vận động") { show(ProductPage.WORKOUT) }
+    WorkoutUi.heading(content, "Thư viện bài tập", 30f)
     val items = state.data.objects("items")
     if (items.isEmpty() && !state.busy) label("Thư viện chưa có bài tập.")
     for ((code, name) in exerciseGroups) {
         val group = items.filter { it.optString("category") == code }
         if (group.isEmpty()) continue
-        title(name)
+        val card = WorkoutUi.card(content)
+        WorkoutUi.heading(card, name)
         group.forEach { exercise ->
-            action(exercise.optString("name")) {
+            workoutAction(card, exercise.optString("name")) {
                 show(ProductPage.WORKOUT_EXERCISE, exercise.getString("code"))
             }
         }
@@ -31,21 +32,29 @@ internal fun ProductActivity.renderWorkoutLibrary(state: ProductUiState) {
 }
 
 internal fun ProductActivity.renderWorkoutExercise(state: ProductUiState) {
-    action("Về thư viện") { show(ProductPage.WORKOUT_LIBRARY) }
+    workoutAction(content, "Về thư viện") { show(ProductPage.WORKOUT_LIBRARY) }
     val exercise = state.data
     val name = exercise.optString("name")
     if (name.isBlank()) return
-    title(name)
-    label(listOfNotNull(exerciseGroups[exercise.optString("category")], exercise.optString("muscles")).joinToString(" · "))
+    WorkoutUi.heading(content, name, 30f)
+    val category = listOfNotNull(exerciseGroups[exercise.optString("category")], exercise.optString("muscles"))
+        .filter(String::isNotBlank).joinToString(" · ")
+    content.addView(WorkoutUi.text(this, category, color = WorkoutUi.muted), WorkoutUi.item(this))
     for (variant in exercise.objects("variants")) {
-        title(variant.optString("name"))
-        variant.optString("equipment").takeIf(String::isNotBlank)?.let { label("Vật hỗ trợ · $it") }
-        label(variant.optString("instructions"))
-        variant.optString("commonMistakes").takeIf(String::isNotBlank)?.let { label("Lỗi thường gặp · $it") }
-        label(if (variant.optString("measurement") == "SECONDS") "Tính theo giây" else "Tính theo lần")
+        val card = WorkoutUi.card(content)
+        WorkoutUi.heading(card, variant.optString("name"))
+        fun detail(value: String) {
+            if (value.isNotBlank()) card.addView(WorkoutUi.text(this, value), WorkoutUi.item(this))
+        }
+        variant.optString("equipment").takeIf(String::isNotBlank)?.let { detail("Vật hỗ trợ · $it") }
+        detail(variant.optString("instructions"))
+        variant.optString("commonMistakes").takeIf(String::isNotBlank)?.let { detail("Lỗi thường gặp · $it") }
+        detail(if (variant.optString("measurement") == "SECONDS") "Tính theo giây" else "Tính theo lần")
         for (media in variant.objects("media")) {
-            action("Xem minh họa · " + media.optString("publisher")) { openWorkoutMedia(variant.optString("name"), media) }
-            action("Nguồn · " + media.optString("publisher")) { openWorkoutSource(media.optString("source")) }
+            workoutAction(card, "Xem minh họa · " + media.optString("publisher"), WorkoutUi.Action.PRIMARY) {
+                openWorkoutMedia(variant.optString("name"), media)
+            }
+            workoutAction(card, "Nguồn · " + media.optString("publisher")) { openWorkoutSource(media.optString("source")) }
         }
     }
 }

@@ -7,6 +7,12 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
+import android.content.res.ColorStateList
+import android.view.Gravity
+import androidx.core.view.isVisible
+import com.winnix.base.ui.product.WorkoutUi.dp
+import com.winnix.base.ui.product.WorkoutUi.Action.PRIMARY
+import com.winnix.base.ui.product.WorkoutUi.Action.SECONDARY
 import android.os.SystemClock
 import android.text.InputType
 import android.view.ViewGroup
@@ -51,6 +57,7 @@ private fun JSONObject.rows(name: String) = optJSONArray(name)?.rows().orEmpty()
 @AndroidEntryPoint
 class WorkoutExecutionActivity : AppCompatActivity() {
     @Inject lateinit var repository: ProductRepository
+    private lateinit var root: LinearLayout
     private lateinit var layout: LinearLayout
     private lateinit var notice: TextView
     private lateinit var audio: MotionAudio
@@ -105,13 +112,20 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         audio = MotionAudio(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val scroll = ScrollView(this)
-        layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(layout)
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(WorkoutUi.canvas)
+            isFillViewport = true
+        }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(root)
         setContentView(scroll)
+        androidx.core.view.WindowCompat.getInsetsController(window, scroll).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(18 + safe.left, 12 + safe.top, 18 + safe.right, 12 + safe.bottom)
+            view.setPadding(dp(20) + safe.left, dp(12) + safe.top, dp(20) + safe.right, dp(12) + safe.bottom)
             insets
         }
         val token = repository.savedToken()
@@ -147,23 +161,58 @@ class WorkoutExecutionActivity : AppCompatActivity() {
 
     private fun frame(title: String) {
         stopMedia()
-        layout.removeAllViews()
-        text(title, 24f)
-        notice = text("")
+        root.removeAllViews()
+        root.addView(WorkoutUi.text(this, "NutriMate  ›  Vận động", 13f, WorkoutUi.muted), WorkoutUi.item(this))
+        WorkoutUi.heading(root, title, 30f)
+        notice = WorkoutUi.text(this, "", color = WorkoutUi.ink).apply {
+            background = WorkoutUi.surface(context, WorkoutUi.selected, 10)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            isVisible = false
+            accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        root.addView(notice, WorkoutUi.item(this))
+        layout = WorkoutUi.card(root)
     }
-    private fun text(value: String, size: Float = 16f): TextView = TextView(this).also {
-        it.text = value; it.textSize = size; it.setPadding(4, 12, 4, 12); layout.addView(it)
+
+    private fun text(value: String, size: Float = 16f): TextView =
+        WorkoutUi.text(this, value, size, bold = size >= 18f).also {
+            if (size >= 30f) {
+                it.gravity = Gravity.CENTER
+                it.setTextColor(WorkoutUi.green)
+                it.background = WorkoutUi.surface(this, WorkoutUi.selected, 12)
+                it.setPadding(dp(8), dp(12), dp(8), dp(12))
+            }
+            layout.addView(it, WorkoutUi.item(this))
+        }
+
+    private fun button(value: String, style: WorkoutUi.Action = SECONDARY, action: () -> Unit) =
+        WorkoutUi.button(this, value, style, action).also { layout.addView(it, WorkoutUi.item(this)) }
+
+    private fun check(value: String, initial: Boolean) = CheckBox(this).also {
+        it.text = value
+        it.setTextColor(WorkoutUi.ink)
+        it.buttonTintList = ColorStateList.valueOf(WorkoutUi.green)
+        it.isChecked = initial
+        layout.addView(it, WorkoutUi.item(this))
     }
-    private fun button(value: String, action: () -> Unit) = Button(this).also {
-        it.isAllCaps = false; it.text = value; it.setOnClickListener { action() }; layout.addView(it)
-    }
-    private fun check(value: String, initial: Boolean) = CheckBox(this).also { it.text = value; it.isChecked = initial; layout.addView(it) }
+
     private fun field(hint: String, value: String, numeric: Boolean = false) = EditText(this).also {
-        it.hint = hint; it.contentDescription = hint; it.setText(value)
+        it.hint = hint
+        it.contentDescription = hint
+        it.setText(value)
+        it.setTextColor(WorkoutUi.ink)
+        it.setHintTextColor(WorkoutUi.muted)
         it.inputType = if (numeric) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        layout.addView(it)
+        it.background = WorkoutUi.surface(this, android.graphics.Color.WHITE, 8, outlined = true)
+        it.setPadding(dp(12), dp(10), dp(12), dp(10))
+        layout.addView(it, WorkoutUi.item(this))
     }
-    private fun showError(message: String) { notice.text = message }
+
+    private fun showError(message: String) {
+        notice.text = message
+        notice.isVisible = message.isNotBlank()
+    }
+
     private fun request(work: suspend () -> Unit) {
         if (syncing) return
         syncing = true
@@ -250,7 +299,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
     }
     private fun entry() {
         frame("Chuẩn bị buổi tập")
-        button("Mở buổi tập") { requested?.let(::start) }
+        button("Mở buổi tập", PRIMARY) { requested?.let(::start) }
     }
     private fun start(source: JSONObject) = request {
         storeRun(repository.json(endpoint, "POST", fields("id" to startId, "device" to device, "source" to source)).getJSONObject("data"))
@@ -318,7 +367,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
             }.show()
         }
         button("Bỏ bài vừa thêm") { if (chosen.isNotEmpty()) { chosen.removeAt(chosen.lastIndex); selected.text = selected.text.toString().lines().dropLast(1).joinToString("\n") } }
-        button("Mở buổi tập") {
+        button("Mở buổi tập", PRIMARY) {
             if (chosen.isEmpty()) showError("Chọn ít nhất một bài.") else start(fields("kind" to "FREE", "warmup" to warmup.isChecked, "items" to JSONArray(chosen)))
         }
     }
@@ -334,7 +383,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         frame(current.child("snapshot").optString("title"))
         val pending = outbox.length()
         text("${current.optString("startedOn")} · ${cursor}/${steps.size} lượt đã lưu" + if (pending > 0) " · $pending thay đổi chờ đồng bộ" else "")
-        if (!controls) { button("Tiếp tục tại đây") { command("TAKE_OVER") { prepare() } }; return }
+        if (!controls) { button("Tiếp tục tại đây", PRIMARY) { command("TAKE_OVER") { prepare() } }; return }
         if (current.optString("startedOn") != day() || step == null) { summary(); return }
         val ai = check("Dùng AI cho buổi này", useAI)
         val sound = check("Âm thanh hướng dẫn", audio.enabled)
@@ -345,7 +394,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
             showError("Video đã lưu trên thiết bị. Bạn có thể tập buổi này khi mất mạng.")
         } }
         if (pending > 0) button("Đồng bộ tiến độ") { request { restore() } }
-        button(if (cursor > 0) "Tiếp tục từ lượt chưa lưu" else "Bắt đầu tập") {
+        button(if (cursor > 0) "Tiếp tục từ lượt chưa lưu" else "Bắt đầu tập", PRIMARY) {
             useAI = ai.isChecked; audio.enabled = sound.isChecked
             fun begin() { active = true; clockStart = SystemClock.elapsedRealtime(); intro() }
             if (state.optBoolean("paused")) command("RESUME") { begin() } else begin()
@@ -394,7 +443,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         text(item.child("snapshot").optString("instructions"))
         text(item.child("snapshot").optString("commonMistakes"))
         fun next() { if (useAI && item.optBoolean("ai")) openCamera() else normal() }
-        button("Sẵn sàng", ::next)
+        button("Sẵn sàng", PRIMARY, ::next)
         controls()
         timer(10, text(""), { _, _ -> }) { next() }
     }
@@ -411,20 +460,22 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         exerciseHeader("Sẵn sàng", item)
         if (message != null) showError(message)
         demonstrate(item)
+        val countdown = text("", 36f)
         controls()
-        timer(3, text("", 36f), { left, _ -> audio.announce(left.toString()) }) { normalActive() }
+        timer(3, countdown, { left, _ -> audio.announce(left.toString()) }) { normalActive() }
     }
     private fun normalActive() {
         val item = step ?: return summary()
         exerciseHeader("Đang tập", item)
         demonstrate(item)
+        val countdown = text("", 36f)
         controls()
         val snap = item.child("snapshot")
         val reps = snap.optString("measurement") == "REPS"
         val pace = snap.optInt("tempoSeconds", 3).coerceAtLeast(1)
         val target = item.optInt("target")
         val total = target * if (reps) pace else 1
-        timer(total, text("", 36f), { left, elapsed ->
+        timer(total, countdown, { left, elapsed ->
             if (reps && elapsed > 0 && elapsed % pace == 0) audio.announce((elapsed / pace).toString())
             if (!reps && left in listOf(10, 3, 2, 1)) audio.announce(left.toString())
         }) {
@@ -435,7 +486,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
                 if (confirmed == null || confirmed !in 0..target) { showError("Chọn số trong khoảng 0–$target."); return }
                 checkpoint(fields("value" to confirmed, "seconds" to total))
             }
-            button("Lưu hiệp", ::save)
+            button("Lưu hiệp", PRIMARY, ::save)
             timer(5, text("Tự lưu sau 5 giây"), { _, _ -> }) { save() }
         }
     }
@@ -474,7 +525,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
             }
             controls()
         }
-        val finishAI = button("Kết thúc hiệp AI", ::review).also { it.isEnabled = false }
+        val finishAI = button("Kết thúc hiệp AI", PRIMARY, ::review).also { it.isEnabled = false }
         button("Chuyển Thông thường") { normal() }
         controls()
         camera = WorkoutRunCamera(this, item, preview, { status, result, seconds ->
@@ -688,7 +739,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
             if (removed) journal() else if (fresh != null) result(fresh)
         }
         if (row.optString("status") != "CANCELLED") {
-            button("Lưu chỉnh sửa") { edit(feedback().put("values", JSONArray(values.map {
+            button("Lưu chỉnh sửa", PRIMARY) { edit(feedback().put("values", JSONArray(values.map {
                 fields("index" to it.first, "value" to (it.second.text.toString().toIntOrNull() ?: -1))
             }))) }
             button("Xóa buổi") { confirm("Xóa buổi khỏi nhật ký và thống kê?") { edit(fields("remove" to true), true) } }
@@ -751,7 +802,11 @@ class WorkoutExecutionActivity : AppCompatActivity() {
             val peak = entries.maxOfOrNull { it.optInt(1) }?.coerceAtLeast(1) ?: 1
             entries.forEach {
                 text("${it.optString(0)} · ${it.optInt(1)} buổi")
-                layout.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = peak; progress = it.optInt(1) })
+                layout.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = peak
+                    progress = it.optInt(1)
+                    progressTintList = ColorStateList.valueOf(WorkoutUi.green)
+                })
             }
         }
         row.rows("exercises").forEach { exercise ->
@@ -778,7 +833,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
                 "RETAKE" -> "Gợi ý làm lại buổi kiểm tra bằng AI"
                 else -> "Gợi ý lặp lại chương trình"
             }, 18f)
-            if (suggestion.optBoolean("canRetake")) button("Làm lại buổi kiểm tra") {
+            if (suggestion.optBoolean("canRetake")) button("Làm lại buổi kiểm tra", PRIMARY) {
                 startActivity(android.content.Intent(this, WorkoutExecutionActivity::class.java).putExtra("source",
                     fields("kind" to "TEST_RETAKE", "planId" to suggestion.optString("planId"), "id" to suggestion.optString("sessionId")).toString()))
             }

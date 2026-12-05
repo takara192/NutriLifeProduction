@@ -761,3 +761,9 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 - Có nhật ký, thống kê theo kỳ, điều chỉnh và hoàn tác, bài kiểm tra và gợi ý mốc, thống kê Admin, nhắc lịch qua A và hợp đồng kcal theo ngày cho B. Màn Hôm nay dùng tiến độ từ buổi thực tế.
 - MySQL 10 ca, web 19 ca, Android Full 46 unit test. Edge và emulator kiểm tra bài Thông thường, offline Android → web, chuyển điều khiển web → Android, mở pipeline camera giả lập, thống kê và quyền Admin. Kết quả đếm trên người thật chờ lấy mẫu và đối chiếu độc lập.
 - Xem `docs/Van_dong/04_Hien_thuc_va_kiem_thu.md` để chạy demo, rà hợp đồng và xem ERD hiện thực.
+
+## 2026-12-05 — Đồng bộ giao diện Vận động Android với web
+
+- Android dùng bảng màu NutriMate, thẻ nội dung và điều hướng Lịch tập, Buổi tập, Nhật ký, Tiến bộ và Thư viện theo web. Lịch tuần xếp dọc trên điện thoại. Màn chạy buổi, nhật ký và thống kê dùng chung kiểu thẻ và nút với màn kế hoạch.
+- `assembleCoreDebug` và `assembleFullDebug` đạt. `testFullDebugUnitTest` đạt 46/46. Emulator API 37 dùng dữ liệu demo để kiểm tra đổi tuần, Nhật ký, Tiến bộ, Thư viện và mở buổi ở chế độ Thông thường. Kiểm tra lần này tập trung vào giao diện và đồng hồ đếm ngược trên emulator.
+- Cập nhật mục 3.4.4 và Hình 3.11 trong báo cáo Word của nhóm. Render trước và sau đều có 71 trang vật lý. Hai trang có thay đổi được rà trực quan.

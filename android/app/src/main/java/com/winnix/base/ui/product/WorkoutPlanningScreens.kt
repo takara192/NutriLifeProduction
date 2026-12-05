@@ -6,6 +6,9 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import com.winnix.base.ui.product.WorkoutUi.Action.PRIMARY
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -35,14 +38,25 @@ internal fun ProductActivity.renderWorkoutPlanning(state: ProductUiState) {
     val data = state.data
     if (!data.has("today")) return
     val catalog = planningCatalog(data)
+    var panel = content
+    fun section(caption: String) {
+        panel = WorkoutUi.card(content)
+        WorkoutUi.heading(panel, caption)
+    }
+    fun label(value: String) {
+        panel.addView(WorkoutUi.text(this, value, color = WorkoutUi.muted), WorkoutUi.item(this))
+    }
+    fun action(value: String, style: WorkoutUi.Action = WorkoutUi.Action.SECONDARY, click: () -> Unit) =
+        workoutAction(panel, value, style, click)
+
     val draft = state.workoutPlanDraft
     if (draft != null) {
         val preview = draft.getJSONObject("preview")
-        title("Đề xuất kế hoạch")
+        section("Đề xuất kế hoạch")
         label(preview.optString("explanation"))
         action("Xem và chỉnh các buổi") { pickPlanSession(preview.objects("sessions"), catalog, true, true) }
         action("Khôi phục theo đề xuất") { model.editWorkoutPlan(fields("type" to "restore")) }
-        action("Bắt đầu kế hoạch") {
+        action("Bắt đầu kế hoạch", PRIMARY) {
             if (preview.optJSONObject("replacing") != null) {
                 confirm("Bắt đầu kế hoạch mới từ buổi 1? Kế hoạch hiện tại chuyển vào lịch sử.") { model.startWorkoutPlan() }
             } else model.startWorkoutPlan()
@@ -53,7 +67,7 @@ internal fun ProductActivity.renderWorkoutPlanning(state: ProductUiState) {
     }
     val history = state.result
     if (history?.has("sessions") == true) {
-        title("Chi tiết kế hoạch")
+        section("Chi tiết kế hoạch")
         label(history.getJSONObject("plan").optString("explanation"))
         action("Xem các buổi") { pickPlanSession(history.objects("sessions"), catalog, false, false) }
         action("Về lịch tập") { model.closeWorkoutPlanHistory() }
@@ -61,40 +75,49 @@ internal fun ProductActivity.renderWorkoutPlanning(state: ProductUiState) {
     }
     val plan = data.optJSONObject("plan")
     val recommended = state.screen.item.takeIf { it in levels }
-    action(if (recommended != null) "Xem đề xuất " + levels.getValue(recommended) else if (plan?.optString("status") == "ACTIVE") "Cài đặt tập luyện" else "Lập kế hoạch") {
+    val active = plan?.optString("status") == "ACTIVE"
+    fun settings() {
         val profile = data.optJSONObject("profile")
-        val preset = if (recommended != null && profile != null) JSONObject(profile.toString()).put("level", recommended) else null
+        val preset = recommended?.let { level ->
+            profile?.let { JSONObject(it.toString()).put("level", level) }
+        }
         planningSettings(data, preset)
     }
-    action("Set của tôi") { workoutSets(data, catalog) }
-    action("Lịch sử kế hoạch") {
+    fun showHistory() {
         val plans = data.objects("history")
         choose("Lịch sử kế hoạch", plans.map { it.optString("explanation") + " · " + planStatus(it.optString("status")) }) { index ->
             model.workoutPlanHistory(plans[index].getString("id"))
         }
     }
-    action("Thư viện bài tập") { show(ProductPage.WORKOUT_LIBRARY) }
-    action("Buổi tập hoặc tập tự do") { openWorkoutRun() }
-    action("Nhật ký tập luyện") { openWorkoutRun("JOURNAL") }
-    action("Thống kê và tiến bộ") { openWorkoutRun("PROGRESS") }
+    WorkoutUi.heading(content, "Lập kế hoạch tập luyện", 30f)
+    val planActions = buildList<Pair<String, () -> Unit>> {
+        if (active && recommended == null) add("Cài đặt tập luyện" to ::settings)
+        add("Set của tôi" to { workoutSets(data, catalog) })
+        add("Lịch sử kế hoạch" to ::showHistory)
+    }
+    WorkoutUi.tabs(content, planActions, -1)
+    val today = data.getJSONObject("today")
+    section("Buổi hôm nay")
     if (plan != null) {
         val frequency = data.optJSONObject("profile")?.optInt("sessionsPerWeek") ?: 0
         val track = if (plan.optString("track") == "FULL_BODY") "toàn thân" else "luân phiên trên/dưới"
         val total = plan.optInt("total")
         label("Lịch hiện tại $frequency buổi/tuần · $total buổi $track · " + minOf(total, plan.optInt("nextSequence") - 1) + "/$total buổi")
     }
-    val today = data.getJSONObject("today")
-    title("Buổi hôm nay")
     when (today.optString("kind")) {
         "REST" -> label("Hôm nay nghỉ. Bạn có thể xem buổi kế tiếp để tập sớm.")
         "TRAINED" -> label("Đã tập một buổi kế hoạch hôm nay.")
         "COMPLETED" -> label("Đã hoàn thành kế hoạch.")
         "NONE" -> label("Bạn chưa có kế hoạch tập.")
     }
+    if (!active || recommended != null) {
+        val caption = recommended?.let { "Xem đề xuất " + levels.getValue(it) } ?: "Lập kế hoạch"
+        action(caption, PRIMARY, ::settings)
+    }
     today.optJSONObject("next")?.let { next ->
         label(sessionTitle(next))
         if (plan?.optString("status") == "ACTIVE" && today.optString("kind") != "TRAINED") {
-            action(if (today.optString("kind") == "REST") "Tập sớm" else "Tập buổi này") {
+            action(if (today.optString("kind") == "REST") "Tập sớm" else "Tập buổi này", PRIMARY) {
                 openWorkoutRun(source = fields("kind" to "PLAN", "planId" to plan.getString("id"), "id" to next.getString("id")))
             }
         }
@@ -111,24 +134,36 @@ internal fun ProductActivity.renderWorkoutPlanning(state: ProductUiState) {
     today.objects("sets").forEach { set ->
         action("Tập thêm · " + set.optString("name")) { openWorkoutRun(source = fields("kind" to "CUSTOM_SET", "id" to set.getString("id"))) }
     }
+    section("Lịch tuần")
+    val calendar = panel
+    val day = LocalDate.parse(data.getString("weekStart"))
+    val dateFormat = DateTimeFormatter.ofPattern("dd/MM", Locale.forLanguageTag("vi"))
+    label("${day.format(dateFormat)} – ${day.plusDays(6).format(dateFormat)}")
+    WorkoutUi.tabs(calendar, listOf(
+        "Tuần trước" to { model.show(ProductScreen(ProductPage.WORKOUT, day.minusWeeks(1))) },
+        "Tuần này" to { show(ProductPage.WORKOUT) },
+        "Tuần sau" to { model.show(ProductScreen(ProductPage.WORKOUT, day.plusWeeks(1))) }
+    ), -1)
+    data.objects("days").forEach { slot ->
+        val date = LocalDate.parse(slot.getString("date"))
+        panel = WorkoutUi.card(calendar, if (date.toString() == today.optString("date"))
+            WorkoutUi.selected else android.graphics.Color.WHITE, 12)
+        val weekday = weekdays.values.elementAt(date.dayOfWeek.value - 1)
+        WorkoutUi.heading(panel, "$weekday · ${date.format(dateFormat)}", 15f)
+        val completed = slot.objects("completed")
+        val sets = slot.objects("sets")
+        val planned = slot.optJSONObject("planned")
+        if (completed.isEmpty() && planned == null && sets.isEmpty()) label("Không có buổi tập")
+        completed.forEach { label(sessionTitle(it) + if (it.optString("status") == "PARTIAL") " · Một phần" else " · Đã xong") }
+        planned?.let { action(sessionTitle(it)) { workoutSessionMenu(it, catalog, true, false) } }
+        sets.forEach { label("Set · " + it.optString("name")) }
+    }
     if (plan != null) {
+        section("Quản lý kế hoạch")
         action("Các buổi trong kế hoạch") { pickPlanSession(data.objects("sessions"), catalog, plan.optString("status") == "ACTIVE", false) }
         if (plan.optString("status") == "ACTIVE") action("Khôi phục theo đề xuất") {
             confirm("Khôi phục các buổi chưa tập theo đề xuất ban đầu?") { model.editWorkoutPlan(fields("type" to "restore")) }
         }
-    }
-    title("Lịch tuần")
-    val day = LocalDate.parse(data.getString("weekStart"))
-    action("Tuần trước") { model.show(ProductScreen(ProductPage.WORKOUT, day.minusWeeks(1))) }
-    action("Tuần này") { show(ProductPage.WORKOUT) }
-    action("Tuần sau") { model.show(ProductScreen(ProductPage.WORKOUT, day.plusWeeks(1))) }
-    data.objects("days").forEach { slot ->
-        label(slot.getString("date"))
-        slot.objects("completed").forEach { label(sessionTitle(it) + if (it.optString("status") == "PARTIAL") " · Một phần" else " · Đã xong") }
-        slot.optJSONObject("planned")?.let { planned ->
-            action(sessionTitle(planned)) { workoutSessionMenu(planned, catalog, true, false) }
-        }
-        slot.objects("sets").forEach { label("Set · " + it.optString("name")) }
     }
 }
 
