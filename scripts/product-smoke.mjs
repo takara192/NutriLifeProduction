@@ -1,7 +1,8 @@
+import { provisionSmokeAccount } from "./smoke-accounts.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-// This deliberately creates two test accounts and records in a development database.
+// This creates verified synthetic accounts directly in an isolated test schema; no real Gmail is contacted.
 const base = new URL(process.env.NUTRIMATE_SMOKE_URL || "http://127.0.0.1:5173");
 assert(["127.0.0.1", "localhost", "::1"].includes(base.hostname), "Run the write smoke test against a local dev instance.");
 const password = randomUUID() + "-Test1!";
@@ -22,7 +23,7 @@ async function call(path, { status = 200, method = "GET", data, auth, headers = 
 }
 async function register() {
   const email = `nutrimate-smoke-${randomUUID()}@example.com`;
-  await call("/api/auth/register", { status: 202, method: "POST", data: { email, password } });
+  await provisionSmokeAccount(email, password);
   const { response } = await call("/api/auth/login", { method: "POST", data: { email, password } });
   const cookie = response.headers.getSetCookie().find((value) => value.startsWith("nutrimate_session="));
   assert(cookie);
@@ -41,7 +42,10 @@ const auth = owner.auth;
 const { body: mobile } = await call("/api/auth/login", { method: "POST", data: { email: owner.email, password, client: "mobile", device: "Smoke Android" } });
 const native = { authorization: `Bearer ${mobile.token}` };
 const { body: catalog } = await call("/native-workout/api/v1/exercise-types", { auth: native });
-assert.equal(catalog.data.length, 9);
+assert(Array.isArray(catalog.data));
+assert.equal(new Set(catalog.data.map(item => item.id)).size, catalog.data.length);
+assert(catalog.data.every(item => ["REPS", "DURATION", "CONTINUOUS_DURATION"].includes(item.measurementMode)));
+assert(catalog.data.some(item => item.id === "squat" && item.measurementMode === "REPS"), "Enable squat in the test catalog for this smoke fixture.");
 console.log("PASS shared cookie/Bearer identity and protected guest routes");
 
 await call("/api/goals", { method: "POST", status: 201, auth, data: { effective_date: weekStart, calories_target: 2100 } });

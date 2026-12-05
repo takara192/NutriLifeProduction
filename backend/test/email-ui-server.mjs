@@ -1,0 +1,20 @@
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import knex from "knex";
+import { testDatabaseConfig } from "./helpers/mysql.js";
+import { accountAuth } from "../account/src/auth.js";
+import { createAccountApp } from "../account/src/app.js";
+import * as accounts from "../db/migrations/006_account_mysql.ts";
+import * as admin from "../db/migrations/009_admin.ts";
+import * as email from "../db/migrations/010_email_verification.ts";
+
+const config = testDatabaseConfig();
+if (!config.connection.database.startsWith("NutriMateTest_emailui")) throw new Error("Use an isolated email UI fixture schema.");
+const db = knex(config); await accounts.up(db); await admin.up(db); await email.up(db);
+const mailbox = fileURLToPath(new URL("../data/email-ui-mailbox.json", import.meta.url));
+writeFileSync(mailbox, "{}\n");
+const messages = {};
+const env = { NODE_ENV: "test", JWT_SECRET: "synthetic-email-ui-test-key-at-least-32-characters", AI_PROVIDER: "local" };
+const auth = accountAuth(db, env, { sendVerification: async message => { messages[message.to] = message; writeFileSync(mailbox, JSON.stringify(messages)); } });
+const server = createAccountApp(db, env, auth).listen(3001, "127.0.0.1", () => console.log("Isolated email UI fixture on 3001; no external mail sent."));
+for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close(() => void db.destroy()));

@@ -1,3 +1,4 @@
+import { createEmailVerification, gmailEmail } from "./email-verification.js";
 import { createHash } from "node:crypto";
 import argon2 from "argon2";
 import bcrypt from "bcryptjs";
@@ -24,7 +25,7 @@ const noSession = () => new AccountError(401, "Vui lòng đăng nhập lại");
 export const isFcm = (value) => value.startsWith("FCM:");
 export const fcmEnabled = (env) => ["fcm", "both"].includes(env.PUSH_PROVIDER) && /^[a-z][a-z0-9-]{4,29}$/.test(env.FCM_PROJECT_ID ?? "");
 
-function hashPassword(value) {
+export function hashPassword(value) {
   return argon2.hash(value, { timeCost: 3, memoryCost: 65536, parallelism: 1 });
 }
 
@@ -45,9 +46,10 @@ async function verifyPassword(encoded, value) {
   }
 }
 
-export function accountAuth(db, env) {
+export function accountAuth(db, env, { sendVerification } = {}) {
   const key = env.JWT_SECRET || (env.NODE_ENV !== "production" && token());
   if (typeof key !== "string" || Buffer.byteLength(key) < 32) throw new Error("JWT_SECRET needs at least 32 bytes.");
+  const verification = createEmailVerification(db, env, key, sendVerification);
   const cookieOptions = { httpOnly: true, secure: env.NODE_ENV === "production" || env.COOKIE_SECURE === "1", sameSite: "lax" };
   const now = () => stamp();
   let dummy;
@@ -74,7 +76,7 @@ export function accountAuth(db, env) {
     }
     const session = await query.first();
     if (!session) return undefined;
-    const user = await connection("users").where({ id: session.user_id, is_active: 1 }).first("id");
+    const user = await connection("users").where({ id: session.user_id, is_active: 1, email_verification_required: 0 }).first("id");
     return user ? session : undefined;
   }
 
@@ -100,7 +102,8 @@ export function accountAuth(db, env) {
   }
 
   async function createSession(connection, user, client, device) {
-    const current = await connection("users").where({ id: user.id, is_active: 1 }).first("id", "role");
+    const current = await connection("users").where({ id: user.id, is_active: 1 }).first("id", "role", "email_verification_required");
+    if (current?.email_verification_required) throw new AccountError(403, "Gmail chưa được xác thực. Hãy nhập mã gửi tới Gmail trước khi đăng nhập.");
     if (!current) throw new AccountError(403, "Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.");
     const id = uid();
     const jwtValue = jwt.sign({ sid: id }, key, { algorithm: "HS256", issuer, audience, subject: user.id, expiresIn: lifetime });
@@ -137,11 +140,24 @@ export function accountAuth(db, env) {
 
   function mount(router) {
     router.post("/auth/register", async (req, res) => {
-      const input = parse(credentials, req.body);
-      const values = { id: uid(), email: input.email, password: await hashPassword(input.password), created: now() };
-      await db("users").insert(values).onConflict("email").merge(["email"]);
-      res.status(202).json({ message: "Đã tiếp nhận yêu cầu đăng ký. Bạn có thể thử đăng nhập." });
+      const input = parse(credentials.extend({ email: gmailEmail }), req.body);
+      if (!verification.configured()) throw new AccountError(503, "Chưa cấu hình gửi mã Gmail. Bạn có thể dùng đăng nhập Google hoặc liên hệ quản trị viên.");
+      res.status(202).json(await verification.register(input, await hashPassword(input.password)));
     });
+    router.get("/auth/email/config", (_req, res) => res.json({ gmail_only: true, verification_required: true, email_delivery_available: !!verification.configured() }));
+    router.post("/auth/email/request", async (req, res) => {
+      const input = parse(z.strictObject({ email: gmailEmail, password }), req.body);
+      const user = await db("users as u").leftJoin("emailverifications as v", "v.user_id", "u.id").where("u.email", input.email)
+        .first("u.password", "u.is_active", "u.email_verification_required", "v.pending_password", "v.challenge_id");
+      if (!user) dummy ??= hashPassword(token());
+      const matches = await verifyPassword(user?.pending_password || user?.password || await dummy, input.password);
+      if (matches && user?.is_active && user.email_verification_required && user.challenge_id) {
+        return res.status(202).json(await verification.resend({ email: input.email, challenge_id: user.challenge_id }));
+      }
+      res.status(202).json(verification.reply({ challenge_id: uid() }));
+    });
+    router.post("/auth/email/resend", async (req, res) => res.status(202).json(await verification.resend(req.body)));
+    router.post("/auth/email/verify", async (req, res) => { await verification.verify(req.body); res.status(204).end(); });
     router.post("/auth/login", async (req, res) => {
       const input = parse(credentials, req.body);
       const user = await db("users").where({ email: input.email }).first();
@@ -157,7 +173,7 @@ export function accountAuth(db, env) {
       res.json(deliverSession(res, session, input.client));
     });
     router.get("/auth/me", required, async (req, res) => {
-      const user = await db("users").where({ id: req.session.user_id }).first("id", "email", "created", "role");
+      const user = await db("users").where({ id: req.session.user_id }).first("id", "email", "created", "role", "email_verified_at", "email_verification_required");
       if (!user) throw noSession();
       res.json({ ...user, timezone: zone });
     });
@@ -218,6 +234,7 @@ export function accountAuth(db, env) {
       await ownerWrite(db, reset.user_id, async (trx) => {
         if (!await trx("passwordresetrequests").where(condition).whereNull("used").where("expires", ">", now()).update({ used: now() }))
           throw invalidReset();
+        await trx("emailverifications").where({ user_id: reset.user_id }).whereNull("used_at").update({ pending_password: changed });
         await trx("users").where({ id: reset.user_id }).update({ password: changed, revision: trx.raw("revision + 1") });
         await trx("sessions").where({ user_id: reset.user_id }).whereNull("revoked").update({ revoked: now() });
       });
@@ -243,5 +260,5 @@ export function accountAuth(db, env) {
     });
   }
 
-  return { required, identify, touchSession, createSession, deliverSession, mount };
+  return { required, identify, touchSession, createSession, deliverSession, mount, verification };
 }

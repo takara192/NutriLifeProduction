@@ -1,3 +1,4 @@
+import { provisionSmokeAccount } from "./smoke-accounts.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 const base = process.env.NUTRIMATE_SMOKE_URL || "http://localhost:5173";
@@ -12,7 +13,7 @@ async function call(path, { method = "GET", body, status = 200, auth = cookie } 
   return { body: result, response: r };
 }
 await call("/api/setup-drafts", { status: 401 });
-await call("/api/auth/register", { method: "POST", body: { email, password }, status: 202 });
+await provisionSmokeAccount(email, password);
 const signed = await call("/api/auth/login", { method: "POST", body: { email, password, client: "web", device: "A integration smoke" } });
 cookie = signed.response.headers.getSetCookie().find(x => x.startsWith("nutrimate_session=")).split(";", 1)[0];
 await call("/api/profile", { method: "PUT", body: { name: "Kiểm thử phần A", birth_date: "2000-01-01", height_cm: 170, weight_kg: 65, activity_level: "moderate", dietary_preferences: ["Món Việt"], allergies: [] } });

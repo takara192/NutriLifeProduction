@@ -4,6 +4,8 @@
 
 - 2026-12-05. Tên chính thức của phạm vi D là **Vận động**, dùng thống nhất trong sản phẩm, API, mã nguồn, CSDL và báo cáo. Phiên bản chương trình mẫu và phiên bản bộ phân tích tiếp tục được ghi theo nghiệp vụ của từng đối tượng.
 
+- 2026-12-05. Người dùng chốt đăng ký mới chỉ dùng `@gmail.com`, phải nhập mã xác thực gửi qua Gmail trước khi đăng nhập. Trường hợp Google OAuth đã xác nhận email thì không yêu cầu thêm mã NutriMate. Người dùng có Gmail gửi thư và Mật khẩu ứng dụng, sẽ điền thông tin SMTP trực tiếp trong cấu hình local, không gửi secret qua chat.
+
 - 2026-12-04. Người dùng duyệt chuẩn hóa toàn bộ A–D. Sản phẩm khởi động một Express backend theo mô-đun, web React và Android native Kotlin/XML/ViewBinding theo MVVM. Giữ schema hiện có, phạm vi công việc này không có migration mới và kiểm tra tập trung vào build, khởi động.
 
 - 2026-12-04. Người dùng duyệt cấu trúc `frontend/`, `backend/` và `android/`. Web tích hợp nằm trong `frontend/web/`, còn các giao diện riêng của A, B và D cùng nằm trong `frontend/`. Bốn API đặt trong các thư mục theo nghiệp vụ dưới `backend/`, với migration MySQL chung ở `backend/db/`. Dự án Kotlin và Gradle nằm ở `android/`.

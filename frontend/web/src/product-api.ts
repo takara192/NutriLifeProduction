@@ -15,7 +15,7 @@ export async function productRequest<T>(path: string, options: RequestInit = {})
   if (response.status === 204) return undefined as T;
   const body = await response.json().catch(() => null);
   if (!response.ok || body === null) {
-    const fields = body?.field_errors && typeof body.field_errors === "object" ? Object.values(body.field_errors).filter(value => typeof value === "string").join(" ") : "";
+    const fields = Array.isArray(body?.field_errors) ? body.field_errors.map((issue: { message?: string }) => issue.message).filter(Boolean).join(" ") : body?.field_errors && typeof body.field_errors === "object" ? Object.values(body.field_errors).filter(value => typeof value === "string").join(" ") : "";
     const detail = Array.isArray(body?.detail) ? body.detail.map((issue: { msg?: string }) => issue.msg ?? "").filter(Boolean).join("; ") : "";
     const message = typeof body?.detail === "string" ? body.detail : fields || body?.message || body?.error?.message || detail;
     throw new ProductError(response.status, message || "Không thể tải dữ liệu. Vui lòng thử lại.");

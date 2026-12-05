@@ -13,10 +13,11 @@ import { observePush } from './push';
 import { styles as s } from './styles';
 import Workspace from './Workspace';
 
-const emptyForm = { email: '', password: '', new_password: '', confirmation: '', token: '' };
+const emptyForm = { email: '', password: '', new_password: '', confirmation: '', token: '', challenge_id: '' };
 const copy = {
   login: { title: 'Đăng nhập', action: 'Đăng nhập', loading: 'Đang đăng nhập…' },
   register: { title: 'Tạo tài khoản', action: 'Đăng ký', loading: 'Đang tạo tài khoản…' },
+  verify: { title: 'Xác thực Gmail', description: 'Nhập mã 6 chữ số từ Gmail, có hiệu lực 10 phút.', action: 'Xác thực Gmail', loading: 'Đang xác thực…' },
   forgot: { title: 'Quên mật khẩu', description: 'Nhập email để nhận hướng dẫn đặt lại mật khẩu.', action: 'Gửi hướng dẫn', loading: 'Đang gửi yêu cầu…' },
   reset: { title: 'Đặt lại mật khẩu', description: 'Nhập mã từ email và chọn mật khẩu mới.', action: 'Lưu mật khẩu mới', loading: 'Đang lưu mật khẩu…' },
 };
@@ -48,6 +49,8 @@ function checkForm(screen, form) {
     errors.email = 'Nhập địa chỉ email hợp lệ.';
   }
   if (screen === 'login' && !form.password) errors.password = 'Nhập mật khẩu.';
+  if (screen === 'register' && !form.email.trim().toLowerCase().endsWith('@gmail.com')) errors.email = 'Chỉ đăng ký bằng @gmail.com.';
+  if (screen === 'verify' && !/^\d{6}$/.test(form.token.trim())) errors.token = 'Nhập mã xác thực gồm 6 chữ số.';
   if (screen === 'register' && form.password.length < 10) errors.password = 'Dùng ít nhất 10 ký tự.';
   if (screen === 'reset') {
     if (!/^[A-Za-z0-9_-]{20,128}$/.test(form.token.trim())) errors.token = 'Nhập mã đặt lại từ email.';
@@ -294,7 +297,10 @@ export default function App() {
     run('submit', async () => {
       if (screen === 'register') {
         const result = await authRequest('/register', { method: 'POST', body: credentials });
-        show('login', { email }, { kind: 'success', text: result.message });
+        show('verify', { email, challenge_id: result.challenge_id }, { kind: 'success', text: result.message });
+      } else if (screen === 'verify') {
+        await authRequest('/email/verify', { method: 'POST', body: { email, challenge_id: form.challenge_id, code: form.token.trim() } });
+        show('login', { email }, { kind: 'success', text: 'Gmail đã xác thực. Bạn có thể đăng nhập.' });
       } else if (screen === 'login') {
         const result = await authRequest('/login', { method: 'POST', body: credentials });
         await acceptLogin(result);
@@ -408,15 +414,16 @@ export default function App() {
                       </View>}
                       <View style={s.form}>
                         {screen !== 'reset' && (
-                          <Field label="Email" {...input('email')} placeholder="ban@example.com"
+                          <Field label="Email" {...input('email')} placeholder="ten@gmail.com" editable={screen !== 'verify'}
                             autoCapitalize="none" autoComplete="email" keyboardType="email-address" maxLength={254}
                             returnKeyType={screen === 'forgot' ? 'go' : 'next'}
                             onSubmitEditing={screen === 'forgot' ? submit : undefined} />
                         )}
+                        {screen === 'verify' && <Field label="Mã xác thực Gmail" {...input('token')} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} onSubmitEditing={submit} />}
                         {screen === 'reset' && (
                           <Field label="Mã đặt lại" {...input('token')} autoCapitalize="none" autoComplete="off" maxLength={128} />
                         )}
-                        {screen !== 'forgot' && (
+                        {screen !== 'forgot' && screen !== 'verify' && (
                           <Field key={screen} label={screen === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}
                             {...input(screen === 'reset' ? 'new_password' : 'password')} password maxLength={128}
                             autoComplete={newPassword ? 'new-password' : 'current-password'}
@@ -428,6 +435,9 @@ export default function App() {
                           <Field label="Nhập lại mật khẩu mới" {...input('confirmation')} password maxLength={128}
                             autoComplete="new-password" autoCapitalize="none" returnKeyType="go" onSubmitEditing={submit} />
                         )}
+                        {screen === 'register' && <Text style={s.muted}>Chỉ nhận Gmail (@gmail.com), phải nhập mã trước khi đăng nhập.</Text>}
+                        {screen === 'verify' && <LinkButton disabled={Boolean(busy)} onPress={() => run('resend', async () => { const result = await authRequest('/email/resend', { method: 'POST', body: { email: form.email.trim(), challenge_id: form.challenge_id } }); setNotice({ kind: 'info', text: result.message }); })}>Gửi lại mã (chờ ít nhất 60 giây)</LinkButton>}
+                        {screen === 'login' && <LinkButton disabled={Boolean(busy)} onPress={() => run('verify-request', async () => { const result = await authRequest('/email/request', { method: 'POST', body: { email: form.email.trim(), password: form.password } }); show('verify', { email: form.email.trim(), challenge_id: result.challenge_id }, { kind: 'info', text: result.message }); })}>Nhận mã xác thực Gmail</LinkButton>}
                         {screen === 'login' && (
                           <LinkButton style={s.alignEnd} disabled={Boolean(busy)}
                             onPress={() => show('forgot', { email: form.email })}>Quên mật khẩu?</LinkButton>

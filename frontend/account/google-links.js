@@ -1,4 +1,5 @@
 const messages = {
+  gmail_required: 'Chỉ chấp nhận tài khoản Google có địa chỉ @gmail.com.',
   cancelled: 'Bạn đã hủy đăng nhập Google.',
   invalid_state: 'Yêu cầu Google đã hết hạn hoặc không khớp trình duyệt. Hãy bắt đầu lại.',
   verification_failed: 'Không thể xác minh tài khoản Google. Hãy thử lại.',

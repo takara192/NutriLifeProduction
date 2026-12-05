@@ -39,6 +39,11 @@ export class RecipeService {
     return this.repository.create(request, (trx) => this.prepare(userId, payload, trx));
   }
 
+  saveManaged(trx: Knex.Transaction, userId: string, id: string | null, expectedRevision: number | undefined,
+    input: RecipeInput & { state: "DRAFT" | "ACTIVE" }) {
+    return this.repository.saveManaged(trx, id, expectedRevision, connection => this.prepare(userId, input, connection));
+  }
+
   async update(userId: string, id: string, input: UpdateRecipeInput) {
     await this.repository.assertEditable(userId, id, input.expectedRevision);
     const data = input.state === "ARCHIVED" ? null : (trx: Knex.Transaction) => this.prepare(userId, input, trx);

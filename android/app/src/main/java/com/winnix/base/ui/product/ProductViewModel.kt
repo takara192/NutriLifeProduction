@@ -58,6 +58,8 @@ data class GuidedCapture(val trainingId: String, val step: TrainingCaptureStep, 
 
 data class ProductUiState(
     val email: String? = null,
+    val verificationEmail: String? = null,
+    val verificationChallenge: String? = null,
     val screen: ProductScreen = ProductScreen(ProductPage.TODAY),
     val data: JSONObject = JSONObject(),
     val result: JSONObject? = null,
@@ -95,6 +97,30 @@ class ProductViewModel @Inject constructor(
         mutable.update { it.copy(email = account.getString("email")) }
         load(state.value.screen)
     }
+
+    fun registerGmail(email: String, password: String) = perform {
+        val result = repository.json("/api/auth/register", "POST", fields("email" to email.trim(), "password" to password, "client" to "mobile"))
+        mutable.update { it.copy(verificationEmail = email.trim(), verificationChallenge = result.getString("challenge_id"), message = result.optString("message")) }
+    }
+
+    fun requestGmailCode(email: String, password: String) = perform {
+        val result = repository.json("/api/auth/email/request", "POST", fields("email" to email.trim(), "password" to password))
+        mutable.update { it.copy(verificationEmail = email.trim(), verificationChallenge = result.getString("challenge_id"), message = result.optString("message")) }
+    }
+
+    fun verifyGmail(code: String) = perform {
+        val current = state.value
+        repository.json("/api/auth/email/verify", "POST", fields("email" to current.verificationEmail, "challenge_id" to current.verificationChallenge, "code" to code.trim()))
+        mutable.update { it.copy(verificationEmail = null, verificationChallenge = null, message = "Gmail đã xác thực. Bạn có thể đăng nhập.") }
+    }
+
+    fun resendGmailCode() = perform {
+        val current = state.value
+        val result = repository.json("/api/auth/email/resend", "POST", fields("email" to current.verificationEmail, "challenge_id" to current.verificationChallenge))
+        mutable.update { it.copy(message = result.optString("message")) }
+    }
+
+    fun cancelGmailVerification() { mutable.update { it.copy(verificationEmail = null, verificationChallenge = null, message = null) } }
 
     fun startGoogle() = perform {
         val url = repository.startGoogle()
