@@ -27,6 +27,7 @@
         <activity android:name=".ui.health.HealthPrivacyActivity" android:exported="true" />
         <activity android:name=".ui.motion.ActivityTimerActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".ui.motion.MotionCaptureActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".ui.product.WorkoutExecutionActivity" android:exported="false" android:screenOrientation="portrait" />
 
         <!-- WorkManager starts on demand from MyApplication's Configuration. -->
         <provider

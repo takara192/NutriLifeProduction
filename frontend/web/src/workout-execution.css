@@ -1,0 +1,12 @@
+.workout-stack, .workout-panel { display: grid; gap: 1rem; }
+.workout-panel { align-content: start; margin-block: 1rem; max-width: 58rem; }
+.workout-panel p, .workout-panel h2, .workout-panel h3 { margin: 0; }
+.workout-panel label { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.workout-panel input[type="number"] { inline-size: 6rem; }
+.workout-controls { display: flex; flex-wrap: wrap; gap: .75rem; }
+.workout-clip, .workout-camera video { display: block; inline-size: min(100%, 35rem); max-block-size: 54vh; object-fit: contain; border-radius: .75rem; background: #111820; }
+.workout-camera { display: grid; justify-items: start; gap: .75rem; }
+.workout-timer { font-size: clamp(2rem, 6vw, 4rem); font-variant-numeric: tabular-nums; }
+.workout-bars { display: grid; gap: .5rem; padding: 0; }
+.workout-bars li { display: grid; gap: .5rem; grid-template-columns: 7rem minmax(4rem, 1fr) auto; align-items: center; }
+.workout-bars meter { inline-size: 100%; }

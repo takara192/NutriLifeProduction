@@ -8,11 +8,12 @@ export function Icon({ name }: { name: string }) {
 }
 
 type Diary = { summary: { calories: number; protein: number; carbs: number; fat: number; waterMl: number }; waterEntries: unknown[] };
-type Workout = { id: string; name?: string; startedAt: string };
-type Week = { days: { date: string; workoutCount: number }[]; workoutCount: number };
+type WorkoutToday = { today: { kind: string; title: string | null; items: number | null; minutes: number | null; planId: string | null; sessionId: string | null };
+  week: { days: number; target: number | null; streak: number }; plan: { done: number; total: number } | null;
+  latest: { id: string; title: string; date: string } | null };
 type Plans = { items: { id: string; date: string; title: string; mealType: string; logged: boolean }[] };
 type Goal = { calories_target: number };
-type TodayData = { diary?: Diary; workouts?: Workout[]; week?: Week; plans?: Plans; goal?: Goal };
+type TodayData = { diary?: Diary; workout?: WorkoutToday; plans?: Plans; goal?: Goal };
 const meals = { BREAKFAST: "Bữa sáng", LUNCH: "Bữa trưa", DINNER: "Bữa tối", SNACK: "Bữa phụ" } as Record<string, string>;
 
 export function Today({ account }: { account: Account | null }) {
@@ -26,21 +27,19 @@ export function Today({ account }: { account: Account | null }) {
     const req = <T,>(path: string) => productRequest<T>(path, { signal: controller.signal });
     void Promise.allSettled([
       req<{ data: Diary }>(`/api/diary?date=${date}`),
-      req<{ data: { items: Workout[] } }>("/api/workout/workouts?limit=1"),
-      req<{ data: Week }>(`/api/workout/reports/workouts/weekly?weekStart=${weekOf(date)}`),
+      req<{ data: WorkoutToday }>("/api/workout/execution/today"),
       req<Plans>(`/api/v1/weekly-plans?week=${weekOf(date)}`),
       req<Goal>(`/api/goals/active?date=${date}`).catch((error) => {
         if (error.status === 404) return undefined;
         throw error;
       }),
-    ]).then(([diary, workouts, week, plans, goal]) => {
+    ]).then(([diary, workout, plans, goal]) => {
       if (controller.signal.aborted) return;
       setData({ diary: diary.status === "fulfilled" ? diary.value.data : undefined,
-        workouts: workouts.status === "fulfilled" ? workouts.value.data.items : undefined,
-        week: week.status === "fulfilled" ? week.value.data : undefined,
+        workout: workout.status === "fulfilled" ? workout.value.data : undefined,
         plans: plans.status === "fulfilled" ? plans.value : undefined,
         goal: goal.status === "fulfilled" ? goal.value : undefined });
-      setUnavailable([diary, workouts, week, plans, goal].some((result) => result.status === "rejected"));
+      setUnavailable([diary, workout, plans, goal].some((result) => result.status === "rejected"));
       setLoading(false);
     });
     return () => controller.abort();
@@ -48,8 +47,10 @@ export function Today({ account }: { account: Account | null }) {
 
   const displayDate = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
   const diary = data.diary?.summary;
-  const count = data.week?.workoutCount;
-  const workout = data.workouts?.[0];
+  const week = data.workout?.week;
+  const workout = data.workout?.today;
+  const workoutStatus: Record<string, string> = { SCHEDULED: "Chưa tập", REST: "Hôm nay nghỉ", TRAINED: "Đã tập hôm nay",
+    COMPLETED: "Đã hoàn thành kế hoạch", IN_PROGRESS: "Đang tập dở", NONE: "Chưa có kế hoạch tập" };
   const planItems = data.plans?.items.filter((item) => item.date === date) ?? [];
   const value = (amount: number | undefined, precision = 0) => amount === undefined ? "—" : formatNumber(amount, precision);
 
@@ -82,8 +83,8 @@ export function Today({ account }: { account: Account | null }) {
       </article>
       <article className="nm-card nm-metric">
         <div className="nm-metric-top"><span className="nm-icon nm-mint"><Icon name="activity" /></span><Link to="/workout" aria-label="Mở nhật ký vận động"><Icon name="arrow-up-right" /></Link></div>
-        <h3>Buổi tập tuần này</h3><p><strong>{value(count)}</strong> <span>buổi</span></p>
-        <p className="nm-metric-note">Từ thứ Hai đến Chủ nhật</p>
+        <h3>Ngày tập tuần này</h3><p><strong>{week ? value(week.days) + (week.target ? "/" + week.target : "") : "—"}</strong> <span>ngày</span></p>
+        {week && <p className="nm-metric-note">Chuỗi {week.streak} tuần{data.workout?.plan && ` · Kế hoạch ${data.workout.plan.done}/${data.workout.plan.total} buổi`}</p>}
       </article>
     </div>
     <div className="nm-dashboard-bottom">
@@ -93,8 +94,13 @@ export function Today({ account }: { account: Account | null }) {
           : <div className="nm-empty-row"><span className="nm-icon nm-peach"><Icon name="calendar2-week" /></span><div><strong>{loading ? "Đang tải thực đơn" : "Thực đơn hôm nay"}</strong><p>{data.plans ? "Chưa lên bữa nào cho hôm nay." : "Mở thực đơn tuần để xem bữa theo ngày."}</p></div></div>}
       </section>
       <section className="nm-card nm-summary-card">
-        <div className="nm-section-title"><h2>Buổi tập gần nhất</h2><Link to="/workout" aria-label="Mở nhật ký tập"><Icon name="arrow-up-right" /></Link></div>
-        <div className="nm-empty-row"><span className="nm-icon nm-mint"><Icon name="activity" /></span><div><strong>{workout?.name || (workout ? "Buổi tập đã lưu" : "Nhật ký vận động")}</strong><p>{workout ? new Date(workout.startedAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Ghi một buổi tập để theo dõi tại đây."}</p></div>{workout && <Link to={`/workout#/workouts/${encodeURIComponent(workout.id)}`}>Xem buổi tập</Link>}</div>
+        <div className="nm-section-title"><h2>Buổi tập hôm nay</h2><Link to="/workout" aria-label="Mở lịch tập"><Icon name="arrow-up-right" /></Link></div>
+        <div className="nm-empty-row"><span className="nm-icon nm-mint"><Icon name="activity" /></span>
+          <div><strong>{workout ? workoutStatus[workout.kind] : "Lịch tập"}</strong>
+            {workout?.title && <p>{workout.title}{workout.items == null ? "" : ` · ${workout.items} bài · khoảng ${workout.minutes} phút`}</p>}</div>
+          {workout?.kind === "IN_PROGRESS" ? <Link to="/workout?view=run">Tiếp tục</Link> : workout?.kind === "SCHEDULED" && workout.sessionId &&
+            <Link to={`/workout?view=run&plan=${workout.planId}&slot=${workout.sessionId}`}>Tập buổi này</Link>}
+        </div>
       </section>
     </div>
   </div>;

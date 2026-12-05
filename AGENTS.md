@@ -8,3 +8,4 @@
 - Trước khi thay đổi: đọc cấu trúc repo, git status và chỉ dẫn hiện có; đề xuất kế hoạch nhỏ, nêu giả định. Không ghi đè thay đổi của người khác, không push/merge hoặc chạy migration phá hủy dữ liệu khi chưa được yêu cầu.
 - Sau mỗi nhiệm vụ: chạy test liên quan nếu có môi trường, báo lệnh/kết quả thực tế, file sửa, rủi ro và cập nhật `docs/PROGRESS.md`. Chỉ cập nhật `docs/DECISIONS.md` khi có quyết định mới được xác nhận; ghi đề xuất riêng. Không ghi khống kết quả. Không lưu secret, token hay dữ liệu cá nhân thật vào Git.
 - Giải thích bằng tiếng Việt, dùng thuật ngữ và tên code tiếng Anh nhất quán. Phân biệt yêu cầu đã chốt, mặc định đề xuất và blocker.
+- Phạm vi D dùng tên **Vận động** trong sản phẩm, mã nguồn, CSDL và báo cáo. Không gắn nhãn phiên bản sản phẩm vào tên phân hệ. Đặc tả hiện hành ở `docs/Van_dong/`.

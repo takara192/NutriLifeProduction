@@ -21,7 +21,7 @@ Không có API công khai để tự cấp quyền. Đăng ký/Google tạo tài
 | Thực phẩm | Tìm/lọc/phân trang danh mục dùng chung; thêm/sửa tên, nhóm, kcal/P/C/F trên 100 g, nhiều khẩu phần theo gam; ngừng hoạt động và bật lại. Không sửa món riêng của thành viên. |
 | Công thức | Tìm/lọc/phân trang; xem bản công bố/bản nháp, nguyên liệu, dinh dưỡng và hướng dẫn; lưu trữ công thức không phù hợp. Không ghi đè phiên bản lịch sử. |
 | Bài tập | Tìm/lọc/phân trang; sửa tên, hướng dẫn, thứ tự và trạng thái hoạt động. Mã bài và cách đo được giữ để tương thích camera/giáo án. |
-| Thư viện Vận động v2 | Tạo/sửa/ngừng dùng bài và biến thể, chỉnh clip và nguồn. Dùng danh mục riêng của Vận động v2. |
+| Thư viện bài tập | Tạo/sửa/ngừng dùng bài và biến thể, chỉnh clip và nguồn. Danh mục dùng trong chương trình tập luyện. |
 | Chương trình mẫu | Soạn bản nháp, công bố phiên bản, đọc lại nội dung đã công bố. Chương trình tham chiếu biến thể ngừng dùng tạm dừng gán mới. |
 | Nhật ký quản trị | Tìm theo email người thực hiện, thao tác hoặc mã đối tượng; xem lý do và chi tiết thay đổi; phân trang. API chỉ cho đọc nhật ký. |
 
@@ -54,8 +54,8 @@ Tất cả đường dẫn dưới `/api/admin` yêu cầu admin:
 | POST | `/recipes/:id/archive` | `{revision, reason}` |
 | GET | `/exercises` | Danh mục bài tập |
 | PUT | `/exercises/:id` | Nội dung, trạng thái, thứ tự, previous và reason |
-| GET / POST / PUT | `/workout-v2/exercises` và `/workout-v2/exercises/:code` | Thư viện v2, quyền Admin, revision và lý do thay đổi |
-| GET / POST / PUT | `/workout-v2/programs` và các đường dẫn bản nháp/phiên bản/công bố | Soạn, xem, cập nhật và công bố chương trình v2, ghi audit chung |
+| GET / POST / PUT | `/workout/exercises` và `/workout/exercises/:code` | Thư viện bài tập, quyền Admin, revision và lý do thay đổi |
+| GET / POST / PUT | `/workout/programs` và các đường dẫn bản nháp/phiên bản/công bố | Soạn, xem, cập nhật và công bố chương trình tập luyện, ghi audit chung |
 | GET | `/audit` | Nhật ký chỉ đọc |
 
 Danh sách nhận `page`, `q`, `status=all|active|inactive`; tài khoản nhận thêm `role=all|member|admin`. Công thức diễn giải active/inactive là chưa/đã lưu trữ. Định nghĩa payload thực phẩm và bài tập được kiểm bằng Zod trong `backend/admin/routes.js`.

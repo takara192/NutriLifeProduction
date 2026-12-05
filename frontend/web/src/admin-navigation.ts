@@ -4,7 +4,8 @@ export const adminSections = [
   { path: "foods", label: "Thực phẩm", icon: "egg-fried", description: "Quản lý dinh dưỡng và khẩu phần trong danh mục dùng chung." },
   { path: "recipes", label: "Công thức", icon: "journal-bookmark", description: "Xem nội dung và kiểm duyệt công thức trong hệ thống." },
   { path: "exercises", label: "Bài tập", icon: "activity", description: "Quản lý nội dung hướng dẫn và danh mục bài tập." },
-  { path: "workout-v2-exercises", label: "Thư viện Vận động v2", icon: "activity", description: "Quản lí bài tập, biến thể và video minh họa." },
-  { path: "workout-v2-programs", label: "Chương trình mẫu", icon: "calendar2-week", description: "Soạn và công bố chương trình Vận động v2." },
+  { path: "workout-library", label: "Thư viện bài tập", icon: "activity", description: "Quản lí bài tập, biến thể và video minh họa." },
+  { path: "workout-programs", label: "Chương trình mẫu", icon: "calendar2-week", description: "Soạn và công bố chương trình tập luyện." },
+  { path: "workout-statistics", label: "Thống kê Vận động", icon: "bar-chart", description: "Lượt tập và kết quả chương trình." },
   { path: "audit", label: "Nhật ký quản trị", icon: "clock-history", description: "Tra cứu người thực hiện, lý do và lịch sử thay đổi." },
 ];

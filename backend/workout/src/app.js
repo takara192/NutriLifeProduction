@@ -17,7 +17,9 @@ import {
   weekQuery,
 } from "./validation.js";
 import { registerProgressQuestions } from "./progress-questions.js";
-import { registerWorkoutV2 } from "./v2/routes.js";
+import { registerWorkoutLibrary } from "./library/routes.js";
+import { registerWorkoutPlanning } from "./planning/routes.js";
+import { registerWorkoutExecution } from "./execution/routes.js";
 
 export function createApp({
   store,
@@ -26,6 +28,8 @@ export function createApp({
   now = () => Date.now(),
   approvedHealthOrigins = {},
   resolveProfileWeight = async () => null,
+  syncWorkoutReminder,
+  resolvePlanningContext = async req => ({ weightKg: await resolveProfileWeight(req), goal: null }),
 }) {
   if (!resolveUser || !cursorSecret)
     throw new Error(
@@ -56,7 +60,9 @@ export function createApp({
     }
   });
   app.use(express.json({ limit: "1mb", strict: true }));
-  registerWorkoutV2(app, store.db);
+  registerWorkoutLibrary(app, store.db);
+  registerWorkoutPlanning(app, store.db, now, resolvePlanningContext, syncWorkoutReminder);
+  registerWorkoutExecution(app, store.db, now, resolveProfileWeight, syncWorkoutReminder);
   registerMotionLeases(app,store,now);
   registerHealthConnect(app,store,now,approvedHealthOrigins);
   registerTraining(app, store, now, resolveProfileWeight);
@@ -274,7 +280,8 @@ export function createApp({
             ? 413
             : 500;
     if (status === 500)
-      console.error("Request failed", req.requestId, error.name);
+      console.error("Request failed", req.requestId, error.code ?? error.name,
+        error.code === "ER_DATA_TOO_LONG" ? error.sqlMessage?.match(/column '([a-z_]+)'/i)?.[1] : undefined);
     res.status(status).json({
       error: {
         code:

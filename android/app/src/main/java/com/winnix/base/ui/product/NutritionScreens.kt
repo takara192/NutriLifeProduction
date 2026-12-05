@@ -11,7 +11,19 @@ internal fun ProductActivity.renderToday(state: ProductUiState) {
     val summary = state.data.optJSONObject("diary")?.optJSONObject("summary")
     label("Dinh dưỡng · ${summary.field("calories", "—")} kcal · ${summary.field("waterMl", "—")} ml nước")
     val report = state.data.optJSONObject("workout")
-    label("Vận động tuần này · ${report.field("workoutCount", "—")} buổi")
+    val week = report?.optJSONObject("week")
+    label("Vận động tuần này · ${week.field("days", "—")}/${week.field("target", "—")} ngày · Chuỗi ${week.field("streak", "—")} tuần")
+    val workout = report?.optJSONObject("today")
+    when (workout?.optString("kind")) {
+        "IN_PROGRESS" -> action("Tiếp tục buổi đang dở") { openWorkoutRun() }
+        "SCHEDULED" -> {
+            label(workout.field("title") + " · " + workout.field("items") + " bài · khoảng " + workout.field("minutes") + " phút")
+            action("Tập buổi hôm nay") { openWorkoutRun(source = fields("kind" to "PLAN", "planId" to workout.field("planId"), "id" to workout.field("sessionId"))) }
+        }
+        "REST" -> label("Hôm nay nghỉ")
+        "TRAINED" -> label("Đã tập hôm nay")
+        "COMPLETED" -> label("Đã hoàn thành kế hoạch")
+    }
     state.data.optJSONObject("plans")?.objects("items")?.filter { it.optString("date") == state.screen.day.toString() }
         ?.forEach { label("${it.field("title", "Món trong thực đơn")} · ${it.field("portions")} phần") }
     action("Mở nhật ký ăn uống") { show(ProductPage.NUTRITION) }

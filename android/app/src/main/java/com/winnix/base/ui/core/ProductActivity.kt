@@ -33,6 +33,13 @@ class ProductActivity : AppCompatActivity() {
     private var lastRender: ProductUiState? = null
     private var launchedCapture = false
     private var photoDescription = ""
+    private val workoutRun = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val current = model.state.value
+        if (current.email != null && current.screen.page in listOf(ProductPage.TODAY, ProductPage.WORKOUT, ProductPage.PROGRESS)) {
+            model.show(current.screen)
+        }
+    }
+    internal fun launchWorkoutRun(intent: Intent) = workoutRun.launch(intent)
     private val camera = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val capture = model.state.value.capture
         model.receiveCapture()
@@ -78,6 +85,8 @@ class ProductActivity : AppCompatActivity() {
     }
 
     private fun openIntent(intent: Intent) {
+        val suggested = intent.getStringExtra("workoutPlanLevel")
+        if (suggested in listOf("BEGINNER", "MEDIUM", "ADVANCED")) show(ProductPage.WORKOUT, suggested.orEmpty())
         if (intent.getBooleanExtra(OPEN_NOTIFICATIONS, false)) show(ProductPage.NOTIFICATIONS)
         intent.data?.takeIf { it.scheme == "nutrimate" && it.host == "oauth" && it.path == "/google" }
             ?.let { model.finishGoogle(it.getQueryParameter("code")) }
@@ -98,7 +107,7 @@ class ProductActivity : AppCompatActivity() {
         if (!state.busy && state.capture != null && !launchedCapture) openCapture(state.capture)
         val previous = lastRender
         val changed = previous == null || previous.email != state.email || previous.screen != state.screen
-            || previous.data !== state.data || previous.result !== state.result
+            || previous.data !== state.data || previous.result !== state.result || previous.workoutPlanDraft !== state.workoutPlanDraft
         if (!changed) return
         lastRender = state
         binding.navigationBar.isVisible = state.email != null
@@ -124,9 +133,10 @@ class ProductActivity : AppCompatActivity() {
             ProductPage.PLAN_RECIPES -> renderPlanRecipes(state)
             ProductPage.PLAN_DRAFT -> renderPlanDraft(state)
             ProductPage.SHOPPING -> renderShopping(state)
-            ProductPage.WORKOUT -> renderWorkout(state)
-            ProductPage.WORKOUT_LIBRARY_V2 -> renderWorkoutV2Library(state)
-            ProductPage.WORKOUT_EXERCISE_V2 -> renderWorkoutV2Exercise(state)
+            ProductPage.WORKOUT -> renderWorkoutPlanning(state)
+            ProductPage.WORKOUT_GUIDED -> renderWorkout(state)
+            ProductPage.WORKOUT_LIBRARY -> renderWorkoutLibrary(state)
+            ProductPage.WORKOUT_EXERCISE -> renderWorkoutExercise(state)
             ProductPage.TRAINING -> renderTraining(state)
             ProductPage.PROGRESS -> renderProgress(state)
             ProductPage.EXERCISE -> renderExerciseHistory(state)

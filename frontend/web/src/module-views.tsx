@@ -8,6 +8,8 @@ import diaryStyles from "../../nutrition/src/DiaryPage.css?inline";
 import scanStyles from "../../nutrition/src/MealAiPage.css?inline";
 import workoutStyles from "../../workout/src/styles.css?inline";
 import { TrainingHome, TrainingSession } from "./training";
+import { WorkoutPlanning } from "./workout-planning";
+import { WorkoutExecution, WorkoutJournal, WorkoutProgress } from "./workout-execution";
 
 const dateParam = (search: URLSearchParams) => {
   const date = search.get("date");
@@ -37,18 +39,23 @@ export function Workout() {
   const session = query.get("session");
   const history = query.get("view") === "history" || Boolean(hash) || Boolean(dateParam(query));
   const library = query.get("view") === "library";
+  const guided = query.get("view") === "guided";
+  const run = query.get("view") === "run";
+  const progress = query.get("view") === "progress";
+  const journal = query.get("view") === "journal";
   return <>
     <nav className="nm-subnav workout-navigation" aria-label="Vận động">
-      <Link to="/workout" aria-current={!history && !library ? "page" : undefined}>Buổi hôm nay</Link>
-      <Link to="/workout?view=library" aria-current={library ? "page" : undefined}>Thư viện</Link>
-      <Link to="/workout?view=history" aria-current={history ? "page" : undefined}>Nhật ký</Link>
-      <Link to="/workout#/health">Health Connect</Link>
-      <Link to="/workout-v2">Thư viện v2</Link>
+      <Link to="/workout" aria-current={!history && !library && !guided && !session && !run && !progress && !journal ? "page" : undefined}>Lịch tập</Link>
+      <Link to="/workout?view=run" aria-current={run ? "page" : undefined}>Buổi tập</Link>
+      <Link to="/workout?view=journal" aria-current={journal ? "page" : undefined}>Nhật ký</Link>
+      <Link to="/workout?view=progress" aria-current={progress ? "page" : undefined}>Tiến bộ</Link>
+      <Link to="/workout/library">Thư viện bài tập</Link>
     </nav>
-    {session ? <TrainingSession key={session} id={session} /> : history ?
+    {run ? <WorkoutExecution key={search} /> : journal ? <WorkoutJournal /> : progress ? <WorkoutProgress /> :
+     session ? <TrainingSession key={session} id={session} /> : history ?
       <div className="nm-workout" key={search}>
         <style>{`@scope (.nm-workout) { ${workoutStyles.replace(":root", ":scope")} }`}</style>
         <WorkoutModule sharedSession historyDate={dateParam(query)} />
-      </div> : <TrainingHome key={library ? "library" : "home"} library={library} />}
+      </div> : library || guided ? <TrainingHome key={library ? "library" : "home"} library={library} /> : <WorkoutPlanning />}
   </>;
 }

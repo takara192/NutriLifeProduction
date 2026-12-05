@@ -7,6 +7,7 @@ import { createAccountApp } from "./account/src/app.js";
 import { accountAuth } from "./account/src/auth.js";
 import { startGoogleLoopback } from "./account/src/google-loopback.js";
 import { startScheduler } from "./account/src/scheduler.js";
+import { syncWorkoutPlanReminder } from "./account/src/reminders.js";
 import { accountCredentials, accountWriteAllowed } from "./integration/account-session.ts";
 import nutrition from "./nutrition/src/app.js";
 import nutritionPool from "./nutrition/src/config/database.js";
@@ -41,6 +42,7 @@ try {
   const planning = createPlanningApp(() => database.raw("SELECT 1"), createIntegratedApi(database, account));
   if (!process.env.CURSOR_SECRET) throw new Error("CURSOR_SECRET is required.");
   const workoutOptions = {
+    syncWorkoutReminder: syncWorkoutPlanReminder,
     cursorSecret: process.env.CURSOR_SECRET,
     approvedHealthOrigins: JSON.parse(process.env.HEALTH_CONNECT_APPROVED_ORIGINS || "{}"),
     async resolveUser(req) {
@@ -54,6 +56,13 @@ try {
       } catch {
         throw new ApiError(503, "ACCOUNT_UNAVAILABLE", "Chưa kết nối được dịch vụ tài khoản.");
       }
+    },
+    async resolvePlanningContext(req, date) {
+      const id = req.workoutIdentity?.id;
+      if (!id) return { weightKg: null, goal: null };
+      const [profile, goal] = await Promise.allSettled([account.profile(id), account.activeGoal(id, date)]);
+      return { weightKg: profile.status === "fulfilled" && profile.value.weight_kg != null ? Number(profile.value.weight_kg) : null,
+        goal: goal.status === "fulfilled" ? goal.value ?? null : null };
     },
     async resolveProfileWeight(req) {
       if (!req.workoutIdentity) return null;

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import type { FormEvent } from "react";
 import { productRequest } from "./product-api";
-import "./workout-v2.css";
+import "./workout-library.css";
 
-const api = "/api/workout/v2";
+const api = "/api/workout/library";
 const button = "nm-button nm-button-outline";
 const primary = "nm-button nm-button-primary";
 const categories = { WARMUP: "Khởi động", MAIN: "Bài chính", COOLDOWN: "Giãn cơ" };
@@ -25,7 +26,7 @@ type Version = { id: string; version: number; revision: number; publishedAt: str
 type Program = { id: string; level: keyof typeof levels; goal: keyof typeof goals; title: string; currentVersion: number | null; draftVersion: number | null; assignable: boolean };
 
 async function request<T>(path: string, options?: RequestInit) {
-  const endpoint = path.startsWith("/admin/") ? "/api/admin/workout-v2" + path.slice("/admin".length) : api + path;
+  const endpoint = path.startsWith("/admin/") ? "/api/admin/workout" + path.slice("/admin".length) : api + path;
   return (await productRequest<{ data: T }>(endpoint, options)).data;
 }
 function write(method: string, data: unknown): RequestInit {
@@ -44,7 +45,7 @@ const newSession = (): Session => ({ title: "Buổi mới", minutes: 15, full: [
 
 function DemoVideo({ media, title }: { media: Media; title: string }) {
   const [failed, setFailed] = useState(false);
-  const next = media.clip ? "/workout-v2-media/" + encodeURIComponent(media.clip) : media.video;
+  const next = media.clip ? "/workout-media/" + encodeURIComponent(media.clip) : media.video;
   const directVideo = next && (media.clip || /\.(mp4|webm)(?:$|\?)/i.test(next));
   let embed: string | undefined;
   if (next && !directVideo) {
@@ -54,7 +55,7 @@ function DemoVideo({ media, title }: { media: Media; title: string }) {
     if (id && /^[\w-]{11}$/.test(id)) embed = "https://www.youtube-nocookie.com/embed/" + id +
       "?start=" + media.start + "&end=" + media.end + "&rel=0";
   }
-  return <figure className="wv2-media">
+  return <figure className="workout-library-media">
     {directVideo && !failed && <video aria-label={title} controls playsInline preload="metadata"
       src={media.clip ? next : next + "#t=" + media.start + "," + media.end}
       onError={() => setFailed(true)}
@@ -73,8 +74,8 @@ function Catalog({ entries }: { entries: Exercise[] }) {
   const entry = entries.find(item => item.code === selected);
   const [variantCode, setVariantCode] = useState("");
   const variant = entry?.variants.find(item => item.code === variantCode) ?? entry?.variants[0];
-  return <div className="wv2-columns">
-    <section className="nm-card wv2-list">
+  return <div className="workout-library-columns">
+    <section className="nm-card workout-library-list">
       <label>Nhóm bài<select value={group} onChange={event => { setGroup(event.target.value as typeof group); setSelected(""); }}>
         <option value="">Tất cả</option>{Object.entries(categories).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
       </select></label>
@@ -84,8 +85,8 @@ function Catalog({ entries }: { entries: Exercise[] }) {
         </button>)}
       {entries.length === 0 && <p>Thư viện chưa có bài tập.</p>}
     </section>
-    {entry && variant && <section className="nm-card wv2-content">
-      <p className="wv2-category">{categories[entry.category]} · {entry.muscles}</p><h2>{entry.name}</h2>
+    {entry && variant && <section className="nm-card workout-library-content">
+      <p className="workout-library-category">{categories[entry.category]} · {entry.muscles}</p><h2>{entry.name}</h2>
       {entry.variants.length > 1 && <label>Biến thể<select value={variant.code} onChange={event => setVariantCode(event.target.value)}>
         {entry.variants.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
       </select></label>}
@@ -108,12 +109,12 @@ function SessionItems({ items, options, readOnly, change }: {
     next.splice(index + direction, 0, item);
     change(next);
   }
-  return <div className="wv2-items">
+  return <div className="workout-library-items">
     {items.map((item, index) => {
       const key = item.exerciseCode + "/" + item.variantCode;
       const option = options.find(row => row.key === key);
       const unit = (item.snapshot ?? option?.variant)?.measurement === "SECONDS" ? "giây" : "lần";
-      return <fieldset key={index} className="wv2-item" disabled={readOnly}>
+      return <fieldset key={index} className="workout-library-item" disabled={readOnly}>
         <legend>Bài {index + 1}</legend>
         {readOnly ? <p>{item.snapshot ? item.snapshot.exerciseName + " · " + item.snapshot.name : key}</p> :
           <label>Biến thể<select aria-label={"Biến thể bài " + (index + 1)} value={key} onChange={event => {
@@ -125,12 +126,12 @@ function SessionItems({ items, options, readOnly, change }: {
               {options.filter(row => row.exercise.category === category).map(row => <option key={row.key} value={row.key}>{row.exercise.name} · {row.variant.name}</option>)}
             </optgroup>)}
           </select></label>}
-        <div className="wv2-fields">
+        <div className="workout-library-fields">
           <label>Hiệp<input type="number" min="1" max="20" value={item.sets} onChange={event => update(index, { sets: event.target.valueAsNumber })} /></label>
           <label>Mục tiêu ({unit})<input type="number" min="1" max={unit === "lần" ? 300 : 1800} value={item.target} onChange={event => update(index, { target: event.target.valueAsNumber })} /></label>
           <label>Nghỉ (giây)<input type="number" min="0" max="600" value={item.restSeconds} onChange={event => update(index, { restSeconds: event.target.valueAsNumber })} /></label>
         </div>
-        {!readOnly && <div className="wv2-actions">
+        {!readOnly && <div className="workout-library-actions">
           <button className={button} type="button" disabled={index === 0} onClick={() => move(index, -1)}>Lên</button>
           <button className={button} type="button" disabled={index === items.length - 1} onClick={() => move(index, 1)}>Xuống</button>
           <button className={button} type="button" onClick={() => change(items.filter((_, i) => i !== index))}>Bỏ bài</button>
@@ -205,9 +206,9 @@ function ProgramAdmin({ entries }: { entries: Exercise[] }) {
       setMessage(publish ? "Đã công bố phiên bản." : "Đã lưu bản nháp.");
     });
   }
-  return <section className="nm-card wv2-content wv2-form">
+  return <section className="nm-card workout-library-content workout-library-form">
     <fieldset disabled={busy}>
-      <div className="wv2-fields">
+      <div className="workout-library-fields">
         <label>Mốc<select value={level} onChange={event => {
           if (canLeave()) { setLevel(event.target.value as typeof level); setVersion(null); setDirty(false); }
         }}>{Object.entries(levels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
@@ -216,7 +217,7 @@ function ProgramAdmin({ entries }: { entries: Exercise[] }) {
         }}>{Object.entries(goals).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
       </div>
       <label>Lý do thay đổi<input value={reason} minLength={5} maxLength={500} onChange={event => setReason(event.target.value)} /></label>
-      <div className="wv2-actions">
+      <div className="workout-library-actions">
         <button className={primary} type="button" disabled={!selectedProgram?.draftVersion && reason.trim().length < 5} onClick={() => canLeave() && void run(async () => {
           const present = selectedProgram?.draftVersion;
           opened(present
@@ -236,7 +237,7 @@ function ProgramAdmin({ entries }: { entries: Exercise[] }) {
           {Array.from({ length: selectedProgram?.currentVersion ?? version.version }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
         </select></label>}
         <label>Tên chương trình<input disabled={readOnly} value={version.content.title} onChange={event => setContent({ ...version.content, title: event.target.value })} /></label>
-        <div className="wv2-fields">
+        <div className="workout-library-fields">
           <label>Tuần<select value={weekNo} onChange={event => { setWeekNo(Number(event.target.value)); setIndex(0); }}>
             {[1, 2, 3, 4].map((week, i) => <option key={week} value={i}>Tuần {week}</option>)}<option value={4}>Buổi kiểm tra cuối tuần 4</option>
           </select></label>
@@ -247,7 +248,7 @@ function ProgramAdmin({ entries }: { entries: Exercise[] }) {
             {sessions.map((value, i) => <option key={i} value={i}>{i + 1}. {value.title}</option>)}
           </select></label>}
         </div>
-        {!readOnly && <div className="wv2-actions">
+        {!readOnly && <div className="workout-library-actions">
           {!editingAssessment && sessions.length < ((track === "fullBody" ? 3 : 5) - (weekNo === 3 ? 1 : 0)) &&
             <button className={button} type="button" onClick={() => { changeSessions([...sessions, newSession()]); setIndex(sessions.length); }}>Thêm buổi</button>}
           {!editingAssessment && session && <button className={button} type="button" onClick={() => {
@@ -269,7 +270,7 @@ function ProgramAdmin({ entries }: { entries: Exercise[] }) {
           <SessionItems items={session[editingAssessment ? "full" : format]} options={options} readOnly={readOnly}
             change={items => changeSession({ ...session, [editingAssessment ? "full" : format]: items })} />
         </>}
-        {!readOnly && <div className="wv2-actions">
+        {!readOnly && <div className="workout-library-actions">
           <button className={button} type="button" disabled={!dirty || reason.trim().length < 5} onClick={() => void save(false)}>Lưu nháp</button>
           <button className={primary} type="button" disabled={reason.trim().length < 5} onClick={() => void save(true)}>Công bố</button>
         </div>}
@@ -306,13 +307,13 @@ function ExerciseAdmin({ entries, onChange }: { entries: Exercise[]; onChange: (
       setForm(saved); setReason(""); setMessage("Đã lưu bài tập."); onChange();
     } catch (error) { setMessage(errorMessage(error)); } finally { setBusy(false); }
   }
-  return <div className="wv2-columns">
-    <section className="nm-card wv2-list">
+  return <div className="workout-library-columns">
+    <section className="nm-card workout-library-list">
       <button className={primary} onClick={() => open(newExercise())}>Thêm bài</button>
       {entries.map(entry => <button key={entry.code} className={button} aria-pressed={form?.code === entry.code}
         onClick={() => open(entry)}>{entry.name}{!entry.active && " · Ngừng dùng"}</button>)}
     </section>
-    {form && <form className="nm-card wv2-content wv2-form" onSubmit={save}>
+    {form && <form className="nm-card workout-library-content workout-library-form" onSubmit={save}>
       <h2>{form.revision ? form.name : "Thêm bài"}</h2>
       <fieldset disabled={busy}>
         <label>Mã bài<input required readOnly={!!form.revision} pattern="[a-z][a-z0-9_]*" value={form.code} onChange={event => setForm({ ...form, code: event.target.value })} /></label>
@@ -322,7 +323,7 @@ function ExerciseAdmin({ entries, onChange }: { entries: Exercise[]; onChange: (
           setForm({ ...form, category, variants: form.variants.map(v => category === "MAIN" ? v : { ...v, aiPlanned: false, cameraAngle: null }) });
         }}>{Object.entries(categories).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
         <label>Nhóm cơ<input required value={form.muscles} onChange={event => setForm({ ...form, muscles: event.target.value })} /></label>
-        <label className="wv2-check"><input type="checkbox" checked={form.active} onChange={event => setForm({ ...form, active: event.target.checked })} />Đang sử dụng</label>
+        <label className="workout-library-check"><input type="checkbox" checked={form.active} onChange={event => setForm({ ...form, active: event.target.checked })} />Đang sử dụng</label>
         <h3>Biến thể</h3>
         {form.variants.map((item, index) => <details key={index} open={form.variants.length === 1 || !item.code}>
           <summary>{item.name || "Biến thể mới"}</summary>
@@ -338,20 +339,20 @@ function ExerciseAdmin({ entries, onChange }: { entries: Exercise[]; onChange: (
           <label>Hướng dẫn<textarea required value={item.instructions} onChange={event => editVariant(index, { instructions: event.target.value })} /></label>
           <label>Lỗi thường gặp<textarea value={item.commonMistakes} onChange={event => editVariant(index, { commonMistakes: event.target.value })} /></label>
           {form.category === "MAIN" && <>
-            <label className="wv2-check"><input type="checkbox" checked={item.aiPlanned} onChange={event => editVariant(index, { aiPlanned: event.target.checked })} />Dự kiến hỗ trợ AI</label>
+            <label className="workout-library-check"><input type="checkbox" checked={item.aiPlanned} onChange={event => editVariant(index, { aiPlanned: event.target.checked })} />Dự kiến hỗ trợ AI</label>
             <label>Góc máy<select value={item.cameraAngle ?? ""} onChange={event => editVariant(index, { cameraAngle: (event.target.value || null) as Variant["cameraAngle"] })}>
               <option value="">Chưa đặt</option><option value="SIDE">Ngang</option><option value="FRONT">Chính diện</option>
             </select></label>
           </>}
-          <label className="wv2-check"><input type="checkbox" checked={item.active} onChange={event => editVariant(index, { active: event.target.checked })} />Biến thể đang sử dụng</label>
+          <label className="workout-library-check"><input type="checkbox" checked={item.active} onChange={event => editVariant(index, { active: event.target.checked })} />Biến thể đang sử dụng</label>
           {item.media.map((media, mi) => {
             const change = (patch: Partial<Media>) => editVariant(index, { media: item.media.map((row, i) => mi === i ? { ...row, ...patch } : row) });
-            return <fieldset className="wv2-media-fields" key={mi}><legend>Video {mi + 1}</legend>
+            return <fieldset className="workout-library-media-fields" key={mi}><legend>Video {mi + 1}</legend>
               <label>Nhà phát hành<input required value={media.publisher} onChange={event => change({ publisher: event.target.value })} /></label>
               <label>Trang nguồn<input required type="url" value={media.source} onChange={event => change({ source: event.target.value })} /></label>
               <label>Tên clip MP4 đã chuẩn bị<input value={media.clip ?? ""} onChange={event => change({ clip: event.target.value })} /></label>
               <label>Hoặc URL video<input type="url" value={media.video ?? ""} onChange={event => change({ video: event.target.value })} /></label>
-              {!media.clip && <div className="wv2-fields">
+              {!media.clip && <div className="workout-library-fields">
                 <label>Bắt đầu (giây)<input type="number" min="0" value={media.start ?? ""} onChange={event => change({ start: event.target.value === "" ? undefined : event.target.valueAsNumber })} /></label>
                 <label>Kết thúc (giây)<input type="number" min="1" value={media.end ?? ""} onChange={event => change({ end: event.target.valueAsNumber || undefined })} /></label>
               </div>}
@@ -370,7 +371,7 @@ function ExerciseAdmin({ entries, onChange }: { entries: Exercise[]; onChange: (
 }
 
 
-export function WorkoutV2() {
+export function WorkoutLibrary() {
   const [entries, setEntries] = useState<Exercise[]>([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -383,15 +384,15 @@ export function WorkoutV2() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [refresh]);
-  return <div className="wv2">
-    <div className="nm-title"><div><h1>Thư viện Vận động v2</h1></div></div>
+  return <div className="workout-library">
+    <div className="nm-title"><div><h1>Thư viện bài tập</h1></div><Link className={button} to="/workout">Về Vận động</Link></div>
     {message && <p role="alert">{message} <button className={button} onClick={() => setRefresh(value => value + 1)}>Thử lại</button></p>}
     {loading && <p role="status">Đang tải thư viện…</p>}
     {!loading && !message && <Catalog entries={entries} />}
   </div>;
 }
 
-export function WorkoutV2Admin({ view }: { view: "exercises" | "programs" }) {
+export function WorkoutContentAdmin({ view }: { view: "exercises" | "programs" }) {
   const [entries, setEntries] = useState<Exercise[] | null>(null);
   const [message, setMessage] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -402,8 +403,8 @@ export function WorkoutV2Admin({ view }: { view: "exercises" | "programs" }) {
       .catch(error => { if (!controller.signal.aborted) setMessage(errorMessage(error)); });
     return () => controller.abort();
   }, [refresh]);
-  return <div className="wv2">
-    <div className="nm-title"><div><h1>{view === "exercises" ? "Thư viện Vận động v2" : "Chương trình mẫu"}</h1></div></div>
+  return <div className="workout-library">
+    <div className="nm-title"><div><h1>{view === "exercises" ? "Thư viện bài tập" : "Chương trình mẫu"}</h1></div></div>
     {message && <p role="alert">{message} <button className={button} onClick={() => setRefresh(value => value + 1)}>Thử lại</button></p>}
     {!entries && !message && <p role="status">Đang tải thư viện…</p>}
     {entries && (view === "exercises"

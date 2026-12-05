@@ -39,6 +39,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val TRAINING_PATH = "/api/workout/training"
+internal const val WORKOUT_PLANNING_PATH = "/api/workout/planning"
 internal fun productToday(): LocalDate = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
 internal fun productWeek(day: LocalDate): String = day.minusDays(day.dayOfWeek.value.toLong() - 1).toString()
 
@@ -47,7 +48,8 @@ enum class ProductPage(val label: String) {
     ACCOUNT("Tài khoản"), NOTIFICATIONS("Thông báo"), RECIPES("Công thức"), FOODS("Thực phẩm"),
     TRAINING("Buổi tập"), SHOPPING("Danh sách mua sắm"), SESSIONS("Thiết bị đăng nhập"),
     RECIPE("Chi tiết công thức"), PLAN_RECIPES("Chọn món"), PLAN_DRAFT("Xác nhận bữa từ thực đơn"),
-    EXERCISE("Lịch sử bài tập"), WORKOUT_LIBRARY_V2("Thư viện Vận động v2"), WORKOUT_EXERCISE_V2("Chi tiết bài tập")
+    EXERCISE("Lịch sử bài tập"), WORKOUT_LIBRARY("Thư viện bài tập"), WORKOUT_EXERCISE("Chi tiết bài tập"),
+    WORKOUT_GUIDED("Buổi tập có hướng dẫn")
 }
 
 data class ProductScreen(val page: ProductPage, val day: LocalDate = productToday(), val item: String = "")
@@ -63,6 +65,7 @@ data class ProductUiState(
     val capture: GuidedCapture? = null,
     val busy: Boolean = true,
     val message: String? = null,
+    val workoutPlanDraft: JSONObject? = null,
 )
 
 @HiltViewModel
@@ -175,6 +178,63 @@ class ProductViewModel @Inject constructor(
         load(ProductScreen(ProductPage.TRAINING, item = trainingId))
     }
 
+    fun workoutPlanningSettings(settings: JSONObject) = perform {
+        val current = state.value.data
+        val profile = current.optJSONObject("profile")
+        val activePlan = current.optJSONObject("plan")
+        fun split(value: JSONObject) = value.optInt("sessionsPerWeek") >= 4
+        if (profile != null && activePlan?.optString("status") == "ACTIVE" &&
+            profile.optString("level") == settings.optString("level") && profile.optString("goal") == settings.optString("goal") &&
+            split(profile) == split(settings)) {
+            repository.json("$WORKOUT_PLANNING_PATH/profile", "PUT", fields("settings" to settings, "version" to profile.getInt("version")))
+            load(state.value.screen)
+        } else {
+            val request = fields("settings" to settings, "edits" to JSONArray())
+            val proposed = repository.json("$WORKOUT_PLANNING_PATH/preview", "POST", request).getJSONObject("data")
+            val draft = fields("request" to request, "preview" to proposed, "requestId" to java.util.UUID.randomUUID().toString())
+            mutable.update { it.copy(workoutPlanDraft = draft) }
+        }
+    }
+
+    fun editWorkoutPlan(edit: JSONObject) = perform {
+        val draft = state.value.workoutPlanDraft
+        if (draft == null) {
+            val plan = state.value.data.getJSONObject("plan")
+            repository.json("$WORKOUT_PLANNING_PATH/plans/${plan.getString("id")}", "PATCH",
+                fields("version" to plan.getInt("version"), "edits" to JSONArray().put(edit)))
+            load(state.value.screen)
+        } else {
+            val request = JSONObject(draft.getJSONObject("request").toString())
+                .put("program", draft.getJSONObject("preview").getJSONObject("program"))
+            request.getJSONArray("edits").put(edit)
+            val proposed = repository.json("$WORKOUT_PLANNING_PATH/preview", "POST", request).getJSONObject("data")
+            mutable.update { it.copy(workoutPlanDraft = fields("request" to request, "preview" to proposed,
+                "requestId" to java.util.UUID.randomUUID().toString())) }
+        }
+    }
+
+    fun cancelWorkoutPreview() { mutable.update { it.copy(workoutPlanDraft = null) } }
+
+    fun startWorkoutPlan() = perform {
+        val draft = state.value.workoutPlanDraft ?: return@perform
+        val view = draft.getJSONObject("preview")
+        val payload = JSONObject(draft.getJSONObject("request").toString())
+            .put("program", view.getJSONObject("program"))
+            .put("replacing", view.optJSONObject("replacing") ?: JSONObject.NULL)
+            .put("profileVersion", view.opt("profileVersion") ?: JSONObject.NULL)
+            .put("confirmReplace", view.optJSONObject("replacing") != null)
+            .put("requestId", draft.getString("requestId"))
+        repository.json("$WORKOUT_PLANNING_PATH/plans", "POST", payload)
+        load(ProductScreen(ProductPage.WORKOUT))
+    }
+
+    fun workoutPlanHistory(id: String) = perform {
+        val detail = repository.json("$WORKOUT_PLANNING_PATH/plans/${Uri.encode(id)}").getJSONObject("data")
+        mutable.update { it.copy(result = detail) }
+    }
+
+    fun closeWorkoutPlanHistory() { mutable.update { it.copy(result = null) } }
+
     fun prepareCapture(id: String) = perform {
         val session = workoutSession.session.value ?: error("Hãy đăng nhập lại.")
         val step = workout.trainingCapture(session, id)
@@ -206,19 +266,21 @@ class ProductViewModel @Inject constructor(
     }
 
     private suspend fun load(screen: ProductScreen) {
-        mutable.update { it.copy(screen = screen, data = JSONObject(), result = null) }
+        mutable.update { it.copy(screen = screen, data = JSONObject(), result = null, workoutPlanDraft = null) }
         val day = screen.day
         val week = productWeek(day)
         val data = when (screen.page) {
             ProductPage.TODAY -> JSONObject()
                 .put("diary", repository.json("/api/diary?date=$day").getJSONObject("data"))
                 .put("plans", repository.json("/api/v1/weekly-plans?week=$week"))
-                .put("workout", repository.json("/api/workout/reports/workouts/weekly?weekStart=$week").getJSONObject("data"))
+                .put("workout", repository.json("/api/workout/execution/today").getJSONObject("data"))
             ProductPage.NUTRITION -> repository.json("/api/diary?date=$day").getJSONObject("data")
             ProductPage.PLANNING -> repository.json("/api/v1/weekly-plans?week=$week")
-            ProductPage.WORKOUT -> repository.json("$TRAINING_PATH?weekStart=$week").getJSONObject("data")
-            ProductPage.WORKOUT_LIBRARY_V2 -> JSONObject().put("items", repository.json("/api/workout/v2/exercises").getJSONArray("data"))
-            ProductPage.WORKOUT_EXERCISE_V2 -> repository.json("/api/workout/v2/exercises/${Uri.encode(screen.item)}").getJSONObject("data")
+            ProductPage.WORKOUT -> repository.json("$WORKOUT_PLANNING_PATH?week=$week").getJSONObject("data")
+                .put("catalog", repository.json("/api/workout/library/exercises").getJSONArray("data"))
+            ProductPage.WORKOUT_GUIDED -> repository.json("$TRAINING_PATH?weekStart=$week").getJSONObject("data")
+            ProductPage.WORKOUT_LIBRARY -> JSONObject().put("items", repository.json("/api/workout/library/exercises").getJSONArray("data"))
+            ProductPage.WORKOUT_EXERCISE -> repository.json("/api/workout/library/exercises/${Uri.encode(screen.item)}").getJSONObject("data")
             ProductPage.PROGRESS -> loadProgress(week)
             ProductPage.EXERCISE -> repository.json("/api/workout/progress/exercises/${Uri.encode(screen.item)}?weekStart=$week")
                 .getJSONObject("data")

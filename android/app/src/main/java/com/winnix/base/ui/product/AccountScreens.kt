@@ -45,6 +45,7 @@ internal fun ProductActivity.renderLogin() {
         }
     }
     action("Khôi phục phiên") { model.restore() }
+    action("Mở buổi tập đã tải trên máy") { openWorkoutRun() }
 }
 
 internal fun ProductActivity.renderAccount(state: ProductUiState) {

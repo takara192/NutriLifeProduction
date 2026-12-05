@@ -45,6 +45,13 @@ val firebaseResources = providers.gradleProperty("NUTRIMATE_FIREBASE_CONFIG").or
     }
 }.orEmpty()
 
+val workoutAnalyzerAssets = layout.buildDirectory.dir("generated/workoutAnalyzerAssets")
+val copyWorkoutAnalyzer by tasks.registering(Copy::class) {
+    from(rootProject.file("../frontend/web/src/workout-pose.mjs"))
+    into(workoutAnalyzerAssets)
+}
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(copyWorkoutAnalyzer) }
+
 android {
     namespace = "com.winnix.base"
     compileSdk = 37
@@ -96,6 +103,7 @@ android {
         }
     }
     sourceSets {
+        getByName("main").assets.srcDir(workoutAnalyzerAssets.get().asFile)
         // Staging and release share the real data source bindings; only debug sees the fake ones.
         getByName("staging").kotlin.srcDir("src/prod/java")
         getByName("release").kotlin.srcDir("src/prod/java")

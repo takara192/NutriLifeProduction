@@ -22,7 +22,7 @@ const AdminShell = lazy(() => import("./admin-shell").then(({ AdminShell }) => (
 
 const Nutrition = lazy(() => import("./module-views").then(({ Nutrition }) => ({ default: Nutrition })));
 const Workout = lazy(() => import("./module-views").then(({ Workout }) => ({ default: Workout })));
-const WorkoutV2 = lazy(() => import("./workout-v2").then(({ WorkoutV2 }) => ({ default: WorkoutV2 })));
+const WorkoutLibrary = lazy(() => import("./workout-library").then(({ WorkoutLibrary }) => ({ default: WorkoutLibrary })));
 
 const sections = [
   { path: "/", label: "Hôm nay", icon: "house-door", matches: ["/"] },
@@ -79,16 +79,16 @@ function App() {
   }, [restoring, location.pathname, location.search, navigate]);
 
   const section = sections.find(({ matches: paths }) => paths.some((path) => matches(path, location.pathname)));
-  const current = section?.label ?? (location.pathname === "/workout-v2" ? "Vận động v2" : location.pathname === "/notifications" ? "Thông báo" : "Tài khoản");
+  const current = section?.label ?? (location.pathname === "/notifications" ? "Thông báo" : "Tài khoản");
   const nextSection = new URLSearchParams(location.search).get("next");
   const reset = new URLSearchParams(location.search).get("reset");
   const resetCode = typeof location.state?.resetCode === "string" ? location.state.resetCode : "";
-  const returnPaths: Record<string, string> = { notifications: "/notifications", goals: "/goals", nutrition: "/nutrition?add=meal", workout: "/workout", "workout-v2": "/workout-v2", "weekly-plans": "/weekly-plans", progress: "/progress", admin: "/admin" };
+  const returnPaths: Record<string, string> = { notifications: "/notifications", goals: "/goals", nutrition: "/nutrition?add=meal", workout: "/workout", "workout/library": "/workout/library", "weekly-plans": "/weekly-plans", progress: "/progress", admin: "/admin" };
   const returnPathBase = nextSection && Object.hasOwn(returnPaths, nextSection) ? returnPaths[nextSection] : "/";
   const notification = new URLSearchParams(location.search).get("notification");
   const notificationId = notification && /^[\w-]{1,128}$/.test(notification) ? notification : null;
   const returnPath = returnPathBase === "/notifications" && notificationId ? `/notifications?notification=${encodeURIComponent(notificationId)}` : returnPathBase;
-  const privateView = (content: React.ReactNode) => restoring ? <p className="nm-loading" role="status">Đang kiểm tra phiên đăng nhập…</p> : account ? content : <div className="nm-signed-out"><div className="nm-title"><div><h1>{current}</h1><p>Mở dữ liệu cá nhân của bạn trên NutriMate.</p></div></div><section className="nm-card nm-form"><span className="nm-icon nm-mint"><Icon name="person-lock" /></span><h2>Đăng nhập để tiếp tục</h2>{restoreError && <p role="status">{restoreError}</p>}<Link className="nm-button nm-button-primary" to={`/account?next=${section?.path.slice(1) || location.pathname.slice(1)}${notificationId ? `&notification=${encodeURIComponent(notificationId)}` : ""}`}>Đăng nhập</Link></section></div>;
+  const privateView = (content: React.ReactNode) => restoring ? <p className="nm-loading" role="status">Đang kiểm tra phiên đăng nhập…</p> : account ? content : <div className="nm-signed-out"><div className="nm-title"><div><h1>{current}</h1><p>Mở dữ liệu cá nhân của bạn trên NutriMate.</p></div></div><section className="nm-card nm-form"><span className="nm-icon nm-mint"><Icon name="person-lock" /></span><h2>Đăng nhập để tiếp tục</h2>{restoreError && <p role="status">{restoreError}</p>}<Link className="nm-button nm-button-primary" to={`/account?next=${location.pathname === "/workout/library" ? "workout/library" : section?.path.slice(1) || location.pathname.slice(1)}${notificationId ? `&notification=${encodeURIComponent(notificationId)}` : ""}`}>Đăng nhập</Link></section></div>;
   const accountStatus = (value: Account | null) => { setAccount(value); setRestoreError(""); };
 
   if (isAdminArea) return <Suspense fallback={<p className="nm-loading" role="status">Đang mở khu vực quản trị…</p>}><Routes><Route path="/admin/*" element={<AdminShell account={account} onAccount={accountStatus} restoring={restoring} restoreError={restoreError} />} /></Routes></Suspense>;
@@ -117,7 +117,7 @@ function App() {
             <Route path="/diary" element={privateView(<Nutrition />)} />
             <Route path="/meal-ai" element={privateView(<Nutrition />)} />
             <Route path="/workout" element={privateView(<Workout />)} />
-            <Route path="/workout-v2" element={privateView(<WorkoutV2 />)} />
+            <Route path="/workout/library" element={privateView(<WorkoutLibrary />)} />
             <Route path="/progress" element={privateView(<ProgressPage />)} />
             <Route path="/recipes" element={privateView(<RecipeList />)} />
             <Route path="/recipes/new" element={privateView(<RecipeForm />)} />

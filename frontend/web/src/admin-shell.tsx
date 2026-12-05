@@ -4,7 +4,8 @@ import { Link, Navigate, NavLink, useLocation, useNavigate } from "react-router-
 import { AdminPage } from "./admin-page";
 import { adminSections } from "./admin-navigation";
 import { GoogleAccount } from "./account-a/google-account";
-import { WorkoutV2Admin } from "./workout-v2";
+import { WorkoutContentAdmin } from "./workout-library";
+import { WorkoutAdminStatistics } from "./workout-admin-statistics";
 import { Icon } from "./today";
 import { productRequest } from "./product-api";
 import type { Account } from "./product-api";
@@ -44,8 +45,9 @@ export function AdminShell({ account, onAccount, restoring, restoreError }: Prop
       <div className="nm-admin-sidebar-footer"><div className="nm-sidebar-profile"><span className="nm-avatar"><Icon name="shield-check" /></span><span><strong>Quản trị viên</strong><small>{account.email}</small></span></div><button className="nm-button nm-admin-logout" disabled={busy} onClick={() => void logout()}><Icon name="box-arrow-right" />{busy ? "Đang đăng xuất…" : "Đăng xuất"}</button></div>
     </aside><div className="nm-workspace"><header className="nm-topbar"><div className="nm-topbar-inner"><div className="nm-admin-header-title"><button className="nm-top-icon nm-admin-menu-toggle" aria-label="Mở điều hướng quản trị" aria-controls="admin-sidebar" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Icon name="list" /></button><span className="nm-breadcrumb">Quản trị <Icon name="chevron-right" /><strong>{section.label}</strong></span></div><div className="nm-top-actions"><Link className="nm-button nm-admin-app-link" to="/"><Icon name="arrow-up-right-square" /><span>Về ứng dụng</span></Link><span className="nm-avatar" title={account.email}><Icon name="shield-check" /></span></div></div></header>
       <main id="main-content" className="nm-main" key={account.id}>{error && <p role="alert" className="nm-admin-error">{error}</p>}
-        {section.path === "workout-v2-exercises" ? <WorkoutV2Admin key="exercises" view="exercises" /> :
-          section.path === "workout-v2-programs" ? <WorkoutV2Admin key="programs" view="programs" /> :
+        {section.path === "workout-library" ? <WorkoutContentAdmin key="exercises" view="exercises" /> :
+          section.path === "workout-programs" ? <WorkoutContentAdmin key="programs" view="programs" /> :
+          section.path === "workout-statistics" ? <WorkoutAdminStatistics /> :
             <AdminPage account={account} />}
       </main></div>
   </div>;

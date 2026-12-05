@@ -14,7 +14,7 @@ import org.json.JSONObject
 
 private val exerciseGroups = linkedMapOf("WARMUP" to "Khởi động", "MAIN" to "Bài chính", "COOLDOWN" to "Giãn cơ")
 
-internal fun ProductActivity.renderWorkoutV2Library(state: ProductUiState) {
+internal fun ProductActivity.renderWorkoutLibrary(state: ProductUiState) {
     action("Về Vận động") { show(ProductPage.WORKOUT) }
     val items = state.data.objects("items")
     if (items.isEmpty() && !state.busy) label("Thư viện chưa có bài tập.")
@@ -24,14 +24,14 @@ internal fun ProductActivity.renderWorkoutV2Library(state: ProductUiState) {
         title(name)
         group.forEach { exercise ->
             action(exercise.optString("name")) {
-                show(ProductPage.WORKOUT_EXERCISE_V2, exercise.getString("code"))
+                show(ProductPage.WORKOUT_EXERCISE, exercise.getString("code"))
             }
         }
     }
 }
 
-internal fun ProductActivity.renderWorkoutV2Exercise(state: ProductUiState) {
-    action("Về thư viện") { show(ProductPage.WORKOUT_LIBRARY_V2) }
+internal fun ProductActivity.renderWorkoutExercise(state: ProductUiState) {
+    action("Về thư viện") { show(ProductPage.WORKOUT_LIBRARY) }
     val exercise = state.data
     val name = exercise.optString("name")
     if (name.isBlank()) return
@@ -44,13 +44,13 @@ internal fun ProductActivity.renderWorkoutV2Exercise(state: ProductUiState) {
         variant.optString("commonMistakes").takeIf(String::isNotBlank)?.let { label("Lỗi thường gặp · $it") }
         label(if (variant.optString("measurement") == "SECONDS") "Tính theo giây" else "Tính theo lần")
         for (media in variant.objects("media")) {
-            action("Xem minh họa · " + media.optString("publisher")) { openWorkoutV2Media(variant.optString("name"), media) }
-            action("Nguồn · " + media.optString("publisher")) { openWorkoutV2Source(media.optString("source")) }
+            action("Xem minh họa · " + media.optString("publisher")) { openWorkoutMedia(variant.optString("name"), media) }
+            action("Nguồn · " + media.optString("publisher")) { openWorkoutSource(media.optString("source")) }
         }
     }
 }
 
-private fun ProductActivity.openWorkoutV2Source(url: String) {
+private fun ProductActivity.openWorkoutSource(url: String) {
     val uri = Uri.parse(url)
     if (uri.scheme != "https") return
     try {
@@ -60,13 +60,13 @@ private fun ProductActivity.openWorkoutV2Source(url: String) {
     }
 }
 
-private fun ProductActivity.openWorkoutV2Media(title: String, media: JSONObject) {
+private fun ProductActivity.openWorkoutMedia(title: String, media: JSONObject) {
     val clip = media.optString("clip")
     val video = Uri.parse(media.optString("video"))
     val local = Regex("[a-z][a-z0-9_-]*\\.mp4").matches(clip)
     val direct = video.scheme == "https" && video.path?.endsWith(".mp4", ignoreCase = true) == true
     if (!local && !direct) {
-        openWorkoutV2Source(media.optString("video", media.optString("source")))
+        openWorkoutSource(media.optString("video", media.optString("source")))
         return
     }
 
@@ -102,6 +102,6 @@ private fun ProductActivity.openWorkoutV2Media(title: String, media: JSONObject)
         player.stopPlayback()
     }
     dialog.show()
-    val uri = if (local) Uri.parse(BuildConfig.BASE_URL.trimEnd('/') + "/workout-v2-media/" + clip) else video
+    val uri = if (local) Uri.parse(BuildConfig.BASE_URL.trimEnd('/') + "/workout-media/" + clip) else video
     player.setVideoURI(uri)
 }

@@ -19,6 +19,7 @@
     "dev:account:web": "pnpm --filter @nutrimate/web dev:account",
     "test": "pnpm --filter @nutrimate/backend test",
     "test:sql": "pnpm --filter @nutrimate/backend test:sql",
+    "test:workout-planning": "pnpm --filter @nutrimate/backend test:workout-planning",
     "db:import-legacy": "pnpm --filter @nutrimate/backend db:import-legacy",
     "db:setup:local": "pnpm --filter @nutrimate/backend db:setup:local",
     "db:migrate": "pnpm --filter @nutrimate/backend db:migrate",
@@ -27,6 +28,6 @@
     "db:seed:c2-demo": "pnpm --filter @nutrimate/backend db:seed:c2-demo",
     "admin:grant": "pnpm --filter @nutrimate/backend admin:grant",
     "test:admin": "pnpm --filter @nutrimate/backend test:admin",
-    "db:seed:workout-v2": "pnpm --filter @nutrimate/backend db:seed:workout-v2"
+    "db:seed:workout": "pnpm --filter @nutrimate/backend db:seed:workout"
   }
 }

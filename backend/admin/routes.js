@@ -2,7 +2,8 @@ import express from "express";
 import { z } from "zod";
 import { AccountError, parse, stamp } from "../account/src/common.js";
 import { transaction } from "../db/transaction.ts";
-import { mountWorkoutV2Admin } from "../workout/src/v2/routes.js";
+import { mountWorkoutAdmin } from "../workout/src/library/routes.js";
+import { mountWorkoutStatistics } from "../workout/src/execution/admin.js";
 
 const reason = z.string().trim().min(5).max(500);
 const userId = z.string().regex(/^[a-f0-9]{32}$/);
@@ -186,6 +187,7 @@ export function mountAdmin(router, db, auth) {
     const result = await paginate(query.orderBy("a.id", "desc"), input.page, ["a.id", "a.actor_id", "u.email", "a.action", "a.target_id", "a.details", "a.created"]);
     result.items = result.items.map(row => ({ ...row, details: JSON.parse(row.details) })); res.json(result);
   });
-  mountWorkoutV2Admin(admin, db, (req, action) => adminWrite(db, auth, req, action), audit);
+  mountWorkoutAdmin(admin, db, (req, action) => adminWrite(db, auth, req, action), audit);
+  mountWorkoutStatistics(admin, db);
   router.use("/admin", admin);
 }

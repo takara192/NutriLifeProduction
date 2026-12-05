@@ -77,6 +77,7 @@ export function ProgressPage() {
   const max = Math.max(1, ...report?.days.map((day) => day.workoutCount) ?? []);
 
   return <div className="nm-progress">
+    <Link to="/workout?view=progress">Mở thống kê và tiến bộ tập luyện</Link>
     <div className="nm-title"><div><h1>Tiến độ</h1><p>Đối chiếu bữa ăn và buổi tập đã ghi trong tuần.</p></div><div className="nm-week-picker"><button type="button" aria-label="Tuần trước" onClick={() => setWeek(shiftDate(week, -7))}><Icon name="chevron-left" /></button><span>{shortDate(week)} – {shortDate(shiftDate(week, 6))}</span><button type="button" aria-label="Tuần sau" onClick={() => setWeek(shiftDate(week, 7))}><Icon name="chevron-right" /></button></div></div>
     {loadError && <p className="nm-feedback nm-feedback-error" role="alert">{loadError}</p>}
     <TrainingProgress week={week} />

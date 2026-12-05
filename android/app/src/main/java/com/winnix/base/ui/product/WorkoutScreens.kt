@@ -10,7 +10,8 @@ private val trainingStatuses = mapOf("PLANNED" to "Được giao", "ACTIVE" to "
     "PARTIAL" to "Hoàn thành một phần", "ABANDONED" to "Đã dừng", "MISSED" to "Chưa tập", "VOID" to "Đã xóa")
 
 internal fun ProductActivity.renderWorkout(state: ProductUiState) {
-    action("Thư viện Vận động v2") { show(ProductPage.WORKOUT_LIBRARY_V2) }
+    action("Về lịch tập") { show(ProductPage.WORKOUT) }
+    action("Thư viện bài tập") { show(ProductPage.WORKOUT_LIBRARY) }
     action("Nhật ký và ghi buổi tập") { openJournal() }
     action("Tập cùng HLV") { openJournal(coach = true) }
     action("Kết nối Health Connect") { openHealth() }

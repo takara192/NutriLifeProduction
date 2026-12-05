@@ -10,13 +10,22 @@ export function openWorkoutDatabase(config, sharedPool) {
     const [result] = await (scope.getStore()?.trx ?? pool).raw(sql, values);
     return result;
   };
-  async function scopedWrite(trx, owner, action) {
+  async function lockWriter(trx, owner) {
     await trx.raw("INSERT INTO workout_write_locks (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id = user_id", [owner]);
+  }
+  async function scopedWrite(trx, owner, action) {
+    await lockWriter(trx, owner);
     return scope.run({ trx, owner }, action);
   }
 
   return {
+    connection: () => scope.getStore()?.trx ?? pool,
     withinTransaction: (trx, action) => scope.run({ trx }, action),
+    lockWriter(owner) {
+      const trx = scope.getStore()?.trx;
+      if (!trx) throw new Error("Workout write lock requires a transaction.");
+      return lockWriter(trx, owner);
+    },
     prepare(sql) {
       return {
         all: (...values) => execute(sql, values),

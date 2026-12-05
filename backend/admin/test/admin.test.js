@@ -18,7 +18,8 @@ import { stamp, uid } from "../../account/src/common.js";
 import * as accounts from "../../db/migrations/006_account_mysql.ts";
 import * as workouts from "../../db/migrations/007_workouts_mysql.ts";
 import * as admin from "../../db/migrations/009_admin.ts";
-import * as workoutV2 from "../../db/migrations/009_workout_v2_catalog.ts";
+import * as initialWorkoutCatalog from "../../db/migrations/009_workout_v2_catalog.ts";
+import * as workoutCatalogNaming from "../../db/migrations/010_workout_catalog_naming.ts";
 
 let db, server, origin, auth, adminToken, memberToken, adminId, memberId, foodId, recipeId, exerciseId;
 const secret = "synthetic-admin-test-secret-at-least-32-characters";
@@ -36,7 +37,9 @@ before(async () => {
     await (await import("../../db/migrations/001_create_recipes.ts")).up(db);
     await (await import("../../db/migrations/002_create_weekly_plans.ts")).up(db);
   }
-  await admin.up(db); await workoutV2.up(db);
+  await admin.up(db);
+  if (!await db.schema.hasTable("workout_catalog_exercises")) await initialWorkoutCatalog.up(db);
+  await workoutCatalogNaming.up(db);
   auth = accountAuth(db, { NODE_ENV: "test", JWT_SECRET: secret });
   adminId = uid(); memberId = uid();
   await db("users").insert([
@@ -68,11 +71,11 @@ test("guest and member cannot access any admin resource", async () => {
   }
   assert.equal((await call("/api/admin/foods", { method: "POST", body: food(), token: memberToken })).status, 403);
 });
-test("Workout v2 uses the real Admin role and records committed edits in the shared audit", async () => {
-  const base = "/api/admin/workout-v2/exercises";
-  const code = "v2_" + uid();
+test("Workout uses the real Admin role and records committed edits in the shared audit", async () => {
+  const base = "/api/admin/workout/exercises";
+  const code = "catalog_" + uid();
   const exercise = {
-    code, name: "Workout v2 fixture", category: "MAIN", muscles: "Core", active: true,
+    code, name: "Workout fixture", category: "MAIN", muscles: "Core", active: true,
     variants: [{
       code: "standard", name: "Standard", difficulty: 1, active: true, measurement: "REPS",
       counting: "TOTAL", equipment: "", instructions: "Synthetic instructions", commonMistakes: "",
@@ -80,7 +83,7 @@ test("Workout v2 uses the real Admin role and records committed edits in the sha
       media: [{ clip: "example-v1.mp4", source: "https://example.test/demo", publisher: "Fixture" }],
     }],
   };
-  const reason = "Synthetic Workout v2 audit test";
+  const reason = "Synthetic Workout audit test";
   assert.equal((await call(base, { token: null })).status, 401);
   assert.equal((await call(base, { token: memberToken })).status, 403);
   assert.equal((await call(base, { method: "POST", body: { exercise, reason }, token: memberToken })).status, 403);
@@ -94,7 +97,7 @@ test("Workout v2 uses the real Admin role and records committed edits in the sha
   assert.equal((await changed.json()).data.revision, 2);
   assert.equal((await call(base + "/" + code, { method: "PUT", body: update })).status, 409);
   const events = await db("admin_audit").where({ target_id: code }).orderBy("id");
-  assert.deepEqual(events.map(row => row.action), ["workout_v2.exercise.create", "workout_v2.exercise.update"]);
+  assert.deepEqual(events.map(row => row.action), ["workout.exercise.create", "workout.exercise.update"]);
   assert.ok(events.every(row => row.actor_id === adminId && JSON.parse(row.details).reason === reason));
 });
 test("public registration cannot inject an administrator role", async () => {

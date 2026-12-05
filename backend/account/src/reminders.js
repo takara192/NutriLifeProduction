@@ -149,6 +149,30 @@ export async function applySchedule(db, owner, schedule, start) {
   return [...existing.values(), ...added];
 }
 
+export async function syncWorkoutPlanReminder(db, user, settings, date) {
+  const accountUser = user.replaceAll("-", "");
+  const managed = await db("workout_plan_reminders").where({ user_id: user }).first("rule_id");
+  const owned = managed && await ownedRule(db, accountUser, managed.rule_id).first();
+  const time = settings?.reminderTime;
+  if (!time && !owned) return;
+  let pattern;
+  if (time) {
+    const [hour, minute] = time.split(":").map(Number);
+    pattern = [minute, hour, "*", "*", settings.trainingDays.join(",")].join(" ");
+    if (owned?.is_active && owned.cron_pattern === pattern) return;
+  } else if (!owned.is_active) return;
+  if (owned) {
+    await ownedRule(db, accountUser, owned.id).update({ is_active: !!time, ...(time ? { cron_pattern: pattern, active_from: date, active_until: null } : {}) });
+    await db("notifications").where({ user_id: accountUser, reminder_rule_id: owned.id }).whereNull("sent_at")
+      .where("scheduled_at", ">=", stamp(localTime(date))).delete();
+  } else {
+    const id = uid();
+    await db("reminderrules").insert({ id, user_id: accountUser, type: "workout", cron_pattern: pattern,
+      is_active: 1, device_tokens: "[]", active_from: date });
+    await db("workout_plan_reminders").insert({ user_id: user, rule_id: id }).onConflict("user_id").merge();
+  }
+}
+
 async function cancel(db, owner, rule, day, time) {
   const at = localTime(day, time || "00:00");
   const query = db("notifications").where({ user_id: owner }).whereNull("sent_at")

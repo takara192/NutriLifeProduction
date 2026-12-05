@@ -695,15 +695,41 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 - `pnpm --filter @nutrimate/web typecheck` và build đạt. Kiểm tra trình duyệt với phiên hiện tại: dashboard/tài khoản dùng shell riêng, chuyển về user chỉ có năm mục, mở lại admin thành công. Kiểm tra viewport 390 px: mở/chọn mục/đóng/Escape hoạt động và khôi phục kích thước mặc định. Phiên guest ở host loopback khác được chuyển từ `/admin/users` tới `/admin/login`, hiển thị Google/mật khẩu không có menu user. Không đăng xuất hoặc thay dữ liệu tài khoản thật khi kiểm tra.
 - Build web cuối và bộ kiểm thử web A 6/6 đạt; `git diff --check` sạch sau chuẩn hóa dòng cuối CSS.
 
-## 2026-12-05 — Vận động v2 Bước 1 · Nền móng và Quản lí
+## 2026-12-05 — Vận động Bước 1 · Nền móng và Quản lí
 
-- Thêm thư viện v2 riêng ở web và Android, quản lí bài/biến thể và chương trình mẫu trên web, dùng phiên A. Cấp quyền Admin tạm bằng cấu hình server phục vụ dev/demo trong khi nhóm hoàn thiện Admin chính thức.
+- Thêm thư viện bài tập riêng ở web và Android, quản lí bài/biến thể và chương trình mẫu trên web, dùng phiên A. Cấp quyền Admin tạm bằng cấu hình server phục vụ dev/demo trong khi nhóm hoàn thiện Admin chính thức.
 - Migration 009 thêm mô hình chương trình có bản nháp và phiên bản công bố, bản chụp bài/biến thể, buổi kiểm tra dùng chung cho các nhóm lịch và trạng thái tạm dừng gán mới khi tham chiếu biến thể ngừng dùng.
 - Áp dụng 9 migration lên schema demo tách riêng trên MySQL 8.4.13. Seed báo 15 bài và 9 chương trình. 29 clip động tác MP4 có nguồn và mốc cắt. Có tài khoản A demo cho hai vai trò trong schema này.
-- Build web và Android Full Debug thành công. Bỏ qua chạy bộ kiểm thử theo yêu cầu cuối của người dùng. Tài liệu nghiệp vụ, ERD, tuần tự và bàn giao ở `../docs/Van_dong_v2/03_Buoc_1_Thiet_ke_va_ban_giao.md`.
+- Build web và Android Full Debug thành công. Bỏ qua chạy bộ kiểm thử theo yêu cầu cuối của người dùng. Tài liệu nghiệp vụ, ERD, tuần tự và bàn giao ở `docs/Van_dong/03_Buoc_1_Thiet_ke_va_ban_giao.md`.
 
-## 2026-12-05 — Tích hợp Vận động v2 vào Admin chung
+## 2026-12-05 — Tích hợp Vận động vào Admin chung
 
-- Fast-forward main tới `e7ccded`, giữ thay đổi Vận động v2. Hai màn quản lí vào /admin, dùng xác thực và kiểm quyền của Admin chung. Ghi nội dung và audit trong cùng giao dịch. Danh mục Vận động v2 của người tập vẫn ở /workout-v2.
+- Fast-forward main tới `e7ccded`, giữ thay đổi Vận động. Hai màn quản lí vào /admin, dùng xác thực và kiểm quyền của Admin chung. Ghi nội dung và audit trong cùng giao dịch. Danh mục Vận động của người tập ở /workout/library.
 - Áp migration Admin trên schema demo đã có thư viện và chương trình, cấp vai trò Admin thật cho tài khoản demo bằng CLI của nhóm. Dashboard dùng được với schema B đã khởi tạo.
 - Build backend và web, TypeScript web và 18/18 ca `pnpm test:admin` đạt. Smoke API trên schema demo xác nhận đăng nhập theo vai trò, catalog, chương trình, dashboard, CSRF, lý do thay đổi và từ chối đường ghi placeholder cũ.
+
+## 2026-12-05 — Tên hiển thị Vận động
+
+- Dùng **Thư viện bài tập** và **Chương trình mẫu** trên giao diện người tập, Android và Admin. Nhật ký quản trị hiển thị tên thao tác bằng tiếng Việt.
+- Đường dẫn chính là `/workout/library`, `/admin/workout-library` và `/admin/workout-programs`. Mã nguồn, tên bảng và mã thao tác dùng tên Vận động thống nhất.
+- Smoke API đọc được 15 bài và 9 chương trình qua cả hai đường dẫn, tài khoản người tập nhận 403 khi gọi API quản trị.
+
+## 2026-12-05 — Chuẩn hóa phân hệ Vận động
+
+- Đổi tên mô-đun thư viện, tài nguyên video, mã thao tác quản trị, lệnh seed và tài liệu thiết kế theo quy ước tên Vận động. API thư viện dùng `/api/workout/library`, API quản trị dùng `/api/admin/workout`.
+- Migration 010 đổi tên 7 bảng trên schema demo riêng. Đối chiếu từng dòng với bản sao lưu, giữ nguyên nội dung thư viện, chương trình, buổi, bài và khóa ngoại. Smoke API xác nhận 15 bài, 9 chương trình, quyền Admin và clip ở đường dẫn mới.
+- Bộ tài liệu nghiệp vụ, thiết kế và báo cáo của phân hệ được cập nhật ở `docs/Van_dong/`. Đã rà phần văn bản trích xuất của 5 PDF trong workspace, không có tên phân hệ cũ cần thay.
+
+## 2026-12-05 — Vận động · Chức năng 1 Lập kế hoạch tập luyện
+
+- Thêm API hồ sơ, đề xuất, kế hoạch, lịch tuần và set tập. Migration 011 tạo bảy bảng. Kế hoạch lưu cả bản đầy đủ/ngắn, bản chụp gốc, thứ tự buổi, phiên bản và khóa gửi lại. Sửa phạm vi, khôi phục, đổi nhánh và ghi tiến độ qua điểm nối đều dùng giao dịch.
+- Web và Android mở Vận động vào lịch tập; luồng tập hướng dẫn có sẵn có lối vào riêng. Hồ sơ đọc cân nặng và mục tiêu năng lượng A. Giờ nhắc lưu theo lộ trình. Chạy buổi kế hoạch thật và gửi thông báo thực hiện ở các bước tương ứng.
+- Migration trên MySQL demo thành công. Kiểm thử tích hợp MySQL 5/5 nhóm ca đạt; TypeScript, Vite và Android Full Debug build đạt. Edge headless kiểm tra tạo, chỉnh, xếp set và đổi kế hoạch. Android emulator đọc cùng tài khoản, kế hoạch, set và lịch sử, sau đó lưu cài đặt và quyết định bắt đầu kế hoạch theo mục tiêu mới. API web đọc lại đúng dữ liệu sau thao tác Android. Chi tiết tại `docs/Van_dong/Chuc_nang_1_Lap_ke_hoach/05_Hien_thuc_va_kiem_thu.md`.
+
+### 05/12/2026 — Buổi tập, AI và tiến bộ trên Android/web
+
+- Buổi tập dùng snapshot và checkpoint có mã lệnh. MySQL ghi kết quả và con trỏ kế hoạch trong cùng giao dịch. Android lưu gói trước khi tập offline và đồng bộ khi có mạng.
+- CameraX và webcam đọc landmarks bằng MediaPipe. Bộ đếm dùng chung xử lý tám bài chính, bảo toàn kết quả gốc khi sửa số xác nhận.
+- Có nhật ký, thống kê theo kỳ, điều chỉnh và hoàn tác, bài kiểm tra và gợi ý mốc, thống kê Admin, nhắc lịch qua A và hợp đồng kcal theo ngày cho B. Màn Hôm nay dùng tiến độ từ buổi thực tế.
+- MySQL 10 ca, web 19 ca, Android Full 46 unit test. Edge và emulator kiểm tra bài Thông thường, offline Android → web, chuyển điều khiển web → Android, mở pipeline camera giả lập, thống kê và quyền Admin. Kết quả đếm trên người thật chờ lấy mẫu và đối chiếu độc lập.
+- Xem `docs/Van_dong/04_Hien_thuc_va_kiem_thu.md` để chạy demo, rà hợp đồng và xem ERD hiện thực.
