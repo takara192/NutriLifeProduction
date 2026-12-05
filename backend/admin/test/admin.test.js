@@ -17,9 +17,12 @@ import { createAccountAccess } from "../../account/src/access.js";
 import { stamp, uid } from "../../account/src/common.js";
 import * as accounts from "../../db/migrations/006_account_mysql.ts";
 import * as workouts from "../../db/migrations/007_workouts_mysql.ts";
+import * as emailMigration from "../../db/migrations/010_email_verification.ts";
 import * as admin from "../../db/migrations/009_admin.ts";
 
 let db, server, origin, auth, adminToken, memberToken, adminId, memberId, foodId, recipeId, exerciseId;
+const verificationMail = new Map();
+const verifyMail = async email => { const message = verificationMail.get(email); assert.ok(message, "Expected a synthetic verification message"); return call("/api/auth/email/verify", { method: "POST", token: null, body: { email, challenge_id: message.challenge_id, code: message.code } }); };
 const secret = "synthetic-admin-test-secret-at-least-32-characters";
 before(async () => {
   const config = testDatabaseConfig();
@@ -35,8 +38,8 @@ before(async () => {
     await (await import("../../db/migrations/001_create_recipes.ts")).up(db);
     await (await import("../../db/migrations/002_create_weekly_plans.ts")).up(db);
   }
-  await admin.up(db);
-  auth = accountAuth(db, { NODE_ENV: "test", JWT_SECRET: secret });
+  await admin.up(db); await emailMigration.up(db);
+  auth = accountAuth(db, { NODE_ENV: "test", JWT_SECRET: secret }, { sendVerification: async message => verificationMail.set(message.to, message) });
   adminId = uid(); memberId = uid();
   await db("users").insert([
     { id: adminId, email: `admin-${adminId}@example.test`, password: "not-a-login-password", created: stamp(), role: "admin" },
@@ -68,7 +71,7 @@ test("guest and member cannot access any admin resource", async () => {
   assert.equal((await call("/api/admin/foods", { method: "POST", body: food(), token: memberToken })).status, 403);
 });
 test("public registration cannot inject an administrator role", async () => {
-  const email = `registration-${uid()}@example.test`;
+  const email = `registration-${uid()}@gmail.com`;
   const response = await call("/api/auth/register", { method: "POST", token: null,
     body: { email, password: "Synthetic-registration-password!", role: "admin", is_active: true } });
   assert.equal(response.status, 202);
@@ -194,4 +197,95 @@ test("operator CLI grants only an existing account and revokes its old sessions"
   assert.equal(await auth.identify({ get: key => key === "authorization" ? `Bearer ${previous}` : undefined }), undefined);
   assert.equal(Number((await db("admin_audit").where({ target_id: id, action: "admin.bootstrap_cli" }).count({ n: "*" }).first()).n), 1);
   await assert.rejects(promisify(execFile)(process.execPath, [command, `absent-${uid()}@example.test`], { env: process.env }));
+});
+
+test("admin creates, reads, edits, soft-deletes and restores a user without leaking password", async () => {
+  const email = `crud-${uid()}@gmail.com`, password = "Synthetic-admin-created-password!";
+  const create = await call("/api/admin/users", { method: "POST", body: { email, password, name: "CRUD member", role: "member", is_active: true, reason: "Synthetic CRUD test" } });
+  assert.equal(create.status, 201); const id = (await create.json()).id;
+  const stored = await db("users").where({ id }).first(); assert.notEqual(stored.password, password);
+  assert.equal(stored.email_verification_required, 1); assert.equal((await verifyMail(email)).status, 204);
+  const nextEmail = `edited-${uid()}@gmail.com`;
+  const edited = { name: "Updated CRUD member", email: nextEmail, role: "member", is_active: true, revision: 2, reason: "Synthetic edit test" };
+  assert.equal((await call(`/api/admin/users/${id}`, { method: "PATCH", body: edited })).status, 204);
+  assert.equal((await call(`/api/admin/users/${id}`, { method: "PATCH", body: edited })).status, 409);
+  const detail = await (await call(`/api/admin/users/${id}`)).json(); assert.equal(detail.user.name, edited.name); assert.equal(detail.user.email, nextEmail);
+  assert.equal((await verifyMail(nextEmail)).status, 204);
+  const login = await call("/api/auth/login", { method: "POST", token: null, body: { email: nextEmail, password, client: "mobile", device: "CRUD login" } });
+  assert.equal(login.status, 200); const signed = await login.json();
+  assert.equal((await call(`/api/admin/users/${id}`, { method: "DELETE", body: { revision: 4, reason: "Synthetic delete test" } })).status, 204);
+  assert.equal((await call("/api/auth/me", { token: signed.token })).status, 401);
+  assert.equal((await db("users").where({ id }).first()).is_active, 0);
+  assert.equal((await call(`/api/admin/users/${id}`, { method: "PATCH", body: { ...edited, revision: 5 } })).status, 204);
+  await db("googleidentities").insert({ subject: uid(), user_id: id, email: nextEmail });
+  assert.equal((await call(`/api/admin/users/${id}`, { method: "PATCH", body: { ...edited, revision: 6, email } })).status, 409);
+  const audits = await db("admin_audit").where({ target_id: id }); assert.equal(JSON.stringify(audits).includes(password), false);
+  assert.equal((await call(`/api/admin/users/${adminId}`, { method: "DELETE", body: { revision: (await db("users").where({ id: adminId }).first()).revision, reason: "Synthetic self delete" } })).status, 409);
+});
+test("food DELETE preserves servings and rejects stale or private deletion", async () => {
+  const create = await call("/api/admin/foods", { method: "POST", body: food() }); const id = (await create.json()).id;
+  const input = { revision: 1, reason: "Synthetic food delete" };
+  assert.equal((await call(`/api/admin/foods/${id}`, { method: "DELETE", body: input })).status, 204);
+  assert.equal((await call(`/api/admin/foods/${id}`, { method: "DELETE", body: input })).status, 409);
+  assert.ok(await db("food_servings").where({ food_id: id }).first());
+  assert.equal((await call(`/api/admin/foods/${id}`, { method: "PUT", body: { ...food(), revision: 2 } })).status, 200);
+  assert.ok(await createAdapters(db).foods.get(memberId, nutritionFoodUuid(id)));
+  const [privateId] = await db("foods").insert({ name: "Private CRUD", category: "Test", owner_id: memberId });
+  assert.equal((await call(`/api/admin/foods/${privateId}`, { method: "DELETE", body: input })).status, 404);
+});
+test("exercise CRUD keeps the immutable code/mode and soft-deleted data can be restored", async () => {
+  const code = "crud_" + uid();
+  const input = { code, name: "CRUD exercise", instructions: "Synthetic instructions", measurement_mode: "DURATION", display_order: 999, is_active: true, reason: "Synthetic exercise CRUD" };
+  assert.equal((await call("/api/admin/exercises", { method: "POST", body: input })).status, 201);
+  assert.equal((await call("/api/admin/exercises", { method: "POST", body: input })).status, 409);
+  const previous = JSON.stringify([input.name, input.instructions, true, input.display_order]);
+  assert.equal((await call(`/api/admin/exercises/${code}`, { method: "DELETE", body: { previous, reason: input.reason } })).status, 204);
+  assert.equal((await db("exercise_types").where({ id: code }).first()).is_active, 0);
+  const { code: ignored, measurement_mode: mode, ...values } = input;
+  assert.equal((await call(`/api/admin/exercises/${code}`, { method: "PUT", body: { ...values, previous: JSON.stringify([input.name, input.instructions, false, input.display_order]) } })).status, 204);
+  assert.equal((await db("exercise_types").where({ id: code }).first()).measurement_mode, "DURATION");
+});
+test("recipe CRUD computes nutrition, preserves publication while drafting, and restores archives", async () => {
+  const body = { title: "CRUD system recipe", servings: "2", instructions: "Synthetic recipe instructions", mealTypes: ["LUNCH"], state: "ACTIVE",
+    ingredients: [{ foodId: nutritionFoodUuid(1), amount: "200", unit: "g", displayName: null }], reason: "Synthetic recipe CRUD" };
+  const response = await call("/api/admin/recipes", { method: "POST", body }); assert.equal(response.status, 201);
+  const { id } = await response.json();
+  let row = await db("Recipes").where({ id }).first(); const original = row.publishedVersionId; assert.equal(row.ownerId, null);
+  let version = await db("RecipeVersions").where({ id: original }).first(); assert.equal(Number(version.energyKcal), 260);
+  assert.equal((await call(`/api/admin/recipes/${id}`, { method: "PUT", body: { ...body, state: "DRAFT", title: "Edited draft", revision: 1 } })).status, 200);
+  row = await db("Recipes").where({ id }).first(); assert.equal(row.publishedVersionId, original); assert.ok(row.draftVersionId);
+  assert.equal((await call(`/api/admin/recipes/${id}`, { method: "PUT", body: { ...body, revision: 1 } })).status, 409);
+  assert.equal((await call(`/api/admin/recipes/${id}`, { method: "PUT", body: { ...body, revision: 2, ingredients: [{ ...body.ingredients[0], amount: "400" }] } })).status, 200);
+  row = await db("Recipes").where({ id }).first(); assert.notEqual(row.publishedVersionId, original);
+  assert.equal(Number((await db("RecipeVersions").where({ id: original }).first()).energyKcal), 260);
+  const detail = await (await call(`/api/admin/recipes/${id}`)).json(); assert.equal(detail.versions[0].ingredients[0].foodId, body.ingredients[0].foodId); assert.ok(detail.versions[0].mealTypesJson);
+  assert.equal((await call(`/api/admin/recipes/${id}`, { method: "DELETE", body: { revision: 3, reason: body.reason } })).status, 204);
+  assert.equal((await call(`/api/admin/recipes/${id}`, { method: "PUT", body: { ...body, revision: 4 } })).status, 409);
+  assert.equal((await call(`/api/admin/recipes/${id}/restore`, { method: "POST", body: { revision: 4, reason: body.reason } })).status, 204);
+  assert.equal((await db("Recipes").where({ id }).first()).archivedAt, null);
+});
+test("admin cannot publish system recipes with private/inactive foods or invalid nutrition fields", async () => {
+  const [privateId] = await db("foods").insert({ name: "Owner-only ingredient", category: "Test", owner_id: adminId });
+  const body = { title: "Invalid system recipe", servings: "1", instructions: "Test", mealTypes: ["LUNCH"], state: "ACTIVE",
+    ingredients: [{ foodId: nutritionFoodUuid(privateId), amount: "100", unit: "g", displayName: null }], reason: "Synthetic invalid ingredients" };
+  assert.equal((await call("/api/admin/recipes", { method: "POST", body })).status, 422);
+  assert.equal((await call("/api/admin/recipes", { method: "POST", body: { ...body, calories: 100 } })).status, 422);
+  assert.equal((await call("/api/admin/exercises", { method: "POST", body: { code: "bad", name: "Bad", instructions: "Bad", measurement_mode: "INVALID", display_order: 0, is_active: true, reason: "Synthetic invalid mode" } })).status, 422);
+});
+
+test("managed updates retain a personal recipe owner", async () => {
+  const id = randomUUID(), ownerId = randomUUID();
+  await db("Recipes").insert({ id, ownerId, revision: 1 });
+  const body = { title: "Managed personal recipe", servings: "1", instructions: "Test", mealTypes: ["DINNER"], state: "ACTIVE", revision: 1,
+    ingredients: [{ foodId: nutritionFoodUuid(1), amount: "100", unit: "g", displayName: null }], reason: "Synthetic owner preservation" };
+  assert.equal((await call(`/api/admin/recipes/${id}`, { method: "PUT", body })).status, 200);
+  assert.equal((await db("Recipes").where({ id }).first()).ownerId, ownerId);
+});
+test("every new CRUD mutation rejects guest and ordinary member before validation", async () => {
+  const id = uid(); await db("users").insert({ id, email: `crud-rbac-${uid()}@example.test`, password: "synthetic-unusable-password", created: stamp() });
+  const ordinary = (await auth.createSession(db, { id }, "mobile", "CRUD RBAC test")).token;
+  for (const [method, path] of [["POST", "users"], ["DELETE", `users/${adminId}`], ["DELETE", "foods/1"], ["POST", "exercises"], ["DELETE", `exercises/${exerciseId}`], ["POST", "recipes"], ["PUT", `recipes/${recipeId}`], ["DELETE", `recipes/${recipeId}`], ["POST", `recipes/${recipeId}/restore`]]) {
+    assert.equal((await call(`/api/admin/${path}`, { method, token: ordinary, body: {} })).status, 403);
+    assert.equal((await call(`/api/admin/${path}`, { method, token: null, body: {} })).status, 401);
+  }
 });

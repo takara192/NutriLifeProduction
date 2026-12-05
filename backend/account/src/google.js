@@ -34,6 +34,43 @@ function settings(env) {
   return { id, secret, callback, web };
 }
 
+// Only call after cryptographic Google ID-token, audience, nonce and email_verified checks.
+export async function linkVerifiedGoogleIdentity(trx, credential, attempt, req, auth) {
+  const existing = await trx("googleidentities").where({ subject: credential.sub }).first();
+  let user;
+  if (attempt.link_session_id) {
+    const signed = await auth.identify(req, trx);
+    if (signed?.id !== attempt.link_session_id) throw new AccountError(401, "Phiên liên kết đã kết thúc");
+    user = await trx("users").where({ id: signed.user_id }).forUpdate().first();
+    if (user.email !== credential.email || existing && existing.user_id !== user.id) throw new AccountError(409, "email_mismatch");
+    const other = await trx("googleidentities").where({ user_id: user.id }).first();
+    if (other && other.subject !== credential.sub) throw new AccountError(409, "already_linked");
+  } else if (existing) {
+    user = await trx("users").where({ id: existing.user_id }).forUpdate().first();
+  } else {
+    if (!credential.email.endsWith("@gmail.com")) throw new AccountError(400, "gmail_required");
+    const pending = await trx("users").where({ email: credential.email }).forUpdate().first();
+    if (pending && (!pending.email_verification_required || pending.email_verified_at)) throw new AccountError(409, "link_required");
+    if (pending) {
+      // The Google-verified owner must never inherit a password chosen by a pre-registration attacker.
+      user = pending;
+      await trx("users").where({ id: user.id }).update({ password: await argon2.hash(token()), revision: trx.raw("revision + 1") });
+      await trx("sessions").where({ user_id: user.id }).whereNull("revoked").update({ revoked: stamp() });
+      await trx("passwordresetrequests").where({ user_id: user.id }).whereNull("used").update({ expires: stamp() });
+    } else {
+      user = { id: uid(), email: credential.email, password: await argon2.hash(token()), created: stamp() };
+      await trx("users").insert(user);
+    }
+  }
+  if (user.email !== credential.email) throw new AccountError(409, "email_mismatch");
+  await trx("users").where({ id: user.id }).update({ email_verified_at: user.email_verified_at || stamp(), email_verification_required: 0 });
+  await trx("emailverifications").where({ user_id: user.id }).update({ used_at: stamp(), code_hash: null, pending_password: null });
+  if (existing) await trx("googleidentities").where({ subject: credential.sub }).update({ email: credential.email });
+  else await trx("googleidentities").insert({ subject: credential.sub, user_id: user.id, email: credential.email });
+  return user;
+}
+
+
 export function mountGoogle(router, db, auth, env) {
   const oidc = new OAuth2Client();
   function configured() {
@@ -117,28 +154,6 @@ export function mountGoogle(router, db, auth, env) {
     return { sub: payload.sub, email: z.email().max(254).parse(payload.email).toLowerCase() };
   }
 
-  async function findOrLink(trx, credential, attempt, req) {
-    const existing = await trx("googleidentities").where({ subject: credential.sub }).first();
-    let user;
-    if (attempt.link_session_id) {
-      const signed = await auth.identify(req, trx);
-      if (signed?.id !== attempt.link_session_id) throw new AccountError(401, "Phiên liên kết đã kết thúc");
-      user = await trx("users").where({ id: signed.user_id }).forUpdate().first();
-      if (user.email !== credential.email || existing && existing.user_id !== user.id) throw new AccountError(409, "email_mismatch");
-      const other = await trx("googleidentities").where({ user_id: user.id }).first();
-      if (other && other.subject !== credential.sub) throw new AccountError(409, "already_linked");
-    } else if (existing) {
-      user = await trx("users").where({ id: existing.user_id }).forUpdate().first();
-    } else {
-      if (await trx("users").where({ email: credential.email }).first("id")) throw new AccountError(409, "link_required");
-      user = { id: uid(), email: credential.email, password: await argon2.hash(token()), created: stamp() };
-      await trx("users").insert(user);
-    }
-    if (existing) await trx("googleidentities").where({ subject: credential.sub }).update({ email: credential.email });
-    else await trx("googleidentities").insert({ subject: credential.sub, user_id: user.id, email: credential.email });
-    return user;
-  }
-
   router.get("/auth/google/config", (_req, res) => {
     try {
       const config = settings(env);
@@ -178,7 +193,7 @@ export function mountGoogle(router, db, auth, env) {
     try {
       const credential = await claims(input.code, attempt, config);
       const result = await db.transaction(async (trx) => {
-        const user = await findOrLink(trx, credential, attempt, req);
+        const user = await linkVerifiedGoogleIdentity(trx, credential, attempt, req, auth);
         if (attempt.client === "web") return { session: await auth.createSession(trx, user, "web", attempt.device) };
         const handoff = token();
         await trx("googlehandoffs").insert({ code_hash: digest(handoff), user_id: user.id,
@@ -188,7 +203,7 @@ export function mountGoogle(router, db, auth, env) {
       if (result.session) auth.deliverSession(res, result.session, "web");
       return finish(res, config, attempt, result);
     } catch (error) {
-      const code = error.code === "ER_DUP_ENTRY" ? "account_changed" : error instanceof AccountError && error.status === 409
+      const code = error.code === "ER_DUP_ENTRY" ? "account_changed" : error instanceof AccountError && (error.status === 409 || error.message === "gmail_required")
         ? error.message : "verification_failed";
       return finish(res, config, attempt, { error: code });
     }

@@ -55,3 +55,7 @@ Giao diện dùng kit fitness/wellness được gửi làm tham chiếu: dashboa
 ## Quản trị hệ thống
 
 Web có khu vực `/admin`: tổng quan, tài khoản/phiên/quyền, danh mục thực phẩm và khẩu phần, kiểm duyệt công thức, danh mục bài tập và nhật ký quản trị. Xem [hướng dẫn quản trị](docs/ADMIN.md) để nâng cấp database, cấp quyền bằng `pnpm admin:grant user@example.com` và chạy kiểm thử.
+
+## Xác thực Gmail
+
+Tài khoản đăng ký mới phải dùng `@gmail.com` và nhập mã email trước khi đăng nhập; Google OAuth đã xác thực email không cần mã bổ sung. Xem [cấu hình và quy trình xác thực Gmail](docs/EMAIL_VERIFICATION.md). Kiểm tra SMTP bằng `pnpm email:check`.

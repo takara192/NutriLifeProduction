@@ -16,6 +16,17 @@ internal fun JSONObject?.field(name: String, fallback: String = ""): String =
     if (this == null || isNull(name)) fallback else optString(name, fallback)
 
 internal fun ProductActivity.renderLogin() {
+    val pending = model.state.value
+    if (pending.verificationChallenge != null) {
+        title("Xác thực Gmail")
+        label(pending.verificationEmail.orEmpty())
+        label("Nhập mã 6 chữ số từ Gmail. Mã có hiệu lực 10 phút; kiểm tra cả thư rác.")
+        val code = input(content, "Mã xác thực", type = InputType.TYPE_CLASS_NUMBER)
+        action("Xác thực Gmail") { model.verifyGmail(code.text.toString()) }
+        action("Gửi lại mã (cách nhau ít nhất 60 giây)") { model.resendGmailCode() }
+        action("Quay về đăng nhập") { model.cancelGmailVerification() }
+        return
+    }
     title("NutriMate")
     val email = input(content, "Email", type = emailInput)
     val password = input(content, "Mật khẩu", type = passwordInput)
@@ -23,13 +34,13 @@ internal fun ProductActivity.renderLogin() {
     action("Đăng nhập bằng Google") { model.startGoogle() }
     action("Tạo tài khoản") {
         form("Tạo tài khoản", "Đăng ký") { layout ->
-            val address = input(layout, "Email", email.text.toString(), emailInput)
+            val address = input(layout, "Gmail (@gmail.com)", email.text.toString(), emailInput)
             val secret = input(layout, "Mật khẩu", type = passwordInput)
-            val send = { model.send("/api/auth/register", "POST", fields("email" to address.text.toString().trim(),
-                "password" to secret.text.toString(), "client" to "mobile"), destination = null) }
+            val send = { model.registerGmail(address.text.toString().trim(), secret.text.toString()) }
             send
         }
     }
+    action("Nhận mã xác thực Gmail") { model.requestGmailCode(email.text.toString().trim(), password.text.toString()) }
     action("Quên mật khẩu") {
         form("Quên mật khẩu", "Gửi email") { layout ->
             val address = input(layout, "Email", email.text.toString(), emailInput)

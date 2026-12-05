@@ -3,6 +3,7 @@ import type { Account } from "../product-api";
 import { productRequest } from "../product-api";
 import googleLogo from "../../../account/assets/google-g.png";
 const errors: Record<string, string> = {
+  gmail_required: "Chỉ chấp nhận tài khoản Google có địa chỉ @gmail.com.",
   cancelled: "Bạn đã hủy đăng nhập Google.", invalid_state: "Yêu cầu Google hết hạn hoặc không khớp trình duyệt. Hãy bắt đầu lại.",
   verification_failed: "Không thể xác minh tài khoản Google. Hãy thử lại.", link_required: "Email đã có tài khoản NutriMate. Hãy đăng nhập bằng mật khẩu rồi liên kết Google tại đây.",
   account_changed: "Thông tin tài khoản vừa thay đổi. Hãy đăng nhập lại.", email_mismatch: "Hãy chọn Google có cùng email với tài khoản NutriMate.", already_linked: "Tài khoản đã liên kết với một Google khác.",

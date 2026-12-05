@@ -1,3 +1,5 @@
+import { gmailEmail } from "../account/src/email-verification.js";
+import { mountCrud } from "./crud.js";
 import express from "express";
 import { z } from "zod";
 import { AccountError, parse, stamp } from "../account/src/common.js";
@@ -39,7 +41,7 @@ async function paginate(query, page, columns) {
   const count = await query.clone().clearSelect().clearOrder().count({ total: "*" }).first();
   return { items: await query.select(columns).limit(20).offset((page - 1) * 20), total: Number(count.total), page, page_size: 20 };
 }
-const safeUser = ["u.id", "u.email", "u.role", "u.is_active", "u.created", "u.revision", "p.name"];
+const safeUser = ["u.id", "u.email", "u.role", "u.is_active", "u.created", "u.revision", "p.name", "u.email_verified_at", "u.email_verification_required"];
 
 export function mountAdmin(router, db, auth) {
   const admin = express.Router();
@@ -76,8 +78,8 @@ export function mountAdmin(router, db, auth) {
   });
   admin.patch("/users/:id", async (req, res) => {
     const id = parse(userId, req.params.id);
-    const input = parse(z.strictObject({ role: z.enum(["member", "admin"]), is_active: z.boolean(), revision: z.number().int().positive(), reason }), req.body);
-    await adminWrite(db, auth, req, async (trx, actor) => {
+    const input = parse(z.strictObject({ role: z.enum(["member", "admin"]), is_active: z.boolean(), revision: z.number().int().positive(), name: z.string().trim().min(1).max(100).optional(), email: z.string().trim().pipe(z.email().max(254)).transform(v => v.toLowerCase()).optional(), reason }), req.body);
+    const prepared = await adminWrite(db, auth, req, async (trx, actor) => {
       const target = await trx("users").where({ id }).forUpdate().first();
       if (!target) throw new AccountError(404, "Không tìm thấy tài khoản.");
       if (target.revision !== input.revision) throw new AccountError(409, "Tài khoản vừa thay đổi. Hãy tải lại.");
@@ -86,10 +88,17 @@ export function mountAdmin(router, db, auth) {
         const others = await trx("users").where({ role: "admin", is_active: 1 }).whereNot({ id }).first("id");
         if (!others) throw new AccountError(409, "Phải giữ ít nhất một quản trị viên hoạt động.");
       }
-      await trx("users").where({ id }).update({ role: input.role, is_active: input.is_active, revision: target.revision + 1 });
-      if (!input.is_active || target.role !== input.role) await trx("sessions").where({ user_id: id }).whereNull("revoked").update({ revoked: stamp() });
-      await audit(trx, actor, "user.update", id, { before: { role: target.role, is_active: !!target.is_active }, after: { role: input.role, is_active: input.is_active }, reason: input.reason });
+      const changedEmail = input.email && input.email !== target.email;
+      if (changedEmail) parse(gmailEmail, input.email);
+      if (changedEmail && await trx("googleidentities").where({ user_id: id }).first("subject")) throw new AccountError(409, "Email đang liên kết Google. Không thể đổi email đăng nhập trực tiếp.");
+      if (input.name !== undefined) await trx("profiles").insert({ user_id: id, name: input.name, dietary_preferences: "[]", allergies: "[]" }).onConflict("user_id").merge(["name"]);
+      if (changedEmail) await trx("passwordresetrequests").where({ user_id: id }).whereNull("used").update({ expires: stamp() });
+      await trx("users").where({ id }).update({ ...(input.email ? { email: input.email } : {}), ...(changedEmail ? { email_verified_at: null, email_verification_required: 1 } : {}), role: input.role, is_active: input.is_active, revision: target.revision + 1 });
+      if (!input.is_active || target.role !== input.role || changedEmail) await trx("sessions").where({ user_id: id }).whereNull("revoked").update({ revoked: stamp() });
+      await audit(trx, actor, "user.update", id, { before: { role: target.role, is_active: !!target.is_active }, after: { role: input.role, is_active: input.is_active, ...(input.name ? { name: input.name } : {}), ...(input.email ? { email: input.email } : {}) }, reason: input.reason });
+      if (changedEmail) return auth.verification.prepare(trx, { email: input.email }, target.password);
     });
+    if (prepared) await auth.verification.send(prepared);
     res.status(204).end();
   });
   admin.post("/users/:id/revoke-sessions", async (req, res) => {
@@ -144,9 +153,9 @@ export function mountAdmin(router, db, auth) {
     const recipe = await db("Recipes").where({ id }).first("id", "revision", "ownerId", "archivedAt", "publishedVersionId", "draftVersionId");
     if (!recipe) throw new AccountError(404, "Không tìm thấy công thức.");
     const versions = await db("RecipeVersions").where({ recipeId: id }).whereIn("id", [recipe.publishedVersionId, recipe.draftVersionId].filter(Boolean))
-      .select("id", "title", "state", "instructions", "servings", "energyKcal", "proteinG", "carbG", "fatG", "version").orderBy("version", "desc");
+      .select("id", "title", "state", "instructions", "servings", "energyKcal", "proteinG", "carbG", "fatG", "version", "mealTypesJson").orderBy("version", "desc");
     for (const version of versions) version.ingredients = await db("RecipeIngredients").where({ versionId: version.id }).orderBy("position")
-      .select("displayName", "amount", "unit");
+      .select("foodId", "displayName", "amount", "unit");
     res.json({ recipe, versions });
   });
   admin.post("/recipes/:id/archive", async (req, res) => {
@@ -185,5 +194,6 @@ export function mountAdmin(router, db, auth) {
     const result = await paginate(query.orderBy("a.id", "desc"), input.page, ["a.id", "a.actor_id", "u.email", "a.action", "a.target_id", "a.details", "a.created"]);
     result.items = result.items.map(row => ({ ...row, details: JSON.parse(row.details) })); res.json(result);
   });
+  mountCrud(admin, db, auth, { adminWrite, audit });
   router.use("/admin", admin);
 }

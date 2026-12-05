@@ -9,7 +9,7 @@
     "dev:account": "node --watch --env-file-if-exists=.env --env-file-if-exists=account/.env account/src/server.js",
     "start:account": "node --env-file-if-exists=.env --env-file-if-exists=account/.env account/src/server.js",
     "schedule:account": "pnpm run start:account --schedule-once",
-    "test:account": "node --env-file-if-exists=.env.test --test account/test/*.test.js",
+    "test:account": "node --env-file-if-exists=.env.test --test --test-concurrency=1 account/test/*.test.js",
     "dev:workout": "node --watch --env-file-if-exists=.env workout/src/server.js --dev",
     "start:workout": "node --env-file-if-exists=.env workout/src/server.js",
     "test:workout": "node --env-file-if-exists=.env.test --test --test-concurrency=1 workout/test/*.test.js",
@@ -25,7 +25,8 @@
     "db:migrate": "pnpm run build && node --env-file-if-exists=.env dist/db/run.js migrate",
     "db:seed": "pnpm run build && node --env-file-if-exists=.env dist/db/run.js seed",
     "admin:grant": "node --env-file-if-exists=.env admin/grant.mjs",
-    "test:admin": "node --env-file-if-exists=.env.test --test admin/test/*.test.js"
+    "test:admin": "node --env-file-if-exists=.env.test --test admin/test/*.test.js",
+    "email:check": "node --env-file-if-exists=.env --env-file-if-exists=account/.env account/check-mail.mjs"
   },
   "dependencies": {
     "argon2": "^0.45.2",

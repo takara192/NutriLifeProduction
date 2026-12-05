@@ -10,7 +10,7 @@ import { mountReminders } from "./reminders.js";
 import { mountAdmin } from "../../admin/routes.js";
 
 const limited = new Set([
-  "/auth/login", "/auth/register", "/auth/password/reset/request", "/auth/password/reset/confirm",
+  "/auth/login", "/auth/register", "/auth/email/verify", "/auth/email/resend", "/auth/email/request", "/auth/password/reset/request", "/auth/password/reset/confirm",
   "/goals/ai/draft", "/reminders/exceptions/ai/draft", "/setup-drafts",
   "/auth/google/start", "/auth/google/link/start", "/auth/google/exchange",
 ]);

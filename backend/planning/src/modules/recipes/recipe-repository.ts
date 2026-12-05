@@ -306,6 +306,22 @@ export class RecipeRepository {
     });
   }
 
+  // Called only after the admin controller has authorized the surrounding transaction.
+  async saveManaged(trx: Knex.Transaction, id: string | null, expectedRevision: number | undefined, prepare: PrepareVersion) {
+    const current = id ? await trx<RecipeRow>("Recipes").where({ id }).forUpdate().first() : null;
+    if (id && !current) throw notFound();
+    if (current && (current.revision !== expectedRevision || current.archivedAt)) {
+      throw new HttpError(409, "RECIPE_REVISION_CONFLICT", "Công thức đã thay đổi hoặc đang lưu trữ. Hãy tải lại hoặc khôi phục trước.");
+    }
+    const data = typeof prepare === "function" ? await prepare(trx) : prepare;
+    const recipeId = id ?? randomUUID();
+    const revision = (current?.revision ?? 0) + 1;
+    if (current) await trx("Recipes").where({ id }).update({ revision, updatedAt: trx.fn.now(3) });
+    else await trx("Recipes").insert({ id: recipeId, ownerId: null, revision });
+    await this.writeVersion(trx, recipeId, revision, data);
+    return { id: recipeId, revision };
+  }
+
   async ensureSystemRecipe(id: string, data: VersionWrite): Promise<void> {
     await transaction(this.db, async (trx) => {
       const exists = await trx("Recipes").where({ id }).first("id");

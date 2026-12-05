@@ -10,7 +10,7 @@ import { sessionWhen } from "./account-a/models";
 
 type Profile = { name: string | null; birth_date: string | null; height_cm: number | null; weight_kg: number | null; activity_level: string | null; dietary_preferences: string[]; allergies: string[] };
 const emptyProfile: Profile = { name: null, birth_date: null, height_cm: null, weight_kg: null, activity_level: null, dietary_preferences: [], allergies: [] };
-type LoginMode = "login" | "register" | "request" | "reset";
+type LoginMode = "login" | "register" | "request" | "reset" | "verify";
 type DeviceSession = { id: string; device: string; current: boolean; last_seen?: string | number };
 
 export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCode = "", onResetComplete, passwordResetDone }: {
@@ -19,10 +19,18 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
 }) {
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [profileReady, setProfileReady] = useState(false);
-  const [email, setEmail] = useState("");
+  const [pending] = useState(() => {
+    try { const value = JSON.parse(sessionStorage.getItem("nutrimate:email-verification") || "null"); return value && Date.now() - value.created < 600000 ? value as { email: string; challenge_id: string; created: number } : null; } catch { return null; }
+  });
+  const [email, setEmail] = useState(pending?.email || "");
+  const [challengeId, setChallengeId] = useState(pending?.challenge_id || "");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [resendAt, setResendAt] = useState(pending ? pending.created + 60000 : 0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  useEffect(() => { const update = () => setSecondsLeft(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000))); update(); const timer = setInterval(update, 1000); return () => clearInterval(timer); }, [resendAt]);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState(resetCode);
-  const [mode, setMode] = useState<LoginMode>(resetCode ? "reset" : "login");
+  const [mode, setMode] = useState<LoginMode>(resetCode ? "reset" : pending ? "verify" : "login");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(passwordResetDone ? "Đã cập nhật mật khẩu. Bạn có thể đăng nhập lại." : "");
   const [failure, setFailure] = useState("");
@@ -53,9 +61,17 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
     finally { running.current = false; setBusy(false); }
   }
 
+  function acceptVerification(result: { challenge_id: string; message: string }) {
+    const created = Date.now(); setChallengeId(result.challenge_id); setResendAt(created + 60000); setMode("verify"); setVerificationCode(""); setPassword(""); setConfirmation(""); setMessage(result.message);
+    sessionStorage.setItem("nutrimate:email-verification", JSON.stringify({ email: email.trim().toLowerCase(), challenge_id: result.challenge_id, created }));
+  }
   function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void action(async () => {
+      if (mode === "verify") {
+        await productRequest("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ email, code: verificationCode, challenge_id: challengeId }) });
+        sessionStorage.removeItem("nutrimate:email-verification"); setChallengeId(""); setMode("login"); setVerificationCode(""); setMessage("Gmail đã được xác thực. Bạn có thể đăng nhập."); return;
+      }
       if (mode === "request") {
         await productRequest("/api/auth/password/reset/request", { method: "POST", body: JSON.stringify({ email }) });
         setMode("reset"); setMessage("Nếu email thuộc một tài khoản, mã đặt lại sẽ được gửi tới email đó.");
@@ -68,15 +84,18 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
         setMode("login"); setCode(""); setPassword(""); setMessage("Đã cập nhật mật khẩu. Bạn có thể đăng nhập lại.");
         return;
       }
+      if (mode === "register") {
+        const result = await productRequest<{ challenge_id: string; message: string }>("/api/auth/register", { method: "POST", body: JSON.stringify({ email, password, client: "web", device: "NutriMate" }) });
+        acceptVerification(result); return;
+      }
       const result = await productRequest<Account>(`/api/auth/${mode}`, { method: "POST", body: JSON.stringify({ email, password, client: "web", device: "NutriMate" }) });
       setPassword("");
-      if (mode === "register") { setMode("login"); setMessage("Đã tiếp nhận đăng ký. Bạn có thể đăng nhập."); return; }
       const details = await productRequest<Profile>("/api/profile");
       onAccount(result); onSignedIn(!Object.values(details).some(value => Array.isArray(value) ? value.length > 0 : value !== null));
     });
   }
 
-  const labels = { login: "Đăng nhập", register: "Tạo tài khoản", request: "Gửi mã đặt lại", reset: "Đặt lại mật khẩu" };
+  const labels = { login: "Đăng nhập", register: "Tạo tài khoản", request: "Gửi mã đặt lại", reset: "Đặt lại mật khẩu", verify: "Xác thực Gmail" };
   return <div className="nm-account">
     <div className="nm-title"><div><h1>{account ? "Hồ sơ" : labels[mode]}</h1><p>{account ? account.email : "Dùng tài khoản NutriMate trên web và Android."}</p></div></div>
     {failure && <p className="nm-feedback nm-feedback-error" role="alert">{failure}</p>}
@@ -131,14 +150,16 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
       </div>
     </> : <form className="nm-card nm-form nm-sign-in" onSubmit={login}>
       {(mode === "login" || mode === "register") && <GoogleAccount account={null} />}
-      {mode !== "reset" && <label>Email<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>}
+      {mode !== "reset" && <label>Email<input required type="email" autoComplete="email" readOnly={mode === "verify"} placeholder="ten@gmail.com" value={email} onChange={(event) => setEmail(event.target.value)} /></label>}
+      {mode === "register" && <small>Chỉ đăng ký bằng @gmail.com. Cần nhập mã gửi đến Gmail trước khi đăng nhập.</small>}
+      {mode === "verify" && <><label>Mã xác thực Gmail<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} value={verificationCode} onChange={event => setVerificationCode(event.target.value.replace(/\D/g, ""))} /></label><small>Mã gồm 6 chữ số, hiệu lực 10 phút. Kiểm tra cả mục Thư rác.</small><button type="button" className="nm-text-button" disabled={busy || secondsLeft > 0} onClick={() => void action(async () => acceptVerification(await productRequest<{ challenge_id: string; message: string }>("/api/auth/email/resend", { method: "POST", body: JSON.stringify({ email, challenge_id: challengeId }) })))}>{secondsLeft ? `Gửi lại mã sau ${secondsLeft}s` : "Gửi lại mã"}</button></>}
       {mode === "reset" && <label>Mã đặt lại<input required minLength={20} autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} /></label>}
-      {mode !== "request" && <label>{mode === "reset" ? "Mật khẩu mới" : "Mật khẩu"}<input required type={showPassword ? "text" : "password"} minLength={10} maxLength={128} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
+      {mode !== "request" && mode !== "verify" && <label>{mode === "reset" ? "Mật khẩu mới" : "Mật khẩu"}<input required type={showPassword ? "text" : "password"} minLength={10} maxLength={128} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
       {(mode === "register" || mode === "reset") && <label>Nhập lại mật khẩu<input required type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={10} maxLength={128} value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>}
-      {mode !== "request" && <button type="button" aria-pressed={showPassword} className="nm-text-button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button>}
-      {mode !== "login" && mode !== "request" && <small>Mật khẩu dùng ít nhất 10 ký tự.</small>}
+      {mode !== "request" && mode !== "verify" && <button type="button" aria-pressed={showPassword} className="nm-text-button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button>}
+      {mode !== "login" && mode !== "request" && mode !== "verify" && <small>Mật khẩu dùng ít nhất 10 ký tự.</small>}
       <button className="nm-button nm-button-primary" disabled={busy}>{busy ? "Đang xử lý…" : labels[mode]}</button>
-      {mode === "login" ? <div className="nm-text-actions"><button type="button" onClick={() => setMode("register")}>Tạo tài khoản</button><button type="button" onClick={() => setMode("request")}>Quên mật khẩu?</button></div> : <button className="nm-text-button" type="button" onClick={() => setMode("login")}>Quay về đăng nhập</button>}
+      {mode === "login" ? <div className="nm-text-actions"><button type="button" onClick={() => setMode("register")}>Tạo tài khoản</button><button type="button" onClick={() => setMode("request")}>Quên mật khẩu?</button><button type="button" disabled={busy} onClick={() => void action(async () => acceptVerification(await productRequest<{ challenge_id: string; message: string }>("/api/auth/email/request", { method: "POST", body: JSON.stringify({ email, password }) })))}>Nhận mã xác thực Gmail</button></div> : <button className="nm-text-button" type="button" onClick={() => setMode("login")}>Quay về đăng nhập</button>}
       {returnTo && <Link to="/">Quay về Hôm nay</Link>}
     </form>}
   </div>;
