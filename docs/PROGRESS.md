@@ -694,3 +694,16 @@ Tại thời điểm bàn giao, M4 có hiện thực C3 và các kiểm tra type
 - Dùng lại màu sắc, font, card, modal và biểu mẫu user. Điều hướng admin trên màn nhỏ dùng ngăn riêng, đóng bằng chọn mục, overlay hoặc Escape; menu đã đóng được ẩn khỏi accessibility tree. Dừng polling inbox cá nhân trong khu vực quản trị.
 - `pnpm --filter @nutrimate/web typecheck` và build đạt. Kiểm tra trình duyệt với phiên hiện tại: dashboard/tài khoản dùng shell riêng, chuyển về user chỉ có năm mục, mở lại admin thành công. Kiểm tra viewport 390 px: mở/chọn mục/đóng/Escape hoạt động và khôi phục kích thước mặc định. Phiên guest ở host loopback khác được chuyển từ `/admin/users` tới `/admin/login`, hiển thị Google/mật khẩu không có menu user. Không đăng xuất hoặc thay dữ liệu tài khoản thật khi kiểm tra.
 - Build web cuối và bộ kiểm thử web A 6/6 đạt; `git diff --check` sạch sau chuẩn hóa dòng cuối CSS.
+
+## 2026-12-05 — Vận động v2 Bước 1 · Nền móng và Quản lí
+
+- Thêm thư viện v2 riêng ở web và Android, quản lí bài/biến thể và chương trình mẫu trên web, dùng phiên A. Cấp quyền Admin tạm bằng cấu hình server phục vụ dev/demo trong khi nhóm hoàn thiện Admin chính thức.
+- Migration 009 thêm mô hình chương trình có bản nháp và phiên bản công bố, bản chụp bài/biến thể, buổi kiểm tra dùng chung cho các nhóm lịch và trạng thái tạm dừng gán mới khi tham chiếu biến thể ngừng dùng.
+- Áp dụng 9 migration lên schema demo tách riêng trên MySQL 8.4.13. Seed báo 15 bài và 9 chương trình. 29 clip động tác MP4 có nguồn và mốc cắt. Có tài khoản A demo cho hai vai trò trong schema này.
+- Build web và Android Full Debug thành công. Bỏ qua chạy bộ kiểm thử theo yêu cầu cuối của người dùng. Tài liệu nghiệp vụ, ERD, tuần tự và bàn giao ở `../docs/Van_dong_v2/03_Buoc_1_Thiet_ke_va_ban_giao.md`.
+
+## 2026-12-05 — Tích hợp Vận động v2 vào Admin chung
+
+- Fast-forward main tới `e7ccded`, giữ thay đổi Vận động v2. Hai màn quản lí vào /admin, dùng xác thực và kiểm quyền của Admin chung. Ghi nội dung và audit trong cùng giao dịch. Danh mục Vận động v2 của người tập vẫn ở /workout-v2.
+- Áp migration Admin trên schema demo đã có thư viện và chương trình, cấp vai trò Admin thật cho tài khoản demo bằng CLI của nhóm. Dashboard dùng được với schema B đã khởi tạo.
+- Build backend và web, TypeScript web và 18/18 ca `pnpm test:admin` đạt. Smoke API trên schema demo xác nhận đăng nhập theo vai trò, catalog, chương trình, dashboard, CSRF, lý do thay đổi và từ chối đường ghi placeholder cũ.

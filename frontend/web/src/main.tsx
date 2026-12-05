@@ -22,6 +22,7 @@ const AdminShell = lazy(() => import("./admin-shell").then(({ AdminShell }) => (
 
 const Nutrition = lazy(() => import("./module-views").then(({ Nutrition }) => ({ default: Nutrition })));
 const Workout = lazy(() => import("./module-views").then(({ Workout }) => ({ default: Workout })));
+const WorkoutV2 = lazy(() => import("./workout-v2").then(({ WorkoutV2 }) => ({ default: WorkoutV2 })));
 
 const sections = [
   { path: "/", label: "Hôm nay", icon: "house-door", matches: ["/"] },
@@ -78,11 +79,11 @@ function App() {
   }, [restoring, location.pathname, location.search, navigate]);
 
   const section = sections.find(({ matches: paths }) => paths.some((path) => matches(path, location.pathname)));
-  const current = section?.label ?? (location.pathname === "/notifications" ? "Thông báo" : "Tài khoản");
+  const current = section?.label ?? (location.pathname === "/workout-v2" ? "Vận động v2" : location.pathname === "/notifications" ? "Thông báo" : "Tài khoản");
   const nextSection = new URLSearchParams(location.search).get("next");
   const reset = new URLSearchParams(location.search).get("reset");
   const resetCode = typeof location.state?.resetCode === "string" ? location.state.resetCode : "";
-  const returnPaths: Record<string, string> = { notifications: "/notifications", goals: "/goals", nutrition: "/nutrition?add=meal", workout: "/workout", "weekly-plans": "/weekly-plans", progress: "/progress", admin: "/admin" };
+  const returnPaths: Record<string, string> = { notifications: "/notifications", goals: "/goals", nutrition: "/nutrition?add=meal", workout: "/workout", "workout-v2": "/workout-v2", "weekly-plans": "/weekly-plans", progress: "/progress", admin: "/admin" };
   const returnPathBase = nextSection && Object.hasOwn(returnPaths, nextSection) ? returnPaths[nextSection] : "/";
   const notification = new URLSearchParams(location.search).get("notification");
   const notificationId = notification && /^[\w-]{1,128}$/.test(notification) ? notification : null;
@@ -116,6 +117,7 @@ function App() {
             <Route path="/diary" element={privateView(<Nutrition />)} />
             <Route path="/meal-ai" element={privateView(<Nutrition />)} />
             <Route path="/workout" element={privateView(<Workout />)} />
+            <Route path="/workout-v2" element={privateView(<WorkoutV2 />)} />
             <Route path="/progress" element={privateView(<ProgressPage />)} />
             <Route path="/recipes" element={privateView(<RecipeList />)} />
             <Route path="/recipes/new" element={privateView(<RecipeForm />)} />

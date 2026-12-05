@@ -20,6 +20,7 @@
     "test:sql": "node --env-file-if-exists=.env.test --test --test-isolation=none \"planning/test/sql/*.test.ts\"",
     "db:seed:c1-demo": "node --env-file-if-exists=.env planning/dev/seed.ts",
     "db:seed:c2-demo": "node --env-file-if-exists=.env planning/dev/seed.ts --weekly-plans",
+    "db:seed:workout-v2": "node --env-file-if-exists=.env workout/src/v2/seed.js",
     "db:import-legacy": "node --env-file-if-exists=.env db/import-legacy.mjs",
     "db:setup:local": "node --env-file=.env db/setup-local.ts",
     "db:migrate": "pnpm run build && node --env-file-if-exists=.env dist/db/run.js migrate",

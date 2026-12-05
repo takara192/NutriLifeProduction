@@ -18,6 +18,7 @@ import { stamp, uid } from "../../account/src/common.js";
 import * as accounts from "../../db/migrations/006_account_mysql.ts";
 import * as workouts from "../../db/migrations/007_workouts_mysql.ts";
 import * as admin from "../../db/migrations/009_admin.ts";
+import * as workoutV2 from "../../db/migrations/009_workout_v2_catalog.ts";
 
 let db, server, origin, auth, adminToken, memberToken, adminId, memberId, foodId, recipeId, exerciseId;
 const secret = "synthetic-admin-test-secret-at-least-32-characters";
@@ -35,7 +36,7 @@ before(async () => {
     await (await import("../../db/migrations/001_create_recipes.ts")).up(db);
     await (await import("../../db/migrations/002_create_weekly_plans.ts")).up(db);
   }
-  await admin.up(db);
+  await admin.up(db); await workoutV2.up(db);
   auth = accountAuth(db, { NODE_ENV: "test", JWT_SECRET: secret });
   adminId = uid(); memberId = uid();
   await db("users").insert([
@@ -66,6 +67,35 @@ test("guest and member cannot access any admin resource", async () => {
     assert.equal((await call(`/api/admin/${path}`, { token: memberToken })).status, 403);
   }
   assert.equal((await call("/api/admin/foods", { method: "POST", body: food(), token: memberToken })).status, 403);
+});
+test("Workout v2 uses the real Admin role and records committed edits in the shared audit", async () => {
+  const base = "/api/admin/workout-v2/exercises";
+  const code = "v2_" + uid();
+  const exercise = {
+    code, name: "Workout v2 fixture", category: "MAIN", muscles: "Core", active: true,
+    variants: [{
+      code: "standard", name: "Standard", difficulty: 1, active: true, measurement: "REPS",
+      counting: "TOTAL", equipment: "", instructions: "Synthetic instructions", commonMistakes: "",
+      tempoSeconds: 3, met: null, aiPlanned: false, cameraAngle: null,
+      media: [{ clip: "example-v1.mp4", source: "https://example.test/demo", publisher: "Fixture" }],
+    }],
+  };
+  const reason = "Synthetic Workout v2 audit test";
+  assert.equal((await call(base, { token: null })).status, 401);
+  assert.equal((await call(base, { token: memberToken })).status, 403);
+  assert.equal((await call(base, { method: "POST", body: { exercise, reason }, token: memberToken })).status, 403);
+  assert.equal((await call(base, { method: "POST", body: { exercise } })).status, 422);
+  const created = await call(base, { method: "POST", body: { exercise, reason } });
+  assert.equal(created.status, 201);
+  assert.equal((await created.json()).data.revision, 1);
+  const update = { exercise: { ...exercise, active: false }, revision: 1, reason };
+  const changed = await call(base + "/" + code, { method: "PUT", body: update });
+  assert.equal(changed.status, 200);
+  assert.equal((await changed.json()).data.revision, 2);
+  assert.equal((await call(base + "/" + code, { method: "PUT", body: update })).status, 409);
+  const events = await db("admin_audit").where({ target_id: code }).orderBy("id");
+  assert.deepEqual(events.map(row => row.action), ["workout_v2.exercise.create", "workout_v2.exercise.update"]);
+  assert.ok(events.every(row => row.actor_id === adminId && JSON.parse(row.details).reason === reason));
 });
 test("public registration cannot inject an administrator role", async () => {
   const email = `registration-${uid()}@example.test`;

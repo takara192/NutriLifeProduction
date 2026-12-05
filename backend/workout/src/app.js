@@ -17,6 +17,7 @@ import {
   weekQuery,
 } from "./validation.js";
 import { registerProgressQuestions } from "./progress-questions.js";
+import { registerWorkoutV2 } from "./v2/routes.js";
 
 export function createApp({
   store,
@@ -55,6 +56,7 @@ export function createApp({
     }
   });
   app.use(express.json({ limit: "1mb", strict: true }));
+  registerWorkoutV2(app, store.db);
   registerMotionLeases(app,store,now);
   registerHealthConnect(app,store,now,approvedHealthOrigins);
   registerTraining(app, store, now, resolveProfileWeight);

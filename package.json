@@ -26,6 +26,7 @@
     "db:seed:c1-demo": "pnpm --filter @nutrimate/backend db:seed:c1-demo",
     "db:seed:c2-demo": "pnpm --filter @nutrimate/backend db:seed:c2-demo",
     "admin:grant": "pnpm --filter @nutrimate/backend admin:grant",
-    "test:admin": "pnpm --filter @nutrimate/backend test:admin"
+    "test:admin": "pnpm --filter @nutrimate/backend test:admin",
+    "db:seed:workout-v2": "pnpm --filter @nutrimate/backend db:seed:workout-v2"
   }
 }

@@ -50,6 +50,7 @@ export function createAccountApp(db, env = process.env, auth = accountAuth(db, e
     seen.set(key, attempts);
     next();
   });
+  router.use("/admin/workout-v2", express.json({ limit: "1mb" }));
   router.use(express.json({ limit: "128kb" }));
   auth.mount(router);
   mountAdmin(router, db, auth);

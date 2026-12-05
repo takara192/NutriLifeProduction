@@ -43,6 +43,7 @@ export function Workout() {
       <Link to="/workout?view=library" aria-current={library ? "page" : undefined}>Thư viện</Link>
       <Link to="/workout?view=history" aria-current={history ? "page" : undefined}>Nhật ký</Link>
       <Link to="/workout#/health">Health Connect</Link>
+      <Link to="/workout-v2">Thư viện v2</Link>
     </nav>
     {session ? <TrainingSession key={session} id={session} /> : history ?
       <div className="nm-workout" key={search}>

@@ -125,6 +125,8 @@ class ProductActivity : AppCompatActivity() {
             ProductPage.PLAN_DRAFT -> renderPlanDraft(state)
             ProductPage.SHOPPING -> renderShopping(state)
             ProductPage.WORKOUT -> renderWorkout(state)
+            ProductPage.WORKOUT_LIBRARY_V2 -> renderWorkoutV2Library(state)
+            ProductPage.WORKOUT_EXERCISE_V2 -> renderWorkoutV2Exercise(state)
             ProductPage.TRAINING -> renderTraining(state)
             ProductPage.PROGRESS -> renderProgress(state)
             ProductPage.EXERCISE -> renderExerciseHistory(state)

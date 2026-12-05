@@ -47,7 +47,7 @@ enum class ProductPage(val label: String) {
     ACCOUNT("Tài khoản"), NOTIFICATIONS("Thông báo"), RECIPES("Công thức"), FOODS("Thực phẩm"),
     TRAINING("Buổi tập"), SHOPPING("Danh sách mua sắm"), SESSIONS("Thiết bị đăng nhập"),
     RECIPE("Chi tiết công thức"), PLAN_RECIPES("Chọn món"), PLAN_DRAFT("Xác nhận bữa từ thực đơn"),
-    EXERCISE("Lịch sử bài tập")
+    EXERCISE("Lịch sử bài tập"), WORKOUT_LIBRARY_V2("Thư viện Vận động v2"), WORKOUT_EXERCISE_V2("Chi tiết bài tập")
 }
 
 data class ProductScreen(val page: ProductPage, val day: LocalDate = productToday(), val item: String = "")
@@ -217,6 +217,8 @@ class ProductViewModel @Inject constructor(
             ProductPage.NUTRITION -> repository.json("/api/diary?date=$day").getJSONObject("data")
             ProductPage.PLANNING -> repository.json("/api/v1/weekly-plans?week=$week")
             ProductPage.WORKOUT -> repository.json("$TRAINING_PATH?weekStart=$week").getJSONObject("data")
+            ProductPage.WORKOUT_LIBRARY_V2 -> JSONObject().put("items", repository.json("/api/workout/v2/exercises").getJSONArray("data"))
+            ProductPage.WORKOUT_EXERCISE_V2 -> repository.json("/api/workout/v2/exercises/${Uri.encode(screen.item)}").getJSONObject("data")
             ProductPage.PROGRESS -> loadProgress(week)
             ProductPage.EXERCISE -> repository.json("/api/workout/progress/exercises/${Uri.encode(screen.item)}?weekStart=$week")
                 .getJSONObject("data")
