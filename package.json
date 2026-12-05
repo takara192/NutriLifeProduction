@@ -2,7 +2,9 @@
   "name": "nutrimate",
   "private": true,
   "packageManager": "pnpm@12.23.0",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev:product": "node scripts/dev-product.mjs",
     "dev": "pnpm dev:product",
@@ -22,6 +24,8 @@
     "db:migrate": "pnpm --filter @nutrimate/backend db:migrate",
     "db:seed": "pnpm --filter @nutrimate/backend db:seed",
     "db:seed:c1-demo": "pnpm --filter @nutrimate/backend db:seed:c1-demo",
-    "db:seed:c2-demo": "pnpm --filter @nutrimate/backend db:seed:c2-demo"
+    "db:seed:c2-demo": "pnpm --filter @nutrimate/backend db:seed:c2-demo",
+    "admin:grant": "pnpm --filter @nutrimate/backend admin:grant",
+    "test:admin": "pnpm --filter @nutrimate/backend test:admin"
   }
 }

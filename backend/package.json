@@ -23,7 +23,9 @@
     "db:import-legacy": "node --env-file-if-exists=.env db/import-legacy.mjs",
     "db:setup:local": "node --env-file=.env db/setup-local.ts",
     "db:migrate": "pnpm run build && node --env-file-if-exists=.env dist/db/run.js migrate",
-    "db:seed": "pnpm run build && node --env-file-if-exists=.env dist/db/run.js seed"
+    "db:seed": "pnpm run build && node --env-file-if-exists=.env dist/db/run.js seed",
+    "admin:grant": "node --env-file-if-exists=.env admin/grant.mjs",
+    "test:admin": "node --env-file-if-exists=.env.test --test admin/test/*.test.js"
   },
   "dependencies": {
     "argon2": "^0.45.2",

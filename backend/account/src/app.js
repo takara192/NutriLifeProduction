@@ -7,6 +7,8 @@ import { mountGoals } from "./goals.js";
 import { mountGoogle } from "./google.js";
 import { mountReminders } from "./reminders.js";
 
+import { mountAdmin } from "../../admin/routes.js";
+
 const limited = new Set([
   "/auth/login", "/auth/register", "/auth/password/reset/request", "/auth/password/reset/confirm",
   "/goals/ai/draft", "/reminders/exceptions/ai/draft", "/setup-drafts",
@@ -50,6 +52,7 @@ export function createAccountApp(db, env = process.env, auth = accountAuth(db, e
   });
   router.use(express.json({ limit: "128kb" }));
   auth.mount(router);
+  mountAdmin(router, db, auth);
   mountGoogle(router, db, auth, env);
   mountGoals(router, db, auth.required, env);
   mountReminders(router, db, auth.required, env);

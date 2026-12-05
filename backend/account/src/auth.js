@@ -72,7 +72,10 @@ export function accountAuth(db, env) {
         || !Number.isInteger(claims.iat) || !Number.isInteger(claims.exp)) return undefined;
       query.where({ id: claims.sid, user_id: claims.sub });
     }
-    return query.first();
+    const session = await query.first();
+    if (!session) return undefined;
+    const user = await connection("users").where({ id: session.user_id, is_active: 1 }).first("id");
+    return user ? session : undefined;
   }
 
   async function required(req, _res, next) {
@@ -97,6 +100,8 @@ export function accountAuth(db, env) {
   }
 
   async function createSession(connection, user, client, device) {
+    const current = await connection("users").where({ id: user.id, is_active: 1 }).first("id", "role");
+    if (!current) throw new AccountError(403, "Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.");
     const id = uid();
     const jwtValue = jwt.sign({ sid: id }, key, { algorithm: "HS256", issuer, audience, subject: user.id, expiresIn: lifetime });
     const refresh = token();
@@ -104,7 +109,7 @@ export function accountAuth(db, env) {
       id, user_id: user.id, digest: digest(jwtValue), refresh_token_hash: digest(refresh),
       device, created: now(), expires: stamp(Date.now() + lifetime * 1000),
     });
-    return { id: user.id, session_id: id, email: user.email, token: jwtValue, refresh_token: refresh };
+    return { id: user.id, session_id: id, email: user.email, role: current.role, token: jwtValue, refresh_token: refresh };
   }
 
   function deliverSession(res, session, client) {
@@ -152,7 +157,7 @@ export function accountAuth(db, env) {
       res.json(deliverSession(res, session, input.client));
     });
     router.get("/auth/me", required, async (req, res) => {
-      const user = await db("users").where({ id: req.session.user_id }).first("id", "email", "created");
+      const user = await db("users").where({ id: req.session.user_id }).first("id", "email", "created", "role");
       if (!user) throw noSession();
       res.json({ ...user, timezone: zone });
     });

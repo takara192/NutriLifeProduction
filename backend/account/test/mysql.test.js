@@ -9,6 +9,7 @@ import { test, before, after } from "node:test";
 import bcrypt from "bcryptjs";
 import knex from "knex";
 import { resetTestTables } from "../../test/helpers/mysql.js";
+import * as adminMigration from "../../db/migrations/009_admin.ts";
 import * as migration from "../../db/migrations/006_account_mysql.ts";
 import { importLegacy } from "../../db/import-legacy.mjs";
 import { createAccountApp } from "../src/app.js";
@@ -18,6 +19,7 @@ import { runScheduler } from "../src/scheduler.js";
 let db, server, origin;
 before(async () => {
   db = knex(await resetTestTables(migration));
+  await adminMigration.up(db);
   // Bind before creating the app so the Google loopback callback points to this server.
   server = createServer();
   server.listen(0, "127.0.0.1");

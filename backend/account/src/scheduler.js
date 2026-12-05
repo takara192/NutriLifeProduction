@@ -94,6 +94,7 @@ export async function runScheduler(db, send, now = Date.now()) {
   let count = 0;
   for (const userId of users) {
     count += await ownerWrite(db, userId, async (trx) => {
+      if (!await trx("users").where({ id: userId, is_active: 1 }).first("id")) return 0;
       let created = 0;
       for (const item of due(await occurrences(trx, userId, today(start), today(end)))) {
         const id = uid();
@@ -114,6 +115,7 @@ export async function runScheduler(db, send, now = Date.now()) {
   for (const item of pending) {
     const deadline = stamp(Date.now() + 45000);
     const claim = await ownerWrite(db, item.user_id, async (trx) => {
+      if (!await trx("users").where({ id: item.user_id, is_active: 1 }).first("id")) return null;
       const row = await trx("notifications").where({ id: item.id }).forUpdate().first();
       if (!row || row.sent_at || row.claim_until > stamp()) return null;
       const rule = await trx("reminderrules").where({ id: item.reminder_rule_id, user_id: item.user_id }).first();

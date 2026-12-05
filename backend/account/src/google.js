@@ -22,7 +22,7 @@ function settings(env) {
   let callback, web;
   try {
     callback = new URL(env.GOOGLE_REDIRECT_URI?.trim() || "http://localhost:8000/api/auth/google/callback");
-    web = new URL(env.GOOGLE_WEB_RETURN_URL?.trim() || "http://localhost:8000/");
+    web = new URL(env.GOOGLE_WEB_RETURN_URL?.trim() || "http://localhost:5173/account");
     for (const url of [callback, web]) {
       const loopback = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
       if (url.username || url.password || url.hash || url.protocol !== "https:" && !loopback) throw new Error();

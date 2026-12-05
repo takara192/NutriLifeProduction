@@ -26,6 +26,7 @@ export async function productRequest<T>(path: string, options: RequestInit = {})
 export interface Account {
   id: string;
   email: string;
+  role?: "member" | "admin";
   timezone?: string;
 }
 

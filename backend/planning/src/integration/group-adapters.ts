@@ -9,7 +9,7 @@ import type { FoodSnapshot } from "../modules/recipes/food-reader.ts";
 import type { MealType } from "../modules/weekly-plans/planning-readers.ts";
 import { nutritionFoodId, nutritionFoodUuid, planMealDraftWriter } from "./plan-meals.ts";
 
-type FoodRow = { id: number | string; owner_id: string | null; name: string; calories: string; protein: string; carbs: string; fat: string };
+type FoodRow = { id: number | string; owner_id: string | null; revision: number; name: string; calories: string; protein: string; carbs: string; fat: string };
 type Serving = { name: string; grams: string };
 type MealRow = { id: string; item_id: string; meal_type: string; calories: string; version: number; plan_item_id: string | null; plan_revision: number | null };
 type AuthContext = { id: string; credentials: NonNullable<ReturnType<typeof accountCredentials>>; profile?: Promise<Profile> };
@@ -21,12 +21,12 @@ function foodSnapshot(food: FoodRow, servings: Serving[]): FoodSnapshot<string> 
   const byName = new Map(servings.map((serving) => [serving.name, { unit: serving.name, factorToBase: decimal(serving.grams) }]));
   return { id: nutritionFoodUuid(food.id), name: food.name, visibility: food.owner_id ? "PRIVATE" : "PUBLIC", active: true, baseAmount: "100.000000", baseUnit: "g",
     nutrients: { energyKcal: decimal(food.calories), proteinG: decimal(food.protein), carbG: decimal(food.carbs), fatG: decimal(food.fat) },
-    servings: [...byName.values()], tags: [], tagDataComplete: false, dataRevision: 1 };
+    servings: [...byName.values()], tags: [], tagDataComplete: false, dataRevision: food.revision };
 }
 
 export function createAdapters(database: Knex, account?: AccountAccess): MemberCAdapters {
   const authenticated = new AsyncLocalStorage<AuthContext>();
-  const visible = (connection: Knex, owner: string) => connection<FoodRow>("foods").where((query) => query.whereNull("owner_id").orWhere("owner_id", owner));
+  const visible = (connection: Knex, owner: string) => connection<FoodRow>("foods").where("is_active", 1).where((query) => query.whereNull("owner_id").orWhere("owner_id", owner));
   async function getFood(owner: string, foodId: string, trx?: Knex.Transaction) {
     const id = nutritionFoodId(foodId);
     if (!id) return null;

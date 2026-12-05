@@ -60,3 +60,9 @@ Cấu hình Gemini cho phân tích ảnh B, Ollama cho gợi ý thực đơn C v
 - Health Connect trên Pixel 3 được kiểm ở trạng thái thiếu provider. Cần thiết bị có provider và app nguồn để nghiệm thu cấp/thu hồi quyền, nhập buổi và đồng bộ cập nhật/xóa thật.
 - Firebase HTTP v1, đăng ký thiết bị và kiểm quyền thông báo được kiểm bằng máy chủ thử. Bundle Core release với cấu hình giả lập giữ đủ bốn tài nguyên Firebase sau khi thu gọn. Cần dự án Firebase của nhóm để kiểm tra thông báo tới điện thoại qua dịch vụ thật.
 - Caddy đã chạy HTTPS loopback với CA riêng, TLS 1.3, bốn API và MySQL có TLS. AAB kiểm thử dùng URL loopback. Phát hành công khai cần tên miền trỏ tới máy chủ, chứng chỉ công khai và khóa ký Android của nhóm.
+
+### Google local sau khi hợp nhất backend
+
+Nếu Google Cloud vẫn đăng ký `http://localhost:8000/api/auth/google/callback`, giữ `GOOGLE_REDIRECT_URI` đó và đặt `GOOGLE_WEB_RETURN_URL=http://localhost:5173/account`. Khi chạy `pnpm dev:product`, tiến trình Express tự mở listener chỉ trên loopback tại cổng callback cũ, phục vụ duy nhất hai tuyến GET Google `callback` và `authorize` bằng account app dùng chung. Không cần chạy lại backend Python. Các API A–D tiếp tục ở cổng 3000; web ở 5173. Listener phụ không bật trong production hoặc khi callback đã cùng cổng API/web. Production dùng callback HTTPS qua reverse proxy và URI đã đăng ký tương ứng trong Google Cloud.
+
+Nếu vừa gặp lỗi kết nối trong callback, mở lại trang đăng nhập và bắt đầu một lượt Google mới, thay vì sử dụng lại URL chứa mã xác minh cũ.

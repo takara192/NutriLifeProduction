@@ -5,6 +5,7 @@ import { readApiConfig, readDatabaseConfig } from "./config.ts";
 import { createAccountAccess } from "./account/src/access.js";
 import { createAccountApp } from "./account/src/app.js";
 import { accountAuth } from "./account/src/auth.js";
+import { startGoogleLoopback } from "./account/src/google-loopback.js";
 import { startScheduler } from "./account/src/scheduler.js";
 import { accountCredentials, accountWriteAllowed } from "./integration/account-session.ts";
 import nutrition from "./nutrition/src/app.js";
@@ -19,8 +20,10 @@ const database = knex(readDatabaseConfig(process.env));
 let workoutStore;
 let stopScheduler;
 let server;
+let googleLoopback;
 
 async function shutdown() {
+  if (googleLoopback) await new Promise(resolve => googleLoopback.close(resolve));
   await stopScheduler?.();
   const store = await workoutStore?.catch(() => undefined);
   await Promise.all([store?.close(), nutritionPool?.end(), database.destroy()]);
@@ -99,7 +102,7 @@ try {
       req.url = req.url.slice("/native-workout".length);
       return serveWorkout(req, res, next);
     }
-    if (req.path === "/health" || /^\/api\/(auth|profile|goals|reminders|notifications|setup|setup-drafts|assistant)(?=\/|$)/.test(req.path)) {
+    if (req.path === "/health" || /^\/api\/(admin|auth|profile|goals|reminders|notifications|setup|setup-drafts|assistant)(?=\/|$)/.test(req.path)) {
       return accountApp(req, res, next);
     }
     if (/^\/api\/(foods|diary|meal-analyses|health)(?=\/|$)/.test(req.path)) {
@@ -111,6 +114,8 @@ try {
 
   stopScheduler = startScheduler(database, process.env);
   const { host, port } = readApiConfig(process.env);
+  googleLoopback = await startGoogleLoopback(accountApp, process.env, port);
+  if (googleLoopback) console.log(`Google local callback listening on port ${googleLoopback.address().port}`);
   server = app.listen(port, host, () => console.log(`NutriMate A–D API: http://${host}:${port}`));
   server.once("error", (error) => {
     console.error(error.message);

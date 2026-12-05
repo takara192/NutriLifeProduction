@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS foods (
   carbs DECIMAL(8,1) NOT NULL DEFAULT 0 COMMENT 'g per 100 g',
   fat DECIMAL(8,1) NOT NULL DEFAULT 0 COMMENT 'g per 100 g',
   owner_id VARCHAR(120) NULL COMMENT 'NULL means shared catalog item',
+  is_active TINYINT NOT NULL DEFAULT 1,
+  revision INT NOT NULL DEFAULT 1,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_foods_owner_category (owner_id, category),

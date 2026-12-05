@@ -41,6 +41,7 @@ export function GoogleAccount({ account }: { account: Account | null }) {
       const result = await productRequest<{ authorization_url: string }>(account ? "/api/auth/google/link/start" : "/api/auth/google/start", { method: "POST", body: JSON.stringify({ client: "web", device: "NutriMate Web" }) });
       const target = new URL(result.authorization_url);
       if (target.protocol !== "https:" || target.hostname !== "accounts.google.com") throw new Error("Địa chỉ xác minh Google chưa hợp lệ.");
+      if (!account && window.location.pathname.startsWith("/admin/")) sessionStorage.setItem("nutrimate:auth-return", "/admin");
       window.location.assign(target.href);
     } catch (e) { setError(e instanceof Error ? e.message : "Chưa mở được Google."); setBusy(false); }
   }

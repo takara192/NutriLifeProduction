@@ -6,7 +6,7 @@ let nextId = 100;
 
 async function getFoods({ query = '', category = 'Tất cả', userId }) {
   if (pool) {
-    const conditions = ['(owner_id IS NULL OR owner_id = ?)'];
+    const conditions = ['is_active = 1', '(owner_id IS NULL OR owner_id = ?)'];
     const params = [userId];
     if (query.trim()) {
       conditions.push('name LIKE ?');
@@ -52,7 +52,7 @@ async function getServings(foodId, userId) {
     const [rows] = await pool.execute(
       `SELECT s.name, s.grams FROM food_servings s
        JOIN foods f ON f.id = s.food_id
-       WHERE f.id = ? AND (f.owner_id IS NULL OR f.owner_id = ?) ORDER BY s.id`,
+       WHERE f.id = ? AND f.is_active = 1 AND (f.owner_id IS NULL OR f.owner_id = ?) ORDER BY s.id`,
       [foodId, userId],
     );
     return rows.length ? rows : null;

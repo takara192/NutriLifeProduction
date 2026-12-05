@@ -51,3 +51,7 @@ Giao diện dùng kit fitness/wellness được gửi làm tham chiếu: dashboa
 - C1–C3 và hợp đồng module: `docs/DECISIONS.md`, `docs/INTEGRATION_HANDOFF.md`.
 - Tích hợp chức năng và cách chạy từng dịch vụ: `docs/INTEGRATION_GUIDE.md`.
 - Vận động/Health Connect: `backend/workout/README.md`.
+
+## Quản trị hệ thống
+
+Web có khu vực `/admin`: tổng quan, tài khoản/phiên/quyền, danh mục thực phẩm và khẩu phần, kiểm duyệt công thức, danh mục bài tập và nhật ký quản trị. Xem [hướng dẫn quản trị](docs/ADMIN.md) để nâng cấp database, cấp quyền bằng `pnpm admin:grant user@example.com` và chạy kiểm thử.
