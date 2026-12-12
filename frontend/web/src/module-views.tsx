@@ -10,6 +10,7 @@ import workoutStyles from "../../workout/src/styles.css?inline";
 import { TrainingHome, TrainingSession } from "./training";
 import { WorkoutPlanning } from "./workout-planning";
 import { WorkoutExecution, WorkoutJournal, WorkoutProgress } from "./workout-execution";
+import { StravaPanel } from "./strava-panel";
 
 const dateParam = (search: URLSearchParams) => {
   const date = search.get("date");
@@ -43,15 +44,17 @@ export function Workout() {
   const run = query.get("view") === "run";
   const progress = query.get("view") === "progress";
   const journal = query.get("view") === "journal";
+  const strava = query.get("view") === "strava";
   return <>
     <nav className="nm-subnav workout-navigation" aria-label="Vận động">
-      <Link to="/workout" aria-current={!history && !library && !guided && !session && !run && !progress && !journal ? "page" : undefined}>Lịch tập</Link>
+      <Link to="/workout" aria-current={!history && !library && !guided && !session && !run && !progress && !journal && !strava ? "page" : undefined}>Lịch tập</Link>
       <Link to="/workout?view=run" aria-current={run ? "page" : undefined}>Buổi tập</Link>
       <Link to="/workout?view=journal" aria-current={journal ? "page" : undefined}>Nhật ký</Link>
       <Link to="/workout?view=progress" aria-current={progress ? "page" : undefined}>Tiến bộ</Link>
       <Link to="/workout/library">Thư viện bài tập</Link>
+      <Link to="/workout?view=strava" aria-current={strava ? "page" : undefined}>Strava</Link>
     </nav>
-    {run ? <WorkoutExecution key={search} /> : journal ? <WorkoutJournal /> : progress ? <WorkoutProgress /> :
+    {strava ? <StravaPanel /> : run ? <WorkoutExecution key={search} /> : journal ? <WorkoutJournal entry={query.get("entry")} /> : progress ? <WorkoutProgress /> :
      session ? <TrainingSession key={session} id={session} /> : history ?
       <div className="nm-workout" key={search}>
         <style>{`@scope (.nm-workout) { ${workoutStyles.replace(":root", ":scope")} }`}</style>

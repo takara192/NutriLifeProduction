@@ -201,7 +201,7 @@ function WeekCalendar({ week, onNavigate, reload, refreshing, loadFailed }: {
         setLocal([]); setPreview(null); setError(null);
       }}>Xóa các món đang soạn</button>}
       {notice && <span role="status">{notice}</span>}
-      {generating && <span role="status">AI đang chọn món trên máy cục bộ, có thể mất một đến hai phút…</span>}
+      {generating && <span role="status">Đang tạo gợi ý thực đơn…</span>}
       {refreshing && <span role="status">Đang tải lại…</span>}
     </div>
     {!plan && !local.length && <p>Thêm món vào từng bữa hoặc tạo gợi ý cho cả tuần.</p>}

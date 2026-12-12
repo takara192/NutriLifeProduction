@@ -17,6 +17,8 @@ const workoutAuditLabels: Record<string, string> = {
 
 type Row = Record<string, any>;
 type Result = { items: Row[]; total: number; page: number; page_size: number };
+type FoodSafety = { tags: string[]; complete: boolean };
+type FoodSafetyEditor = { id: number; name: string; tags: string; complete: boolean; reason: string };
 const tabs = adminSections.map(({ path, label }) => [path, label]);
 const when = (value: string) => value ? new Date(value).toLocaleString("vi-VN") : "—";
 const active = (row: Row) => !!row.is_active;
@@ -43,6 +45,7 @@ function AdminList({ kind }: { kind: string }) {
   const [data, setData] = useState<Result | null>(null), [q, setQ] = useState(""), [search, setSearch] = useState(""), [status, setStatus] = useState("all"), [role, setRole] = useState("all"), [page, setPage] = useState(1);
   const [error, setError] = useState(""), [message, setMessage] = useState(""), [loading, setLoading] = useState(false), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
   const [edit, setEdit] = useState<Row | null>(null), [detail, setDetail] = useState<Row | null>(null), [recipeDetail, setRecipeDetail] = useState<Row | null>(null), [why, setWhy] = useState("");
+  const [foodSafety, setFoodSafety] = useState<FoodSafetyEditor | null>(null);
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setError("");
     productRequest<Result>(`/api/admin/${kind}?${new URLSearchParams({ q: search, status, role, page: String(page) })}`, { signal: controller.signal })
@@ -58,6 +61,32 @@ function AdminList({ kind }: { kind: string }) {
   async function inspect(row: Row) {
     setBusy(true); setError(""); setWhy("");
     try { setDetail(await api<Row>(`users/${row.id}`)); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function openFoodSafety(row: Row) {
+    setBusy(true);
+    setError("");
+    try {
+      const current = await api<FoodSafety>(`foods/${row.id}/safety`);
+      setFoodSafety({ id: row.id, name: row.name, tags: current.tags.join("\n"), complete: current.complete, reason: "" });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveFoodSafety(event: React.FormEvent) {
+    event.preventDefault();
+    if (!foodSafety) return;
+    const { id, tags, complete, reason } = foodSafety;
+    const labels = [...new Set(tags.split("\n").map(tag => tag.trim()).filter(Boolean))];
+    if (labels.length > 100 || labels.some(tag => tag.length > 120)) {
+      setError("Nhập tối đa 100 nhãn, mỗi nhãn tối đa 120 ký tự.");
+      return;
+    }
+    await run(async () => {
+      await api(`foods/${id}/safety`, "PUT", { tags: labels, complete, reason });
+      setFoodSafety(null);
+    }, "Đã cập nhật thông tin thành phần.");
   }
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!edit) return;
@@ -90,11 +119,24 @@ function AdminList({ kind }: { kind: string }) {
     {kind === "users" && <button type="button" className="nm-button nm-button-primary" onClick={() => open({ name: "", email: "", password: "", confirmation: "", role: "member", is_active: true })}>Thêm tài khoản</button>}
     {kind === "exercises" && <button type="button" className="nm-button nm-button-primary" onClick={() => open({ name: "", code: "", instructions: "", measurement_mode: "REPS", display_order: 100, is_active: true })}>Thêm bài tập</button>}
     <button className="nm-button" type="submit" disabled={loading}>Tìm kiếm</button><button className="nm-button" type="button" disabled={loading} onClick={reload}>Làm mới</button>{kind === "foods" && <button type="button" className="nm-button nm-button-primary" onClick={() => open({ name: "", category: "", calories: 0, protein: 0, carbs: 0, fat: 0, is_active: true, servings: [{ name: "1 phần", grams: 100 }] })}>Thêm thực phẩm</button>}</form>
-    {message && <p role="status" className="nm-admin-success">{message}</p>}{error && !edit && <p role="alert" className="nm-admin-error">{error}</p>}{loading && <p role="status">Đang tải…</p>}
+    {message && <p role="status" className="nm-admin-success">{message}</p>}{error && !edit && !foodSafety && <p role="alert" className="nm-admin-error">{error}</p>}{loading && <p role="status">Đang tải…</p>}
     {data && !loading && <section className="nm-card"><div className="nm-admin-table-wrap"><table className="nm-admin-table"><thead><tr>{(kind === "users" ? ["Tài khoản", "Vai trò", "Trạng thái", "Ngày tạo", "Thao tác"] : kind === "foods" ? ["Thực phẩm", "Nhóm", "Kcal / 100 g", "Trạng thái", "Thao tác"] : kind === "recipes" ? ["Công thức", "Phạm vi", "Trạng thái", "Cập nhật", "Thao tác"] : kind === "exercises" ? ["Bài tập", "Mã", "Cách đo", "Trạng thái", "Thao tác"] : ["Thời gian", "Người thực hiện", "Thao tác", "Đối tượng", "Chi tiết"]).map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>
-    {data.items.map(row => <tr key={row.id}>{kind === "users" ? <><td><strong>{row.email}</strong><small>{row.name || "Chưa có tên"}</small></td><td>{row.role === "admin" ? "Quản trị viên" : "Thành viên"}</td><td><Status value={active(row)} />{!!row.email_verification_required && <small>Chờ xác thực Gmail</small>}</td><td>{when(row.created)}</td><td><button className="nm-text-button" disabled={busy} onClick={() => void inspect(row)}>Xem phiên</button><button className="nm-text-button" onClick={() => open(row)}>Chỉnh sửa</button>{active(row) ? <button className="nm-text-button" onClick={() => open({ ...row, _action: "delete" })}>Xóa</button> : <button className="nm-text-button" onClick={() => open({ ...row, is_active: true })}>Khôi phục</button>}</td></> : kind === "foods" ? <><td><strong>{row.name}</strong><small>{row.servings.length} khẩu phần</small></td><td>{row.category}</td><td>{row.calories}</td><td><Status value={active(row)} /></td><td><button className="nm-text-button" onClick={() => open(row)}>Chỉnh sửa</button>{active(row) ? <button className="nm-text-button" onClick={() => open({ ...row, _action: "delete" })}>Xóa</button> : <button className="nm-text-button" onClick={() => open({ ...row, is_active: true })}>Khôi phục</button>}</td></> : kind === "recipes" ? <><td><strong>{row.title || "Chưa đặt tên"}</strong><small>{row.id}</small></td><td>{row.ownerId ? "Cá nhân" : "Hệ thống"}</td><td>{stateLabel(row)}</td><td>{when(row.updatedAt)}</td><td><button className="nm-text-button" disabled={busy} onClick={() => { setBusy(true); setError(""); api<Row>(`recipes/${row.id}`).then(setRecipeDetail).catch(e => setError(e.message)).finally(() => setBusy(false)); }}>Xem nội dung</button><button className="nm-text-button" disabled={!!row.archivedAt} onClick={() => open(row)}>Lưu trữ</button></td></> : kind === "exercises" ? <><td>{row.name}</td><td>{row.code}</td><td>{row.measurement_mode}</td><td><Status value={active(row)} /></td><td><button className="nm-text-button" onClick={() => open({ ...row, previous: JSON.stringify([row.name, row.instructions, active(row), row.display_order]) })}>Chỉnh sửa</button>{active(row) ? <button className="nm-text-button" onClick={() => open({ ...row, previous: JSON.stringify([row.name, row.instructions, active(row), row.display_order]), _action: "delete" })}>Xóa</button> : <button className="nm-text-button" onClick={() => open({ ...row, previous: JSON.stringify([row.name, row.instructions, active(row), row.display_order]), is_active: true })}>Khôi phục</button>}</td></> : <><td>{when(row.created)}</td><td>{row.email || row.actor_id}</td><td>{workoutAuditLabels[row.action] ?? row.action}</td><td className="nm-admin-id">{row.target_id}</td><td><details><summary>Xem chi tiết</summary><pre>{JSON.stringify(row.details, null, 2)}</pre></details></td></>}</tr>)}
+    {data.items.map(row => <tr key={row.id}>{kind === "users" ? <><td><strong>{row.email}</strong><small>{row.name || "Chưa có tên"}</small></td><td>{row.role === "admin" ? "Quản trị viên" : "Thành viên"}</td><td><Status value={active(row)} />{!!row.email_verification_required && <small>Chờ xác thực Gmail</small>}</td><td>{when(row.created)}</td><td><button className="nm-text-button" disabled={busy} onClick={() => void inspect(row)}>Xem phiên</button><button className="nm-text-button" onClick={() => open(row)}>Chỉnh sửa</button>{active(row) ? <button className="nm-text-button" onClick={() => open({ ...row, _action: "delete" })}>Xóa</button> : <button className="nm-text-button" onClick={() => open({ ...row, is_active: true })}>Khôi phục</button>}</td></> : kind === "foods" ? <><td><strong>{row.name}</strong><small>{row.servings.length} khẩu phần</small></td><td>{row.category}</td><td>{row.calories}</td><td><Status value={active(row)} /></td><td><button className="nm-text-button" onClick={() => open(row)}>Chỉnh sửa</button><button className="nm-text-button" disabled={busy} onClick={() => void openFoodSafety(row)}>Thành phần</button>{active(row) ? <button className="nm-text-button" onClick={() => open({ ...row, _action: "delete" })}>Xóa</button> : <button className="nm-text-button" onClick={() => open({ ...row, is_active: true })}>Khôi phục</button>}</td></> : kind === "recipes" ? <><td><strong>{row.title || "Chưa đặt tên"}</strong><small>{row.id}</small></td><td>{row.ownerId ? "Cá nhân" : "Hệ thống"}</td><td>{stateLabel(row)}</td><td>{when(row.updatedAt)}</td><td><button className="nm-text-button" disabled={busy} onClick={() => { setBusy(true); setError(""); api<Row>(`recipes/${row.id}`).then(setRecipeDetail).catch(e => setError(e.message)).finally(() => setBusy(false)); }}>Xem nội dung</button><button className="nm-text-button" disabled={!!row.archivedAt} onClick={() => open(row)}>Lưu trữ</button></td></> : kind === "exercises" ? <><td>{row.name}</td><td>{row.code}</td><td>{row.measurement_mode}</td><td><Status value={active(row)} /></td><td><button className="nm-text-button" onClick={() => open({ ...row, previous: JSON.stringify([row.name, row.instructions, active(row), row.display_order]) })}>Chỉnh sửa</button>{active(row) ? <button className="nm-text-button" onClick={() => open({ ...row, previous: JSON.stringify([row.name, row.instructions, active(row), row.display_order]), _action: "delete" })}>Xóa</button> : <button className="nm-text-button" onClick={() => open({ ...row, previous: JSON.stringify([row.name, row.instructions, active(row), row.display_order]), is_active: true })}>Khôi phục</button>}</td></> : <><td>{when(row.created)}</td><td>{row.email || row.actor_id}</td><td>{workoutAuditLabels[row.action] ?? row.action}</td><td className="nm-admin-id">{row.target_id}</td><td><details><summary>Xem chi tiết</summary><pre>{JSON.stringify(row.details, null, 2)}</pre></details></td></>}</tr>)}
     {!data.items.length && <tr><td colSpan={5}>Không có dữ liệu phù hợp.</td></tr>}</tbody></table></div><div className="nm-admin-pagination"><span>{data.total.toLocaleString("vi-VN")} bản ghi · Trang {page}/{Math.max(1, Math.ceil(data.total / 20))}</span><button className="nm-button" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Trước</button><button className="nm-button" disabled={page * 20 >= data.total} onClick={() => setPage(p => p + 1)}>Sau</button></div></section>}
     <p className="nm-admin-note">{kind === "foods" ? "Chỉ quản lý danh mục dùng chung. Giá trị dinh dưỡng tính trên 100 g; thay đổi không ghi đè snapshot trong công thức và nhật ký cũ." : kind === "recipes" ? "Quản trị viên có thể lưu trữ công thức không phù hợp; dữ liệu lịch sử và quyền sở hữu được giữ lại." : kind === "exercises" ? "Giữ nguyên mã và cách đo để bảo toàn hợp đồng camera, giáo án và lịch sử tập." : kind === "users" ? "Không xóa vĩnh viễn tài khoản. Khóa tài khoản thu hồi phiên, mở khóa yêu cầu đăng nhập lại." : "Nhật ký chỉ đọc, được ghi cùng giao dịch với thao tác quản trị."}</p>
+    {foodSafety && <NutriModal title={`Thành phần của ${foodSafety.name}`} busy={busy} close={() => setFoodSafety(null)}>
+      <form className="nm-form nm-admin-form" onSubmit={event => void saveFoodSafety(event)}>
+        {error && <p role="alert" className="nm-admin-error">{error}</p>}
+        <label>Nhãn thành phần, mỗi dòng một nhãn<textarea rows={5} value={foodSafety.tags}
+          onChange={event => setFoodSafety({ ...foodSafety, tags: event.target.value })} /></label>
+        <label className="nm-admin-checkbox"><input type="checkbox" checked={foodSafety.complete}
+          onChange={event => setFoodSafety({ ...foodSafety, complete: event.target.checked })} />Đã kiểm tra đầy đủ các nhãn liên quan đến ràng buộc dinh dưỡng</label>
+        <label>Lý do thay đổi<textarea required minLength={5} maxLength={500} value={foodSafety.reason}
+          onChange={event => setFoodSafety({ ...foodSafety, reason: event.target.value })} /></label>
+        <div className="nm-admin-actions"><button type="button" className="nm-button" disabled={busy}
+          onClick={() => setFoodSafety(null)}>Hủy</button><button className="nm-button nm-button-primary" disabled={busy}>Lưu thông tin thành phần</button></div>
+      </form>
+    </NutriModal>}
     {edit && <NutriModal title={edit._action === "delete" ? "Xóa mềm bản ghi" : kind === "users" ? edit.id ? `Chỉnh sửa ${edit.email}` : "Thêm tài khoản" : kind === "recipes" ? "Lưu trữ công thức" : kind === "foods" ? edit.id ? "Chỉnh sửa thực phẩm" : "Thêm thực phẩm" : edit.id ? "Chỉnh sửa bài tập" : "Thêm bài tập"} close={() => setEdit(null)} busy={busy}><form className="nm-form nm-admin-form" onSubmit={e => void save(e)}>
       {error && <p role="alert" className="nm-admin-error">{error}</p>}{edit._action === "delete" ? <p>Xóa mềm <strong>{edit.email || edit.name}</strong>. Lịch sử vẫn được giữ lại.</p> : kind === "users" ? <>
         <label>Tên hiển thị<input required={!edit.id} maxLength={100} value={edit.name || ""} onChange={e => field("name", e.target.value)} /></label>

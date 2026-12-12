@@ -7,15 +7,13 @@ import android.text.InputType
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import com.winnix.base.R
 import com.winnix.base.ui.components.NutriMateOverlay
 import com.winnix.base.ui.components.nutriAction
 import com.winnix.base.data.motion.*
 import com.winnix.base.data.workout.*
 import com.winnix.base.domain.motion.*
+import com.winnix.base.ui.product.WorkoutUi
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.Json
@@ -34,36 +32,21 @@ import javax.inject.Inject
     private lateinit var counter: TextView;private lateinit var status: TextView;private lateinit var start: TextView;private lateinit var pauseButton: TextView;private lateinit var finishButton: TextView;private lateinit var confirm: TextView;private lateinit var seconds: EditText
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState)
-        val spacing = (20 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(spacing, spacing, spacing, spacing)
-        }
-        setContentView(ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundColor(getColor(R.color.nutrimate_page))
-            addView(root)
-        })
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            view.setPadding(spacing, spacing + safe.top, spacing, spacing + safe.bottom)
-            insets
-        }
-        fun label(text: String) = TextView(this).apply {
-            this.text = text
-            textSize = 18f
-            setTextColor(0xFF192B22.toInt())
-            root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = spacing / 2 })
+        val root = WorkoutUi.scrollPage(this)
+        val summary = WorkoutUi.card(root, WorkoutUi.selected)
+        fun label(text: String) = WorkoutUi.text(this, text).also {
+            summary.addView(it, WorkoutUi.item(this))
         }
         code=intent.getStringExtra(MotionCaptureActivity.EXERCISE).orEmpty();id=intent.getStringExtra(MotionCaptureActivity.CAPTURE).orEmpty();owner=intent.getStringExtra(MotionCaptureActivity.OWNER).orEmpty()
         guidedSeconds = intent.getIntExtra(GUIDED_SECONDS, 0)
-        label(mapOf("walking" to "Đi bộ","running" to "Chạy bộ","cycling" to "Đạp xe")[code]?:"Đồng hồ hoạt động")
+        WorkoutUi.heading(summary, mapOf("walking" to "Đi bộ", "running" to "Chạy bộ", "cycling" to "Đạp xe")[code]
+            ?: "Đồng hồ hoạt động", 26f)
         label("Thời gian bạn chủ động ghi, loại phần tạm dừng. Đồng hồ không tự nhận biết bạn đang vận động; chưa đo GPS/quãng đường.")
         if (guidedSeconds > 0) label("Mục tiêu bước này · $guidedSeconds giây")
-        counter=label("0 giây");counter.textSize=32f;status=label("Đang kiểm tra tài khoản…")
+        counter=WorkoutUi.heading(summary, "0 giây", 36f);status=label("Đang kiểm tra tài khoản…")
         fun button(text: String, primary: Boolean = false, action: () -> Unit) = nutriAction(text, primary).apply {
             setOnClickListener { action() }
-            root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = spacing / 2 })
+            root.addView(this, WorkoutUi.item(this@ActivityTimerActivity))
         }
         start=button("Bắt đầu / Tiếp tục", primary = true){startTimer()};pauseButton=button("Tạm dừng"){pause()};finishButton=button("Kết thúc"){finishTimer()}
         seconds=EditText(this).apply {hint="Số giây bạn xác nhận";inputType=InputType.TYPE_CLASS_NUMBER;setTextColor(0xFF192B22.toInt());setHintTextColor(0xFF52695C.toInt());root.addView(this)}

@@ -1,0 +1,52 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.nutrimate.workout'
+version = '1.0.0'
+
+def legacyApp = rootProject.file('../../../android/app')
+def source = new File(legacyApp, 'src/main/java')
+def nativeSources = layout.buildDirectory.dir('generated/workout/source')
+def nativeAssets = layout.buildDirectory.dir('generated/workout/assets')
+
+def syncKotlin = tasks.register('syncWorkoutNativeKotlin', Sync) {
+  from(source) {
+    include 'com/winnix/base/ui/product/WorkoutRunCamera.kt'
+    include 'com/winnix/base/data/motion/PoseProcessor.kt'
+    include 'com/winnix/base/domain/motion/MotionModels.kt'
+    include 'com/winnix/base/domain/motion/ExerciseProfiles.kt'
+  }
+  into(nativeSources)
+}
+
+def syncAssets = tasks.register('syncWorkoutNativeAssets', Sync) {
+  from(new File(legacyApp, 'src/main/assets')) {
+    include 'pose_landmarker_lite.task'
+  }
+  from(rootProject.file('../../web/src/workout-pose.mjs'))
+  into(nativeAssets)
+}
+
+android {
+  namespace 'com.nutrimate.workout'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  sourceSets.main.java.srcDir(nativeSources)
+  sourceSets.main.assets.srcDir(nativeAssets)
+}
+
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn(syncKotlin, syncAssets) }
+
+dependencies {
+  implementation 'androidx.appcompat:appcompat:1.7.1'
+  implementation 'androidx.camera:camera-camera2:1.7.0'
+  implementation 'androidx.camera:camera-lifecycle:1.7.0'
+  implementation 'androidx.camera:camera-view:1.7.0'
+  implementation 'com.google.mediapipe:tasks-vision:1.2.3'
+  implementation 'androidx.health.connect:connect-client:1.1.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1'
+}

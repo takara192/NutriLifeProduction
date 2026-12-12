@@ -3,12 +3,17 @@ import { Platform } from 'react-native';
 
 export const isWeb = Platform.OS === 'web';
 const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
-const nativeDefault = Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
+const nativeDefault = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
 const base = configuredUrl || (isWeb ? '' : nativeDefault);
 const storageKey = 'nutrimate.access';
 
-export const readToken = () => isWeb ? Promise.resolve(null) : SecureStore.getItemAsync(storageKey);
-export const saveToken = (token) => isWeb ? Promise.resolve() : SecureStore.setItemAsync(storageKey, token);
+export async function readSession() {
+  if (isWeb) return {};
+  const stored = await SecureStore.getItemAsync(storageKey);
+  return stored?.startsWith('{') ? JSON.parse(stored) : { token: stored };
+}
+export const saveSession = (token, accountId) => isWeb ? Promise.resolve()
+  : SecureStore.setItemAsync(storageKey, JSON.stringify({ token, accountId }));
 export const removeToken = () => isWeb ? Promise.resolve() : SecureStore.deleteItemAsync(storageKey);
 
 export class ApiError extends Error {
@@ -23,11 +28,16 @@ export function authRequest(path, options) {
   return apiRequest(`/auth${path}`, options);
 }
 
-export async function apiRequest(path, { method = 'GET', body, token, timeout = 12000 } = {}) {
-  const headers = { Accept: 'application/json' };
+export function mediaUrl(path) {
+  return path?.startsWith('/') && !path.startsWith('//') ? `${base}${path}` : path;
+}
+
+export async function apiRequest(path, { method = 'GET', body, token, timeout = 12000, headers: extraHeaders } = {}) {
+  const headers = { Accept: 'application/json', ...extraHeaders };
   if (isWeb) headers['X-NutriMate-Client'] = 'web';
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body) headers['Content-Type'] = 'application/json';
+  const multipart = body instanceof FormData;
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
@@ -35,7 +45,7 @@ export async function apiRequest(path, { method = 'GET', body, token, timeout = 
       method,
       headers,
       credentials: isWeb ? 'include' : 'omit',
-      body: body ? JSON.stringify(body) : undefined,
+      body: multipart ? body : body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
     if (response.status === 204) return null;

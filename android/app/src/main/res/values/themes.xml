@@ -1,8 +1,24 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Base application theme. -->
-    <style name="Base.Theme.Base" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Base.Theme.Base" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/nutrimate_primary</item>
         <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/nutrimate_selected</item>
+        <item name="colorOnPrimaryContainer">@color/nutrimate_primary</item>
+        <item name="colorSecondaryContainer">@color/nutrimate_selected</item>
+        <item name="colorOnSecondaryContainer">@color/nutrimate_primary</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="colorOnSurface">@color/nutrimate_ink</item>
+        <item name="colorOnSurfaceVariant">@color/nutrimate_muted</item>
+        <item name="colorOutline">@color/nutrimate_muted</item>
+        <item name="colorOutlineVariant">@color/nutrimate_edge</item>
+        <item name="colorError">@color/nutrimate_error</item>
+        <item name="android:windowBackground">@color/nutrimate_page</item>
+        <item name="android:statusBarColor">@color/nutrimate_page</item>
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 
     <style name="Theme.Base" parent="Base.Theme.Base" />

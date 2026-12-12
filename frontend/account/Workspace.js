@@ -9,7 +9,7 @@ import { RemindersPanel } from './reminder-ui';
 import { styles as s } from './styles';
 
 export default function Workspace({ token, onExpired, onSecurity, spacious, hidden,
-  notificationTarget, onTargetHandled, notificationVersion }) {
+  notificationTarget, onTargetHandled, notificationVersion, onOpenReminder }) {
   const [profile, setProfile] = useState(null);
   const [section, setSection] = useState('profile');
   const [wizard, setWizard] = useState(null);
@@ -143,7 +143,7 @@ export default function Workspace({ token, onExpired, onSecurity, spacious, hidd
       <View style={[s.card, spacious && s.spacious, section !== 'inbox' && s.hidden]}>
         <InboxPanel request={request} visible={!hidden && section === 'inbox'}
           refreshVersion={refreshVersion + notificationVersion} target={notificationTarget}
-          onTargetHandled={onTargetHandled} onRead={refreshInbox} />
+          onTargetHandled={onTargetHandled} onRead={refreshInbox} onOpenReminder={onOpenReminder} />
       </View>
     </View>
   );

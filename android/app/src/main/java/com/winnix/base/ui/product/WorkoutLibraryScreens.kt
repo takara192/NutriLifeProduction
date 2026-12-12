@@ -7,7 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.MediaController
 import android.widget.VideoView
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.winnix.base.BuildConfig
 import com.winnix.base.ui.core.ProductActivity
 import org.json.JSONObject
@@ -80,7 +80,7 @@ private fun ProductActivity.openWorkoutMedia(title: String, media: JSONObject) {
     }
 
     val player = VideoView(this)
-    val dialog = AlertDialog.Builder(this).setTitle(title).setView(player)
+    val dialog = MaterialAlertDialogBuilder(this).setTitle(title).setView(player)
         .setNegativeButton("Đóng", null).create()
     val handler = Handler(Looper.getMainLooper())
     val start = if (local) 0 else media.optInt("start") * 1000

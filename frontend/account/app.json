@@ -1,14 +1,43 @@
 {
   "expo": {
     "name": "NutriMate",
-    "slug": "nutrimate-a1",
+    "slug": "nutrimate",
     "scheme": "nutrimate",
     "version": "1.0.0",
     "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.nutrimate.mobile",
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.nutrimate.mobile",
+      "supportsTablet": true
+    },
     "plugins": [
       "expo-secure-store",
       "expo-notifications",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-video",
+      [
+        "expo-build-properties",
+        {
+          "android": { "minSdkVersion": 26 }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép NutriMate chọn ảnh món ăn.",
+          "cameraPermission": "Cho phép NutriMate chụp ảnh món ăn.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "web": {
       "bundler": "metro"

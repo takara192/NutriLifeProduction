@@ -1,15 +1,17 @@
-# Ngữ cảnh chuyển giao — NutriMate / Thành viên C
+# Ngữ cảnh dự án NutriMate
 
 Nguồn: cuộc trao đổi ChatGPT về đồ án nhóm và báo cáo C v2 (31 trang). Bản này là ngữ cảnh phát triển; trạng thái mã nguồn và kiểm chứng nằm trong PROGRESS.md. Tài liệu nhóm gốc và báo cáo C v2 được đính kèm; bản Markdown `SPEC_C_V2.md` trích phần chữ và bảng của báo cáo Word v2, không thay cho sơ đồ trong PDF.
 
-## Mục tiêu và phân công
-NutriMate là hệ thống quản lý dinh dưỡng, thực đơn, mua sắm và tập luyện; web/app chung tài khoản, API, CSDL. Nhóm 4 người, mỗi người sở hữu 3 chức năng trọn luồng UI–FE–BE–DB–test.
-- A: tài khoản/đăng nhập/đăng xuất, đổi/đặt lại mật khẩu, hồ sơ và mục tiêu theo phân công mới. Báo cáo nhóm cũ có lịch nhắc; đang chờ họp xác nhận. C không phụ trách lịch nhắc.
-- B: tra cứu thực phẩm/nhập tay, AI nhận diện món, nhật ký ăn uống/nước. B sở hữu Foods/FoodServings và bữa thực tế.
-- C (người dùng): C1 công thức món ăn, C2 lập/điều chỉnh thực đơn tuần, C3 danh sách mua sắm. Xây mới hoàn toàn, không có mã nguồn đồ án cá nhân.
-- D: nhật ký vận động/Strava, AI squat và chống đẩy, báo cáo/trợ lý tiến độ.
+## Mục tiêu và phạm vi phụ trách
 
-## Phạm vi V1
+NutriMate là hệ thống quản lý dinh dưỡng, thực đơn, mua sắm và tập luyện, dùng chung tài khoản, API và CSDL cho web và Android. Từ 12/12/2026, người dùng phụ trách toàn bộ A–D và phần tích hợp hệ thống theo [ghi nhớ dự án](MEMORY.md). Các ký hiệu dưới đây chỉ các phân hệ theo phân công ban đầu.
+
+- A: tài khoản, xác thực, hồ sơ và mục tiêu.
+- B: tra cứu thực phẩm/nhập tay, AI nhận diện món, nhật ký ăn uống/nước. B sở hữu Foods/FoodServings và bữa thực tế.
+- C: C1 công thức món ăn, C2 lập/điều chỉnh thực đơn tuần, C3 danh sách mua sắm.
+- D: Vận động. Đối chiếu đặc tả trong `Van_dong/` để xác định nghiệp vụ hiện hành.
+
+## Phạm vi V1 của phân hệ C
 C1: xem/tìm/tạo/sửa/lưu nháp/công bố/lưu trữ công thức; chọn nguyên liệu B, định lượng, số phần; tính kcal/P/C/F, phiên bản công thức đã dùng bất biến.
 C1 khi sửa công thức đang công bố: **Lưu nháp** giữ bản công bố hiện tại trong bộ chọn C2. Công bố bản sửa mới đổi bản dùng cho lần chọn tiếp theo. Các mục thực đơn đã lưu tiếp tục đọc phiên bản đã tham chiếu.
 C2: lịch 7 ngày, lập tay và gợi ý kết hợp AI cục bộ và thuật toán (quyết định 2026-12-01), đổi/thêm/bỏ món, chỉnh khẩu phần, tổng ngày, lọc thành phần cần tránh, gợi ý cho phần còn lại khi có bữa thực tế. Preview không ghi kế hoạch; xác nhận mới ghi. Mục đã ghi giữ lịch sử; B sửa dữ liệu thực tế.

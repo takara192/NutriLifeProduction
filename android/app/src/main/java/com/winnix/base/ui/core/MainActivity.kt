@@ -38,10 +38,10 @@ class MainActivity : AppCompatActivity() {
     /**
      * Draws behind both system bars and the display cutout on every API level, not only on 35+ where
      * it is enforced. Screens pad themselves through BaseFragment.insetStrategy.
-     * `auto` picks dark or light bar icons from the current night mode.
+     * The product uses the light theme on every device.
      */
     private fun enableTransparentEdgeToEdge() {
-        val transparent = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        val transparent = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = transparent, navigationBarStyle = transparent)
     }
 }

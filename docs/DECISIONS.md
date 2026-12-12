@@ -2,6 +2,10 @@
 
 ## Đã xác nhận
 
+- 2026-12-12. Người dùng duyệt refactor giao diện Android cho các luồng người dùng A–D hiện có và chọn chỉ dùng giao diện sáng. Điều hướng theo năm mục của web mobile, với Tài khoản và Thông báo ở thanh trên. Khu vực quản trị tiếp tục trên web.
+
+- 2026-12-12. Người dùng phụ trách toàn bộ đồ án NutriMate (A–D), gồm các phân hệ và phần tích hợp Android, web, backend, CSDL, kiểm thử và báo cáo. Áp dụng phạm vi này thay cho ghi chú phân công riêng C hoặc D ở các mốc trước. Xem [ghi nhớ dự án](MEMORY.md).
+
 - 2026-12-05. Tên chính thức của phạm vi D là **Vận động**, dùng thống nhất trong sản phẩm, API, mã nguồn, CSDL và báo cáo. Phiên bản chương trình mẫu và phiên bản bộ phân tích tiếp tục được ghi theo nghiệp vụ của từng đối tượng.
 
 - 2026-12-05. Người dùng chốt đăng ký mới chỉ dùng `@gmail.com`, phải nhập mã xác thực gửi qua Gmail trước khi đăng nhập. Trường hợp Google OAuth đã xác nhận email thì không yêu cầu thêm mã NutriMate. Người dùng có Gmail gửi thư và Mật khẩu ứng dụng, sẽ điền thông tin SMTP trực tiếp trong cấu hình local, không gửi secret qua chat.
@@ -22,7 +26,7 @@
 
 - React + Node.js/Express + MySQL; app chung Android Kotlin theo báo cáo nhóm.
 - 2026-11-30. Người dùng yêu cầu chuyển toàn bộ hệ thống đang triển khai sang MySQL. Quyết định này thay chuẩn SQL Server trước đây. Backend dùng Knex `client: 'mysql2'` và driver `mysql2`; các hợp đồng REST/reader về UUID và decimal vẫn giữ dạng chuỗi.
-- Người dùng là thành viên C; sở hữu C1–C3 end-to-end.
+- Phân công ban đầu của thành viên C gồm C1–C3 từ giao diện đến CSDL và kiểm thử.
 - Greenfield: không có mã nguồn cá nhân ban đầu.
 - ~~V1 rule-based; V2 có thể thêm AI, không là yêu cầu nghiệm thu V1.~~ Thay bằng quyết định 2026-12-01 về gợi ý kết hợp AI và thuật toán.
 - 2026-11-30. Đây là repository chung của nhóm. Frontend web và backend dùng TypeScript.

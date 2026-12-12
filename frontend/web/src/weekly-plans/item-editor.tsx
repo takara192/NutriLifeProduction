@@ -27,7 +27,7 @@ export function WarningList({ warnings }: { warnings: Warning[] }) {
 
 export function AiNote({ ai }: { ai?: AiStatus }) {
   if (ai?.status !== "USED") return null;
-  return <p className="muted ai-note">AI cục bộ ({ai.model}) chọn trong các món đã qua kiểm tra ràng buộc. Số liệu dinh dưỡng do hệ thống tính.
+  return <p className="muted ai-note">{ai.model || "AI"} chọn trong các món đã qua kiểm tra ràng buộc. Số liệu dinh dưỡng do hệ thống tính.
     Đây là hỗ trợ lập kế hoạch, không phải tư vấn y khoa.</p>;
 }
 
@@ -98,7 +98,7 @@ export function ItemEditor({ slot, current, onClose, save, lookup, onConflict, b
       <button type="button" className="button secondary" disabled={busy || loadingSuggestions} onClick={() => void suggest()}>
         {loadingSuggestions ? "AI đang xếp hạng…" : "Gợi ý theo mục tiêu"}
       </button>
-      {loadingSuggestions && <p role="status" className="muted">Mô hình chạy trên máy cục bộ, có thể mất vài chục giây.</p>}
+      {loadingSuggestions && <p role="status" className="muted">Đang tạo gợi ý…</p>}
       {lookupError && <PlanError error={lookupError} reload={onConflict} />}
       {suggestions && <>
         <p>Mục tiêu {displayNumber(suggestions.day.targetKcal)} kcal · Đã ghi {displayNumber(suggestions.day.actualKcal)} kcal ·

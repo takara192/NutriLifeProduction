@@ -8,7 +8,7 @@ import { Icon } from "./today";
 import { GoogleAccount } from "./account-a/google-account";
 import { sessionWhen } from "./account-a/models";
 
-type Profile = { name: string | null; birth_date: string | null; height_cm: number | null; weight_kg: number | null; activity_level: string | null; dietary_preferences: string[]; allergies: string[] };
+type Profile = { name: string | null; birth_date: string | null; height_cm: number | null; weight_kg: number | null; activity_level: string | null; dietary_preferences: string[]; allergies: string[]; health_conditions?: string[]; health_avoid_tags?: string[] };
 const emptyProfile: Profile = { name: null, birth_date: null, height_cm: null, weight_kg: null, activity_level: null, dietary_preferences: [], allergies: [] };
 type LoginMode = "login" | "register" | "request" | "reset" | "verify";
 type DeviceSession = { id: string; device: string; current: boolean; last_seen?: string | number };
@@ -107,7 +107,9 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
           event.preventDefault(); void action(async () => {
             const clean = (lines: string[]) => lines.map((value) => value.trim()).filter(Boolean);
             const result = await productRequest<Profile>("/api/profile", { method: "PUT", body: JSON.stringify({ ...profile,
-              dietary_preferences: clean(profile.dietary_preferences), allergies: clean(profile.allergies) }) });
+              dietary_preferences: clean(profile.dietary_preferences), allergies: clean(profile.allergies),
+              health_conditions: profile.health_conditions && clean(profile.health_conditions),
+              health_avoid_tags: profile.health_avoid_tags && clean(profile.health_avoid_tags) }) });
             setProfile(result); setMessage("Đã lưu hồ sơ. Bạn có thể tiếp tục đặt mục tiêu và lịch tập.");
           });
         }}>
@@ -118,6 +120,8 @@ export function AccountPage({ account, onAccount, onSignedIn, returnTo, resetCod
           <label>Mức vận động<ChoiceField aria-label="Mức vận động" value={profile.activity_level ?? ""} onChange={(event) => setProfile({ ...profile, activity_level: event.target.value || null })}><option value="">Chưa chọn</option><option value="sedentary">Ít vận động</option><option value="light">Nhẹ</option><option value="moderate">Vừa</option><option value="high">Cao</option><option value="very_high">Rất cao</option></ChoiceField></label>
           <label>Sở thích ăn uống (mỗi mục một dòng)<textarea rows={2} value={profile.dietary_preferences.join("\n")} onChange={(event) => setProfile({ ...profile, dietary_preferences: event.target.value.split("\n") })} /></label>
           <label>Thành phần dị ứng (mỗi mục một dòng)<textarea rows={2} value={profile.allergies.join("\n")} onChange={(event) => setProfile({ ...profile, allergies: event.target.value.split("\n") })} /></label>
+          {profile.health_conditions && <label>Tình trạng sức khỏe đã xác định (mỗi mục một dòng)<textarea rows={2} value={profile.health_conditions.join("\n")} onChange={(event) => setProfile({ ...profile, health_conditions: event.target.value.split("\n") })} /></label>}
+          {profile.health_avoid_tags && <label>Thành phần cần tránh theo chỉ định (mỗi mục một dòng)<textarea rows={2} value={profile.health_avoid_tags.join("\n")} onChange={(event) => setProfile({ ...profile, health_avoid_tags: event.target.value.split("\n") })} /></label>}
           <button className="nm-button nm-button-primary" disabled={busy || !profileReady}>Lưu hồ sơ</button>
           <Link className="nm-button nm-button-secondary" to="/goals">Tiếp tục: mục tiêu và lịch tập</Link>
         </form>

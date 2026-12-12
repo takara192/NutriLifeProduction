@@ -1,0 +1,17 @@
+fastapi>=0.121,<1
+uvicorn[standard]>=0.34,<1
+sqlalchemy[asyncio]>=2.0.40,<2.1
+aioodbc>=0.5,<1
+alembic>=1.15,<2
+httpx>=0.28,<1
+pydantic-settings>=2.8,<3
+python-multipart>=0.0.22,<1
+argon2-cffi>=23.1,<26
+bcrypt>=4.3,<6
+PyJWT[crypto]>=2.10,<3
+google-auth[requests]>=2.40,<3
+cryptography>=45
+python-dotenv>=1.0,<2
+PyMySQL>=1.1,<2
+croniter>=3,<8
+tzdata>=2025.1

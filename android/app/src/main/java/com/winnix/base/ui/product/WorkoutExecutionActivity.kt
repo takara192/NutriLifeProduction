@@ -19,7 +19,8 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.winnix.base.ui.components.nutriDate
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -294,7 +295,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         }
     }
     private fun confirm(title: String, action: () -> Unit) {
-        AlertDialog.Builder(this).setMessage(title).setNegativeButton("Quay lại", null)
+        MaterialAlertDialogBuilder(this).setMessage(title).setNegativeButton("Quay lại", null)
             .setPositiveButton("Đồng ý") { _, _ -> action() }.show()
     }
     private fun entry() {
@@ -343,7 +344,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         val selected = text("")
         button("Thêm bài") {
             if (chosen.size >= 10) { showError("Mỗi buổi tối đa 10 bài."); return@button }
-            AlertDialog.Builder(this).setTitle("Chọn biến thể").setItems(choices.map { (exercise, variant) ->
+            MaterialAlertDialogBuilder(this).setTitle("Chọn biến thể").setItems(choices.map { (exercise, variant) ->
                 exercise.optString("name") + " · " + variant.optString("name")
             }.toTypedArray()) { _, index ->
                 val (exercise, variant) = choices[index]
@@ -355,7 +356,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
                 }
                 val sets = box("Số hiệp", 1)
                 val count = box("Mục tiêu mỗi hiệp", target)
-                AlertDialog.Builder(this).setTitle(variant.optString("name")).setView(form).setNegativeButton("Bỏ qua", null)
+                MaterialAlertDialogBuilder(this).setTitle(variant.optString("name")).setView(form).setNegativeButton("Bỏ qua", null)
                     .setPositiveButton("Thêm") { _, _ ->
                         chosen.add(fields("exerciseCode" to exercise.getString("code"), "variantCode" to variant.getString("code"),
                             "sets" to (sets.text.toString().toIntOrNull() ?: 1), "target" to (count.text.toString().toIntOrNull() ?: target), "restSeconds" to 20))
@@ -680,7 +681,7 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         frame("Nhật ký tập luyện")
         fun picker(label: String, key: String, options: Map<String, String>) {
             button(label + " · " + (options[journalFilter[key]] ?: options[""])) {
-                AlertDialog.Builder(this).setTitle(label).setItems(options.values.toTypedArray()) { _, index ->
+                MaterialAlertDialogBuilder(this).setTitle(label).setItems(options.values.toTypedArray()) { _, index ->
                     val value = options.keys.elementAt(index)
                     if (value.isEmpty()) journalFilter.remove(key) else journalFilter[key] = value
                     request { journal() }
@@ -689,10 +690,10 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         }
         button(journalFilter["date"]?.let { "Ngày tập · $it" } ?: "Chọn ngày tập") {
             val date = LocalDate.parse(journalFilter["date"] ?: day())
-            android.app.DatePickerDialog(this, { _, year, month, day ->
-                journalFilter["date"] = LocalDate.of(year, month + 1, day).toString()
+            nutriDate(date) { selected ->
+                journalFilter["date"] = selected.toString()
                 request { journal() }
-            }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+            }
         }
         if (journalFilter.containsKey("date")) button("Mọi ngày") { journalFilter.remove("date"); request { journal() } }
         picker("Nguồn", "source", linkedMapOf("" to "Mọi nguồn", "PLAN" to "Theo kế hoạch", "CUSTOM_SET" to "Set tự tạo",
@@ -781,15 +782,16 @@ class WorkoutExecutionActivity : AppCompatActivity() {
         frame("Thống kê và tiến bộ")
         val row = repository.json("$endpoint/progress?period=$period&date=$filterDate").getJSONObject("data")
         button("Kỳ · " + mapOf("WEEK" to "Tuần", "MONTH" to "Tháng", "YEAR" to "Năm").getValue(period)) {
-            AlertDialog.Builder(this).setTitle("Chọn kỳ").setItems(arrayOf("Tuần", "Tháng", "Năm")) { _, index ->
+            MaterialAlertDialogBuilder(this).setTitle("Chọn kỳ").setItems(arrayOf("Tuần", "Tháng", "Năm")) { _, index ->
                 period = listOf("WEEK", "MONTH", "YEAR")[index]; request { progress() }
             }.show()
         }
         button("Ngày trong kỳ · $filterDate") {
             val date = LocalDate.parse(filterDate)
-            android.app.DatePickerDialog(this, { _, year, month, day ->
-                filterDate = LocalDate.of(year, month + 1, day).toString(); request { progress() }
-            }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+            nutriDate(date) { selected ->
+                filterDate = selected.toString()
+                request { progress() }
+            }
         }
         val week = row.child("week")
         text("Tuần này · ${week.optInt("days")}/${week.optString("target", "—")} ngày tập · Chuỗi ${week.optInt("streak")} tuần")

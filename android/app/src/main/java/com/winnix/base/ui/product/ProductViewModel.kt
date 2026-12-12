@@ -62,6 +62,7 @@ data class ProductUiState(
     val verificationChallenge: String? = null,
     val screen: ProductScreen = ProductScreen(ProductPage.TODAY),
     val data: JSONObject = JSONObject(),
+    val loaded: Boolean = false,
     val result: JSONObject? = null,
     val browser: Uri? = null,
     val capture: GuidedCapture? = null,
@@ -82,6 +83,7 @@ class ProductViewModel @Inject constructor(
     private val mutable = MutableStateFlow(ProductUiState())
     val state = mutable.asStateFlow()
     private var active: Job? = null
+    private var loadingScreen = false
 
     init { restore() }
 
@@ -151,7 +153,7 @@ class ProductViewModel @Inject constructor(
             mutable.update { it.copy(screen = screen) }
             return
         }
-        perform(replace = true) { load(screen) }
+        perform(replace = true, screenLoad = true) { load(screen) }
     }
 
     fun send(
@@ -292,7 +294,10 @@ class ProductViewModel @Inject constructor(
     }
 
     private suspend fun load(screen: ProductScreen) {
-        mutable.update { it.copy(screen = screen, data = JSONObject(), result = null, workoutPlanDraft = null) }
+        mutable.update {
+            if (it.screen == screen) it
+            else it.copy(screen = screen, data = JSONObject(), loaded = false, result = null, workoutPlanDraft = null)
+        }
         val day = screen.day
         val week = productWeek(day)
         val data = when (screen.page) {
@@ -325,7 +330,7 @@ class ProductViewModel @Inject constructor(
             ProductPage.SHOPPING -> repository.json("/api/v1/weekly-plans/${screen.item}/shopping-list")
             ProductPage.SESSIONS -> JSONObject().put("items", repository.list("/api/auth/sessions"))
         }
-        mutable.update { it.copy(data = data) }
+        mutable.update { it.copy(data = data, loaded = true, result = null, workoutPlanDraft = null) }
     }
 
     private suspend fun loadProgress(week: String): JSONObject = coroutineScope {
@@ -343,9 +348,10 @@ class ProductViewModel @Inject constructor(
         report.await().put("exercises", exercises.await()).put("nutrition", JSONArray(nutrition.awaitAll()))
     }
 
-    private fun perform(replace: Boolean = false, run: suspend () -> Unit) {
-        if (active?.isActive == true && !replace) return
+    private fun perform(replace: Boolean = false, screenLoad: Boolean = false, run: suspend () -> Unit) {
+        if (active?.isActive == true && (!replace || (screenLoad && !loadingScreen))) return
         if (replace) active?.cancel()
+        loadingScreen = screenLoad
         active = viewModelScope.launch {
             mutable.update { it.copy(busy = true, message = null) }
             try {
@@ -357,10 +363,17 @@ class ProductViewModel @Inject constructor(
                     repository.clearSession()
                     mutable.value = ProductUiState(message = "Phiên đã hết hạn. Hãy đăng nhập lại.")
                 } else {
-                    mutable.update { it.copy(message = failure.message ?: "Chưa kết nối được với NutriMate.") }
+                    val message = when (failure) {
+                        is java.net.SocketException, is java.net.SocketTimeoutException, is java.net.UnknownHostException ->
+                            "Chưa kết nối được với NutriMate. Kiểm tra mạng rồi thử lại."
+                        else -> failure.message ?: "Chưa thực hiện được yêu cầu."
+                    }
+                    mutable.update { it.copy(message = message) }
                 }
             } finally {
-                mutable.update { it.copy(busy = false) }
+                if (kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.isActive == true) {
+                    mutable.update { it.copy(busy = false) }
+                }
             }
         }
     }

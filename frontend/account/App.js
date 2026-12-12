@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AppState, KeyboardAvoidingView, Linking, Platform, SafeAreaView, ScrollView, StatusBar,
+  AppState, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StatusBar,
   Text, View, useWindowDimensions,
 } from 'react-native';
-import { authRequest, isWeb, readToken, removeToken, saveToken } from './api';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { apiRequest, authRequest, isWeb, readSession, removeToken, saveSession } from './api';
 import { Brand, Button, DeviceCard, Field, LinkButton, Loading, Notice } from './components';
 import { notificationFromUrl, notificationId } from './notification-links';
 import { googleError } from './google-links';
@@ -12,6 +13,17 @@ import { GoogleButton, GoogleSecurity } from './google-ui';
 import { observePush } from './push';
 import { styles as s } from './styles';
 import Workspace from './Workspace';
+import { HealthProfile } from './health-profile';
+import { NutritionPanel } from './product-nutrition';
+import { ProgressPanel, TodayPanel } from './product-overview';
+import { PlanningPanel } from './product-planning';
+import { parseStravaCallback } from './strava-links';
+import { WorkoutPanel } from './product-workout';
+import { productStyles as p } from './product-ui';
+
+const tabs = {
+  today: 'Hôm nay', nutrition: 'Dinh dưỡng', planning: 'Kế hoạch', workout: 'Vận động', progress: 'Tiến độ',
+};
 
 const emptyForm = { email: '', password: '', new_password: '', confirmation: '', token: '', challenge_id: '' };
 const copy = {
@@ -63,6 +75,9 @@ function checkForm(screen, form) {
 export default function App() {
   const { width } = useWindowDimensions();
   const [screen, setScreen] = useState('starting');
+  const [tab, setTab] = useState('today');
+  const [diaryDay, setDiaryDay] = useState(null);
+  const [stravaStatus, setStravaStatus] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [fields, setFields] = useState({});
   const [notice, setNotice] = useState(null);
@@ -73,6 +88,7 @@ export default function App() {
   const [notificationVersion, setNotificationVersion] = useState(0);
   const [googleConfig, setGoogleConfig] = useState(null);
   const token = useRef(null);
+  const accountId = useRef(null);
   const running = useRef(false);
   const checking = useRef(false);
   const revision = useRef(0);
@@ -97,14 +113,37 @@ export default function App() {
 
   function openNotification(id) {
     setNotificationTarget({ id });
+    setTab('account');
     setScreen((previous) => previous === 'security' ? 'workspace' : previous);
   }
 
   async function forgetSession(message) {
     token.current = null;
+    accountId.current = null;
     setDevices(null);
+    setTab('today');
+    setDiaryDay(null);
+    setStravaStatus(null);
     show('login', {}, message);
     await removeToken().catch(() => {});
+  }
+
+  const productRequest = useCallback(async (path, options) => {
+    const currentToken = token.current;
+    try {
+      return await apiRequest(path, { ...options, token: currentToken });
+    } catch (error) {
+      if (error.status === 401 && token.current === currentToken) await forgetSession(expired);
+      throw error;
+    }
+  }, []);
+
+  function handleStrava(url) {
+    const result = parseStravaCallback(url);
+    if (!result) return;
+    setStravaStatus(result);
+    setTab('workout');
+    setScreen((previous) => previous === 'security' ? 'workspace' : previous);
   }
 
   function showError(error) {
@@ -138,15 +177,26 @@ export default function App() {
   function bootstrap() {
     return run('boot', async () => {
       setScreen('starting');
-      token.current = await readToken();
+      const stored = await readSession();
+      token.current = stored.token ?? null;
+      accountId.current = stored.accountId ?? null;
       if (!isWeb && !token.current) {
         show('login');
         return;
       }
       try {
         setDevices(await authRequest('/sessions', { token: token.current }));
+        if (!isWeb && !accountId.current) {
+          const user = await authRequest('/me', { token: token.current });
+          accountId.current = user.id;
+          await saveSession(token.current, user.id).catch(() => {});
+        }
         show('workspace');
       } catch (error) {
+        if (error.status === 0 && !isWeb && token.current) {
+          show('workspace', {}, { kind: 'info', text: 'Đang ngoại tuyến. Bạn có thể mở buổi đã chuẩn bị trong Vận động.' });
+          return;
+        }
         if (error.status !== 401) throw error;
         await forgetSession(token.current ? expired : null);
       }
@@ -160,6 +210,7 @@ export default function App() {
     const initial = isWeb ? Promise.resolve(window.location.href) : Linking.getInitialURL();
     initial.catch(() => null).then((url) => {
       if (!active) return;
+      handleStrava(url);
       let id = notificationFromUrl(url);
       if (isWeb && !id) {
         try { id = notificationId(sessionStorage.getItem('nutrimate.pending_notification')); } catch {}
@@ -195,6 +246,7 @@ export default function App() {
       openReset(resetToken);
     });
     const handleLink = (url) => {
+      handleStrava(url);
       const resetToken = tokenFromLink(url);
       if (resetToken) {
         openReset(resetToken);
@@ -259,7 +311,8 @@ export default function App() {
   async function acceptLogin(result) {
     if (!isWeb) {
       token.current = result.token;
-      try { await saveToken(result.token); }
+      accountId.current = result.id;
+      try { await saveSession(result.token, result.id); }
       catch { setNotice({ kind: 'info', text: 'Không thể lưu phiên trên thiết bị. Phiên sẽ dùng được cho đến khi đóng ứng dụng.' }); }
     }
     setDevices(null); setForm(emptyForm);
@@ -316,6 +369,23 @@ export default function App() {
     });
   }
 
+  function changePassword() {
+    const errors = {};
+    if (!form.password) errors.password = 'Nhập mật khẩu hiện tại.';
+    if (form.new_password.length < 10) errors.new_password = 'Dùng ít nhất 10 ký tự.';
+    if (form.new_password === form.password) errors.new_password = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
+    if (form.confirmation !== form.new_password) errors.confirmation = 'Hai mật khẩu phải giống nhau.';
+    setFields(errors);
+    if (Object.keys(errors).length) return;
+    run('changePassword', async () => {
+      await authRequest('/password/change', { method: 'POST', token: token.current,
+        body: { current_password: form.password, new_password: form.new_password } });
+      setForm(emptyForm);
+      setNotice({ kind: 'success', text: 'Đã đổi mật khẩu và thu hồi các phiên khác.' });
+      setDevices(await authRequest('/sessions', { token: token.current }));
+    }, { protectedRequest: true });
+  }
+
   function revoke(item) {
     run(item.id, async () => {
       await authRequest(`/sessions/${encodeURIComponent(item.id)}`, { method: 'DELETE', token: token.current });
@@ -350,26 +420,45 @@ export default function App() {
   const description = security ? 'Xem các thiết bị đang đăng nhập và thu hồi phiên khi cần.' : content?.description;
   const input = (name) => ({ value: form[name], error: fields[name], onChangeText: (value) => setField(name, value), editable: !busy });
   const newPassword = screen !== 'login';
+  function openDiary(day) {
+    setDiaryDay(day);
+    setTab('nutrition');
+  }
 
   return (
-    <SafeAreaView style={[s.app, Platform.OS === 'android' && { paddingTop: StatusBar.currentHeight ?? 0 }]}>
+    <SafeAreaView style={s.app}>
       <StatusBar barStyle="dark-content" />
       <KeyboardAvoidingView style={s.app} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[s.scroll, !signedIn && s.centered]} keyboardShouldPersistTaps="handled">
           <View style={[s.shell, signedIn && s.wide]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <Brand />
-              {signedIn && <Button kind="secondary" onPress={logout} pending={busy === 'logout'} disabled={!!busy}>
-                {busy === 'logout' ? 'Đang đăng xuất…' : 'Đăng xuất'}
-              </Button>}
+              {signedIn && <View style={s.actions}>
+                {!security && <Button kind="secondary" onPress={() => setTab('account')}>Tài khoản</Button>}
+                <Button kind="secondary" onPress={logout} pending={busy === 'logout'} disabled={!!busy}>
+                  {busy === 'logout' ? 'Đang đăng xuất…' : 'Đăng xuất'}
+                </Button>
+              </View>}
             </View>
-            {signedIn && <Workspace token={token.current} hidden={security} spacious={width >= 550}
+            {signedIn && tab === 'account' && <Workspace token={token.current} hidden={security} spacious={width >= 550}
               notificationTarget={notificationTarget} notificationVersion={notificationVersion}
+              onOpenReminder={(kind) => {
+                if (kind === 'meal_log') openDiary(null);
+                else setTab(kind === 'workout' ? 'workout' : 'planning');
+              }}
               onTargetHandled={(target) => {
                 setNotificationTarget((current) => current === target ? null : current);
                 if (isWeb) { try { sessionStorage.removeItem('nutrimate.pending_notification'); } catch {} }
               }}
               onExpired={() => forgetSession(expired)} onSecurity={() => show('security')} />}
+            {workspace && tab === 'account' && <HealthProfile request={productRequest} />}
+            {workspace && tab === 'today' && <TodayPanel request={productRequest} open={setTab} />}
+            {workspace && tab === 'nutrition' && <NutritionPanel key={diaryDay ?? 'today'} request={productRequest} initialDay={diaryDay} />}
+            {workspace && tab === 'planning' && <PlanningPanel request={productRequest} openDiary={openDiary} />}
+            {workspace && tab === 'workout' && <WorkoutPanel request={productRequest} token={token.current}
+              accountId={accountId.current} stravaStatus={stravaStatus}
+              onStravaHandled={() => setStravaStatus(null)} />}
+            {workspace && tab === 'progress' && <ProgressPanel request={productRequest} />}
             {workspace && <Notice value={notice} />}
             {!workspace && <View style={[s.card, width >= 550 && s.spacious]}>
               {screen === 'starting' ? <Loading label="Đang kiểm tra phiên…" /> : (
@@ -401,6 +490,13 @@ export default function App() {
                             onAsk={() => setConfirmId(item.id)} onCancel={() => setConfirmId(null)}
                             onRevoke={() => revoke(item)} />
                         ))}
+                      </View>
+                      <View style={s.form}>
+                        <Text style={s.sectionTitle}>Đổi mật khẩu</Text>
+                        <Field label="Mật khẩu hiện tại" {...input('password')} password maxLength={128} autoComplete="current-password" />
+                        <Field label="Mật khẩu mới" {...input('new_password')} password maxLength={128} autoComplete="new-password" />
+                        <Field label="Nhập lại mật khẩu mới" {...input('confirmation')} password maxLength={128} />
+                        <Button pending={busy === 'changePassword'} disabled={Boolean(busy)} onPress={changePassword}>Đổi mật khẩu</Button>
                       </View>
                     </>
                   )}
@@ -436,7 +532,11 @@ export default function App() {
                             autoComplete="new-password" autoCapitalize="none" returnKeyType="go" onSubmitEditing={submit} />
                         )}
                         {screen === 'register' && <Text style={s.muted}>Chỉ nhận Gmail (@gmail.com), phải nhập mã trước khi đăng nhập.</Text>}
-                        {screen === 'verify' && <LinkButton disabled={Boolean(busy)} onPress={() => run('resend', async () => { const result = await authRequest('/email/resend', { method: 'POST', body: { email: form.email.trim(), challenge_id: form.challenge_id } }); setNotice({ kind: 'info', text: result.message }); })}>Gửi lại mã (chờ ít nhất 60 giây)</LinkButton>}
+                        {screen === 'verify' && <LinkButton disabled={Boolean(busy)} onPress={() => run('resend', async () => {
+                          const result = await authRequest('/email/resend', { method: 'POST', body: { email: form.email.trim(), challenge_id: form.challenge_id } });
+                          if (result.challenge_id) setForm((current) => ({ ...current, challenge_id: result.challenge_id, token: '' }));
+                          setNotice({ kind: 'info', text: result.message });
+                        })}>Gửi lại mã (chờ ít nhất 60 giây)</LinkButton>}
                         {screen === 'login' && <LinkButton disabled={Boolean(busy)} onPress={() => run('verify-request', async () => { const result = await authRequest('/email/request', { method: 'POST', body: { email: form.email.trim(), password: form.password } }); show('verify', { email: form.email.trim(), challenge_id: result.challenge_id }, { kind: 'info', text: result.message }); })}>Nhận mã xác thực Gmail</LinkButton>}
                         {screen === 'login' && (
                           <LinkButton style={s.alignEnd} disabled={Boolean(busy)}
@@ -469,6 +569,13 @@ export default function App() {
             </View>}
           </View>
         </ScrollView>
+        {workspace && <View accessibilityLabel="Điều hướng NutriMate" style={p.tabBar}>
+          {Object.entries(tabs).map(([key, label]) => <Pressable key={key} accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }} style={[p.tab, tab === key && p.tabSelected]}
+            onPress={() => { if (key === 'nutrition') setDiaryDay(null); setTab(key); }}>
+            <Text style={[p.tabText, tab === key && p.tabTextSelected]}>{label}</Text>
+          </Pressable>)}
+        </View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

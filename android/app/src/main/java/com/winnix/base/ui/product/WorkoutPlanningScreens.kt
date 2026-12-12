@@ -11,7 +11,7 @@ import java.util.Locale
 import com.winnix.base.ui.product.WorkoutUi.Action.PRIMARY
 import android.widget.Spinner
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.winnix.base.ui.core.ProductActivity
 import java.time.LocalDate
 import java.util.UUID
@@ -124,7 +124,7 @@ internal fun ProductActivity.renderWorkoutPlanning(state: ProductUiState) {
         val items = next.objects("items")
         label(items.size.toString() + " bài")
         action("Xem nội dung buổi theo độ dài đã chọn") {
-            AlertDialog.Builder(this).setTitle(sessionTitle(next))
+            MaterialAlertDialogBuilder(this).setTitle(sessionTitle(next))
                 .setMessage(items.joinToString("\n\n", transform = ::exerciseLine)).setPositiveButton("Đóng", null).show()
         }
         action(if (today.optString("kind") == "REST") "Xem buổi tập sớm" else "Xem chi tiết buổi") {
@@ -260,7 +260,7 @@ private fun ProductActivity.workoutSessionMenu(session: JSONObject, catalog: Lis
         if (canEdit) actions.addAll(listOf("Chỉnh một bài", "Thêm bài", "Khôi phục buổi"))
         choose(sessionTitle(session), actions) { selected ->
             when (actions[selected]) {
-                "Xem danh sách bài" -> AlertDialog.Builder(this).setTitle(sessionTitle(session))
+                "Xem danh sách bài" -> MaterialAlertDialogBuilder(this).setTitle(sessionTitle(session))
                     .setMessage(entries.joinToString("\n\n", transform = ::exerciseLine)).setPositiveButton("Đóng", null).show()
                 "Sao chép thành set" -> workoutSetForm(null, session.optString("title"), entries, session.optString("id"), catalog)
                 "Chỉnh một bài" -> choose("Chọn bài cần sửa", entries.map(::exerciseLine)) { index ->
@@ -320,7 +320,7 @@ private fun ProductActivity.workoutSets(data: JSONObject, catalog: List<JSONObje
             val set = sets[index - 1]
             choose(set.optString("name"), listOf("Xem bài và ngày đã xếp", "Sửa hoặc xếp ngày", "Tập set này", "Xóa set")) {
                 when (it) {
-                    0 -> AlertDialog.Builder(this).setTitle(set.optString("name"))
+                    0 -> MaterialAlertDialogBuilder(this).setTitle(set.optString("name"))
                         .setMessage(set.objects("items").joinToString("\n\n", transform = ::exerciseLine) + "\n\nNgày tập thêm · " + set.dates().joinToString())
                         .setPositiveButton("Đóng", null).show()
                     1 -> workoutSetForm(set, set.optString("name"), set.objects("items"), null, catalog)

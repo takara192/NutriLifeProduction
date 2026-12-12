@@ -382,7 +382,7 @@ function FeedbackFields({ feedback, change }: { feedback: Feedback; change: (val
   </>;
 }
 
-export function WorkoutJournal() {
+export function WorkoutJournal({ entry }: { entry?: string | null }) {
   const [runs, setRuns] = useState<Run[]>();
   const [error, setError] = useState("");
   const [filter, setFilter] = useState({ date: "", source: "", status: "" });
@@ -390,11 +390,12 @@ export function WorkoutJournal() {
     let gone = false;
     setRuns(undefined); setError("");
     const query = new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== ""));
-    ask<Run[]>("/journal?" + query).then(value => { if (!gone) setRuns(value); }).catch(cause => { if (!gone) setError(cause.message); });
+    const request = entry ? ask<Run>("/" + encodeURIComponent(entry)).then(value => [value]) : ask<Run[]>("/journal?" + query);
+    request.then(value => { if (!gone) setRuns(value); }).catch(cause => { if (!gone) setError(cause.message); });
     return () => { gone = true; };
-  }, [filter]);
+  }, [entry, filter]);
   return <div className="workout-stack"><h2>Nhật ký tập luyện</h2>
-    <section className="nm-card workout-panel" aria-label="Bộ lọc nhật ký">
+    {entry ? <Link to="/workout?view=journal">Xem toàn bộ nhật ký</Link> : <section className="nm-card workout-panel" aria-label="Bộ lọc nhật ký">
       <label>Ngày tập <input type="date" value={filter.date} onChange={event => setFilter({ ...filter, date: event.target.value })} /></label>
       <label>Nguồn buổi <select value={filter.source} onChange={event => setFilter({ ...filter, source: event.target.value })}>
         <option value="">Mọi nguồn</option>{Object.entries(sourceName).map(([source, label]) => <option value={source} key={source}>{label}</option>)}
@@ -402,7 +403,7 @@ export function WorkoutJournal() {
       <label>Trạng thái <select value={filter.status} onChange={event => setFilter({ ...filter, status: event.target.value })}>
         <option value="">Mọi trạng thái đã lưu</option><option value="COMPLETED">Hoàn thành</option><option value="PARTIAL">Một phần</option>
       </select></label>
-    </section>
+    </section>}
     {error ? <p role="alert">{error}</p> : !runs ? <p>Đang tải nhật ký…</p> : !runs.length ? <p>Chưa có dữ liệu.</p> : null}
     {runs?.map(run => <RunJournalEntry key={run.id} run={run} onChange={value => setRuns(runs.flatMap(row => row.id === run.id ? value ? [value] : [] : [row]))} />)}
   </div>;

@@ -88,6 +88,7 @@ function DiaryPage({ initialDate = '', openMeal = false, embedded = false } = {}
       mealType: meal.mealType,
       items: meal.items.map((item) => ({
         ...item,
+        itemId: item.id,
         id: crypto.randomUUID(),
         calories: item.calories * 100 / Number(item.grams),
         protein: item.protein * 100 / Number(item.grams),
@@ -135,7 +136,7 @@ function DiaryPage({ initialDate = '', openMeal = false, embedded = false } = {}
       date,
       source: editingMeal?.source || 'manual',
       idempotencyKey: editingMeal ? crypto.randomUUID() : crypto.randomUUID(),
-      items: form.items.map((item) => ({ foodId: item.foodId, grams: Number(item.grams) })),
+      items: form.items.map((item) => ({ itemId: item.itemId, foodId: item.foodId, grams: Number(item.grams) })),
       ...(editingMeal ? { expectedVersion: editingMeal.version } : {}),
     };
     try {

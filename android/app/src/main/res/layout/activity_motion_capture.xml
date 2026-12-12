@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/captureRoot" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp">
-    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="22sp" android:textStyle="bold" />
-    <TextView android:id="@+id/guidance" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" android:textSize="14sp" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/captureRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/nutrimate_page"
+    android:orientation="vertical"
+    android:padding="16dp">
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="26sp" android:textStyle="bold" android:textColor="@color/nutrimate_ink" />
+    <TextView android:id="@+id/guidance" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" android:textSize="14sp" android:textColor="@color/nutrimate_muted" />
     <CheckBox android:id="@+id/audioEnabled" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Âm thanh hướng dẫn và số lần (âm lượng đa phương tiện)" android:checked="true" />
-    <FrameLayout android:id="@+id/previewContainer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <FrameLayout android:id="@+id/previewContainer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@color/nutrimate_ink">
         <androidx.camera.view.PreviewView android:id="@+id/preview" android:layout_width="match_parent" android:layout_height="match_parent" />
         <com.winnix.base.ui.motion.PoseOverlay android:id="@+id/overlay" android:layout_width="match_parent" android:layout_height="match_parent" />
     </FrameLayout>
-    <TextView android:id="@+id/counter" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="28sp" android:textStyle="bold" android:paddingTop="8dp" />
+    <TextView android:id="@+id/counter" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="32sp" android:textStyle="bold" android:textColor="@color/nutrimate_primary" android:paddingTop="8dp" />
     <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:accessibilityLiveRegion="polite" />
-    <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:accessibilityLiveRegion="polite" />
+    <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="@color/nutrimate_error" android:accessibilityLiveRegion="polite" />
     <LinearLayout android:id="@+id/setupControls" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
         <com.google.android.material.button.MaterialButton android:id="@+id/switchCamera" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/motion_switch_camera" />
         <com.google.android.material.button.MaterialButton android:id="@+id/modelButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/motion_model_test" />

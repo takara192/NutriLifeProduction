@@ -12,7 +12,7 @@ const dateTime = new Intl.DateTimeFormat('vi-VN', {
 const when = (value) => dateTime.format(new Date(value));
 const titleOf = (item) => reminderTypes[item.reminder_type] ?? 'Lịch nhắc';
 
-export function InboxPanel({ request, visible, refreshVersion, target, onTargetHandled, onRead }) {
+export function InboxPanel({ request, visible, refreshVersion, target, onTargetHandled, onRead, onOpenReminder }) {
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
@@ -100,6 +100,11 @@ export function InboxPanel({ request, visible, refreshVersion, target, onTargetH
           </View>
         )}
         <View style={s.actions}>
+          {selectedDetail?.reminder_type && <Button onPress={() => {
+            closeDetail();
+            onOpenReminder(selectedDetail.reminder_type);
+          }}>{selectedDetail.reminder_type === 'workout' ? 'Mở Vận động'
+            : selectedDetail.reminder_type === 'meal_plan' ? 'Mở Thực đơn' : 'Mở Nhật ký ăn uống'}</Button>}
           <Button kind="secondary" onPress={closeDetail}>Về hộp thư</Button>
           {detailError && <Button kind="secondary" onPress={() => setDetailRetry((value) => value + 1)}>Thử lại</Button>}
         </View>

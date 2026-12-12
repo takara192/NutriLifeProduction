@@ -15,20 +15,23 @@ private val mealLabels = listOf("Bữa sáng", "Bữa trưa", "Bữa tối", "B�
 
 internal fun ProductActivity.renderPlanning(state: ProductUiState) {
     pickDay(state.screen, weekly = true)
-    action("Quản lý công thức") { show(ProductPage.RECIPES) }
-    action("Xem thực đơn theo lịch") { openWeeklyNative() }
     val plan = state.data.optJSONObject("plan")
     val week = productWeek(state.screen.day)
     val matches = state.data.objects("items")
+    val tools = card(fill = WorkoutUi.selected)
+    title("Thực đơn tuần", tools)
+    label(if (matches.isEmpty()) "Tuần này chưa có món trong thực đơn." else "${matches.size} món đã lên kế hoạch", tools)
     if (plan == null) {
-        action("Gợi ý thực đơn tuần") {
+        primary("Gợi ý thực đơn tuần", tools) {
             model.send("/api/v1/weekly-plan-previews", "POST", fields("weekStart" to week), showResult = true)
         }
         state.result?.let { preview ->
             val items = preview.objects("items")
-            if (items.isEmpty()) label("Chưa có gợi ý phù hợp. Kiểm tra mục tiêu và công thức đã công bố.")
-            for (item in items) label("${item.field("date")} · ${item.field("title", "Món gợi ý")} · ${item.field("portions")} phần")
-            if (items.isNotEmpty()) action("Lưu thực đơn gợi ý") {
+            val suggestion = card()
+            title("Xem trước thực đơn gợi ý", suggestion)
+            if (items.isEmpty()) label("Chưa có gợi ý phù hợp. Kiểm tra mục tiêu và công thức đã công bố.", suggestion)
+            for (item in items) label("${item.field("date")} · ${item.field("title", "Món gợi ý")} · ${item.field("portions")} phần", suggestion)
+            if (items.isNotEmpty()) primary("Lưu thực đơn gợi ý", suggestion) {
                 val normalized = items.map { item -> fields("date" to item.getString("date"), "mealType" to item.getString("mealType"),
                     "recipeVersionId" to item.getString("recipeVersionId"), "portions" to item.getString("portions")) }
                 model.send("/api/v1/weekly-plans", "POST", fields("weekStart" to week, "items" to JSONArray(normalized),
@@ -36,19 +39,29 @@ internal fun ProductActivity.renderPlanning(state: ProductUiState) {
             }
         }
     } else {
-        action("Danh sách mua sắm") { model.show(state.screen.copy(page = ProductPage.SHOPPING, item = plan.getString("id"))) }
+        action("Danh sách mua sắm", tools) { model.show(state.screen.copy(page = ProductPage.SHOPPING, item = plan.getString("id"))) }
     }
-    action("Chọn món cho ngày trong tuần") {
+    action("Chọn món cho ngày trong tuần", tools) {
         val start = LocalDate.parse(week)
         val days = (0L..6L).map(start::plusDays)
         choose("Ngày trong tuần", days.map(LocalDate::toString)) { day ->
             choose("Bữa", mealLabels) { type -> model.show(ProductScreen(ProductPage.PLAN_RECIPES, days[day], mealCodes[type])) }
         }
     }
+    action("Quản lý công thức", tools) { show(ProductPage.RECIPES) }
+    action("Xem thực đơn theo lịch", tools) { openWeeklyNative() }
+    var shownDay: String? = null
+    var dayCard = tools
     for (item in matches) {
+        val date = item.field("date")
+        if (shownDay != date) {
+            dayCard = card()
+            title(date, dayCard)
+            shownDay = date
+        }
         val code = item.field("mealType")
-        label("${item.field("date")} · ${mealLabels.getOrElse(mealCodes.indexOf(code)) { code }}")
-        if (plan != null) action("${item.field("title", "Món trong thực đơn")} · ${item.field("portions")} phần") {
+        label(mealLabels.getOrElse(mealCodes.indexOf(code)) { code }, dayCard)
+        if (plan != null) action("${item.field("title", "Món trong thực đơn")} · ${item.field("portions")} phần", dayCard) {
             val id = item.getString("id")
             val revision = plan.getInt("revision")
             choose("Món trong thực đơn", listOf("Ghi bữa này", "Đổi khẩu phần", "Bỏ khỏi thực đơn")) { option ->
@@ -93,39 +106,50 @@ internal fun ProductActivity.renderPlanRecipes(state: ProductUiState) {
 internal fun ProductActivity.renderPlanDraft(state: ProductUiState) {
     val draft = state.data
     if (!draft.has("id")) return
-    title(draft.field("title"))
-    label("${draft.field("mealType")} · ${draft.field("date")}")
+    val panel = card()
+    title(draft.field("title"), panel)
+    label("${draft.field("mealType")} · ${draft.field("date")}", panel)
     val ingredients = draft.optJSONArray("ingredients") ?: JSONArray()
-    for (index in 0 until ingredients.length()) label(ingredients.optString(index))
-    if (draft.optBoolean("confirmed")) label("Bữa này đã được ghi vào nhật ký.")
+    for (index in 0 until ingredients.length()) label(ingredients.optString(index), panel)
+    if (draft.optBoolean("confirmed")) label("Bữa này đã được ghi vào nhật ký.", panel)
     else {
-        val portions = input(content, "Số phần", draft.field("portions"))
-        action("Xác nhận ghi bữa") { model.send("/api/v1/nutrition-plan-drafts/${draft.getString("id")}/confirm", "POST",
+        val portions = input(panel, "Số phần", draft.field("portions"))
+        primary("Xác nhận ghi bữa", panel) { model.send("/api/v1/nutrition-plan-drafts/${draft.getString("id")}/confirm", "POST",
             fields("portions" to portions.value()), ProductScreen(ProductPage.NUTRITION, LocalDate.parse(draft.getString("date")))) }
     }
 }
 
 internal fun ProductActivity.renderShopping(state: ProductUiState) {
     val list = state.data
-    action("Về thực đơn tuần") { model.show(state.screen.copy(page = ProductPage.PLANNING, item = "")) }
-    if (list.has("planRevision")) action("Làm mới từ thực đơn") {
+    val items = list.objects("items")
+    val summary = card(fill = WorkoutUi.selected)
+    val active = items.filter { it.field("status") != "ARCHIVED" }
+    title("${active.count { it.field("status") == "PURCHASED" }}/${active.size} nguyên liệu đã mua", summary)
+    if (list.has("planRevision")) action("Làm mới từ thực đơn", summary) {
         model.send("/api/v1/weekly-plans/${state.screen.item}/shopping-list/refresh", "POST",
             fields("expectedPlanRevision" to list.getInt("planRevision")))
     }
-    val items = list.objects("items")
     if (items.isEmpty()) label("Chưa có nguyên liệu trong danh sách.")
     for (item in items) {
         val status = item.field("status")
         val quantity = item.field("overrideQty", item.field("computedQty"))
-        label("${item.field("name")} · $quantity ${item.field("unit")}${if (status == "PURCHASED") " · đã mua" else ""}")
+        val row = card()
+        title(item.field("name"), row)
+        val stateLabel = when (status) {
+            "PURCHASED" -> " · Đã mua"
+            "NEEDS_REVIEW" -> " · Cần kiểm tra lại"
+            "ARCHIVED" -> " · Đã lưu trữ"
+            else -> ""
+        }
+        label("$quantity ${item.field("unit")}$stateLabel", row)
         if (status == "ARCHIVED") continue
         val path = "/api/v1/shopping-items/${item.getString("id")}"
         val revision = list.optInt("revision")
-        action(if (status == "PURCHASED") "Đánh dấu chưa mua" else "Đánh dấu đã mua") {
+        action(if (status == "PURCHASED") "Đánh dấu chưa mua" else "Đánh dấu đã mua", row) {
             model.send(path, "PATCH", fields("expectedListRevision" to revision,
                 "status" to if (status == "PURCHASED") "PENDING" else "PURCHASED"))
         }
-        action("Chỉnh lượng mua") {
+        action("Chỉnh lượng mua", row) {
             form("Lượng cần mua", "Lưu") { layout ->
                 val amount = input(layout, "${item.field("unit")} (để trống để dùng lượng tính sẵn)", item.field("overrideQty"))
                 ({ model.send(path, "PATCH", fields("expectedListRevision" to revision, "overrideQty" to amount.value().ifBlank { null })) })
@@ -135,10 +159,13 @@ internal fun ProductActivity.renderShopping(state: ProductUiState) {
 }
 
 internal fun ProductActivity.renderRecipes(state: ProductUiState) {
-    val query = input(content, "Tìm công thức", state.screen.item)
-    action("Tìm") { show(ProductPage.RECIPES, query.value()) }
-    action("Tạo công thức") { recipeForm(null, null, state.data.objects("foods")) }
-    for (item in state.data.objects("items")) action("${item.field("title", "Công thức chưa có tên")} · ${item.field("state")}") {
+    val search = card()
+    val query = input(search, "Tìm công thức", state.screen.item)
+    primary("Tìm", search) { show(ProductPage.RECIPES, query.value()) }
+    action("Tạo công thức", search) { recipeForm(null, null, state.data.objects("foods")) }
+    val recipes = state.data.objects("items")
+    if (recipes.isEmpty()) label("Chưa tìm thấy công thức.", card())
+    for (item in recipes) action("${item.field("title", "Công thức chưa có tên")} · ${item.field("state")}") {
         show(ProductPage.RECIPE, item.getString("id"))
     }
 }

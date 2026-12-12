@@ -11,10 +11,10 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import com.winnix.base.ui.components.NutriMateOverlay
 import com.winnix.base.ui.components.nutriDate
-import com.winnix.base.ui.components.nutriAction
 import com.winnix.base.data.health.*
 import com.winnix.base.data.workout.*
 import com.winnix.base.domain.workout.workoutZone
+import com.winnix.base.ui.product.WorkoutUi
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
 import java.time.LocalDate
@@ -24,6 +24,7 @@ import javax.inject.Inject
     @Inject lateinit var repository: WorkoutRepository
     @Inject lateinit var sessions: WorkoutSessionManager
     private lateinit var reader: HealthWorkoutReader
+    private lateinit var page: LinearLayout
     private lateinit var body: LinearLayout
     private var local: HealthLocalState?=null
     private var identity: WorkoutSession?=null
@@ -34,7 +35,7 @@ import javax.inject.Inject
     private val selected=mutableSetOf<String>()
     private var from=LocalDate.now(workoutZone).minusDays(6);private var to=LocalDate.now(workoutZone)
     private val permission=registerForActivityResult(PermissionController.createRequestPermissionResultContract()){perform {updatePermission();load();message=if(granted)"Đã có quyền đọc buổi. Chọn ngày và xem trước."else "Chưa có quyền đọc. Nhật ký nội bộ vẫn dùng bình thường."}}
-    override fun onCreate(savedInstanceState: Bundle?){super.onCreate(savedInstanceState);reader=HealthWorkoutReader(this);body=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(32,90,32,70)};setContentView(ScrollView(this).apply {addView(body)});render()
+    override fun onCreate(savedInstanceState: Bundle?){super.onCreate(savedInstanceState);reader=HealthWorkoutReader(this);page=WorkoutUi.scrollPage(this);render()
         perform {val session=sessions.session.value?:error("Mở phiên đăng nhập trong nhật ký trước.");identity=session;local=HealthLocalState(this@HealthConnectActivity,repository.context(session).storageScope);updatePermission();load();message=availabilityText()}
         lifecycleScope.launch {sessions.session.collect {if(identity!=null&&it!=identity){job?.cancel();identity=null;preview=emptyList();imported=emptyList();selected.clear();message="Tài khoản đã thay đổi. Quay lại nhật ký.";render()}}}
     }
@@ -45,8 +46,8 @@ import javax.inject.Inject
     private fun availabilityText()=when(reader.status()){HealthConnectClient.SDK_AVAILABLE->if(granted)"Health Connect đã sẵn sàng. Đọc chủ động, chỉ buổi tập; không đọc quãng đường."else "Health Connect có trên máy; chưa có quyền đọc buổi.";HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED->"Cần cài/cập nhật Health Connect. Android 9–13 dùng ứng dụng từ Google Play.";else->"Health Connect không khả dụng trên cấu hình này. Có thể dùng nhật ký và đồng hồ nội bộ."}
     private suspend fun updatePermission(){val permissionStatus=if(reader.status()!=HealthConnectClient.SDK_AVAILABLE)"UNAVAILABLE"else if(reader.granted())"GRANTED"else "REVOKED";granted=permissionStatus=="GRANTED";val result=repository.healthConnection(session(),HealthConnectionRequest(state().value.scopeId,permissionStatus));accepting=result.accepting;if(!granted){preview=emptyList();selected.clear()}}
     private suspend fun load(){policies=repository.healthSources(session());connections=repository.healthConnections(session());val records=mutableListOf<HealthImport>();var cursor: String?=null;do{val page=repository.healthImports(session(),after=cursor);records+=page.items;cursor=page.nextCursor}while(cursor!=null);imported=records.sortedByDescending {it.startedAt}}
-    private fun label(text: String,size: Float=16f){body.addView(TextView(this).apply {this.text=text;textSize=size;setPadding(0,10,0,10)})}
-    private fun button(text: String,enabled: Boolean=true,action: ()->Unit){body.addView(nutriAction(text).apply { isEnabled=enabled; alpha=if(enabled) 1f else 0.48f; setOnClickListener { action() } })}
+    private fun label(text: String,size: Float=16f){body.addView(WorkoutUi.text(this,text,size),WorkoutUi.item(this))}
+    private fun button(text: String,enabled: Boolean=true,action: ()->Unit){body.addView(WorkoutUi.button(this,text,WorkoutUi.Action.SECONDARY,action).apply { isEnabled=enabled },WorkoutUi.item(this))}
     private fun date(first: Boolean) {
         nutriDate(if (first) from else to) { date ->
             if (first) from = date else to = date
@@ -56,11 +57,18 @@ import javax.inject.Inject
         }
     }
     private fun render(){
-        if(!::body.isInitialized)return;body.removeAllViews();label("Kết nối Health Connect",23f);label(message)
+        if(!::page.isInitialized)return
+        page.removeAllViews()
+        page.addView(WorkoutUi.button(this,"Quay lại",WorkoutUi.Action.TAB){finish()},WorkoutUi.item(this))
+        WorkoutUi.heading(page,"Kết nối Health Connect",28f)
+        body=WorkoutUi.card(page,WorkoutUi.selected)
+        label(message)
         button("Quyền riêng tư và cách dùng dữ liệu"){startActivity(Intent(this,HealthPrivacyActivity::class.java))}
         if(reader.status()==HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED)button("Mở Health Connect trên Google Play"){runCatching {startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata")))}}
         button("Cấp / kiểm tra quyền đọc buổi",identity!=null&&reader.status()==HealthConnectClient.SDK_AVAILABLE){permission.launch(reader.permissions)}
         button("Mở quản lý quyền Health Connect",reader.status()==HealthConnectClient.SDK_AVAILABLE){runCatching {startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))}.onFailure {message="Mở Health Connect từ Cài đặt để quản lý quyền.";render()}}
+        body=WorkoutUi.card(page)
+        WorkoutUi.heading(body,"Xem trước buổi tập")
         button("Từ ngày $from"){date(true)};button("Đến ngày $to"){date(false)}
         button("Xem trước buổi trong khoảng ngày",granted&&identity!=null){perform {
             require(!from.isAfter(to)&&java.time.temporal.ChronoUnit.DAYS.between(from,to)<=30){"Chọn khoảng tối đa 31 ngày và ngày đầu không sau ngày cuối."}
@@ -75,6 +83,8 @@ import javax.inject.Inject
             check(sourceUse){"Cần xác nhận quyền lưu bản sao."};val chosen=preview.filter {it.origin+":"+it.recordId in selected};require(chosen.isNotEmpty()){"Chọn ít nhất một buổi đủ điều kiện."};updatePermission();check(granted){"Quyền đã thay đổi."}
             for(batch in chosen.chunked(200))repository.importHealth(session(),HealthImportRequest(state().value.scopeId,true,batch));load();message="Đã nhập/cập nhật ${chosen.size} buổi đã chọn. Bản nghi trùng chưa cộng thêm vào tổng chính."
         }}
+        body=WorkoutUi.card(page)
+        WorkoutUi.heading(body,"Đồng bộ và bản đã nhập")
         button("Tải thay đổi / xóa từ nguồn",granted&&accepting&&identity!=null){perform {updatePermission();reader.refresh(session(),repository,state(),policies.filter {it.storageAllowed}.map {it.origin}.toSet());load();message="Đã kiểm tra thay đổi từ nguồn. Bản chưa xác minh được giữ riêng; không suy ra xóa từ việc thiếu trong một trang đọc."}}
         if(granted&&!accepting)button("Tiếp tục nhận bản sao trên thiết bị này"){perform {repository.healthConnection(session(),HealthConnectionRequest(state().value.scopeId,"GRANTED",resumeReceiving=true));updatePermission();load();message="Đã bật lại việc nhận bản sao theo lựa chọn của bạn."}}
         button("Làm mới bản đã nhập trên hệ thống",identity!=null){perform {load();message="Đã tải bản sao hiện có. Web/Android xem cùng tài khoản."}}

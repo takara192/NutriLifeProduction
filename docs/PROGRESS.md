@@ -1,5 +1,39 @@
 # Tiến độ thực hiện
 
+## Cập nhật 2026-12-12 · Kiểm tra trước khi đưa mã nguồn lên GitHub
+
+- FastAPI có 32 kiểm thử đạt. Một kiểm thử tích hợp được bỏ qua vì cần cơ sở dữ liệu SQL Server đã chạy migration và được bật riêng cho kiểm thử. Hai kiểm thử xử lý liên kết Strava trên Expo đều đạt.
+
+## Cập nhật 2026-12-12 · Rà lại biểu đồ tuần tự trong báo cáo
+
+- Vẽ lại Hình 2.35, 2.59, 2.63 và 2.68 trong dự án Visual Paradigm dùng chung. Hình tra cứu thực phẩm dùng khẩu phần từ phản hồi tìm kiếm. Hình lập kế hoạch và buổi tập thể hiện vai trò của các hàm FastAPI và lớp `Db`. Hình camera theo luồng Expo Android, thu khung lặp vào phần xử lý tại thiết bị và chỉ gửi kết quả khi người dùng xác nhận hiệp.
+- Kiểm tra ảnh xuất trước khi thay vào báo cáo Word, mở lại dự án Visual Paradigm có đủ 80 biểu đồ và xác nhận ảnh xuất lại khớp. Kết xuất lại báo cáo 98 trang, kiểm tra bốn hình và các trang diễn giải tiếp theo, đồng thời cập nhật 166 trường tham chiếu trang.
+
+## Cập nhật 2026-12-12 · Thực nghiệm và hoàn thiện báo cáo NutriMate
+
+- Chạy web và APK Expo SDK 54 trên Android Emulator API 37 với backend Express và bản sao MySQL 8.4.13 dành riêng cho thử nghiệm. Xác minh đăng nhập web/Android, mục tiêu lưu qua tải lại, nước ghi từ hai nền tảng (375 ml và 125 ml), bữa ăn tạo từ web hiển thị trên Android, thực đơn tuần dùng chung, trạng thái đã mua và hoàn tất buổi tập ở chế độ Thông thường. Kiểm tra được trang tổng quan quản trị.
+- Thống kê trong phân hệ Vận động đọc được buổi đã hoàn tất trên web và Android. Tab Tiến độ chung của Expo vẫn hiện 0 trong cấu hình Express thử nghiệm; đã ghi nhận hiện tượng và cấu hình chạy trong báo cáo.
+- FastAPI trả HTTP 200 tại `/healthz` và HTTP 503 tại `/api/v1/ready` do môi trường thiếu kết nối SQL Server. Lệnh `python -m pytest -q api` trong `backend` có 32 kiểm thử đạt và 1 kiểm thử tích hợp SQL Server bị bỏ qua. Chưa xác minh được luồng giao diện trên FastAPI với SQL Server.
+- Hoàn thiện Chương 3, Kết luận và Tài liệu tham khảo trong báo cáo chính. Đưa ảnh chụp từ phiên chạy cục bộ vào mục 3.4 và bổ sung ba sơ đồ cấu trúc mã nguồn vào dự án Visual Paradigm dùng chung.
+
+## Cập nhật 2026-12-12 · Hoàn thiện luồng chính trên FastAPI và Expo
+
+- Nối luồng từ thực đơn sang bản nháp và nhật ký ăn uống trên Expo. Cho sửa bữa đã ghi, giữ riêng dữ liệu của thực đơn và giá trị dinh dưỡng của nguyên liệu đã chụp. Bản nháp từng xác nhận hiển thị đúng trạng thái nếu bữa đã bị xóa.
+- FastAPI chia năng lượng còn lại của ngày cho các bữa đủ điều kiện. Expo hiển thị tổng theo ngày, gợi ý cho từng bữa, cho đổi món trước khi ghi và xem đóng góp nguyên liệu khi mua sắm.
+- Tiến độ chung đọc cả buổi có hướng dẫn và nhật ký cũ. Web mở đúng chi tiết buổi tập từ báo cáo. Expo lưu hàng chờ offline theo tài khoản và máy chủ, thử đồng bộ khi có thể, hỗ trợ chỉnh kế hoạch trước hoặc sau khi bắt đầu, sửa số xác nhận từng hiệp và xem chi tiết tiến độ.
+- Hộp thư Expo mở được phân hệ tương ứng từ chi tiết thông báo. Lượt này chỉ rà mã và cú pháp theo yêu cầu, chưa chạy ứng dụng, migration, bộ kiểm thử hay kiểm tra trên thiết bị.
+
+## Cập nhật 2026-12-12 · Giao diện Android NutriMate
+
+- Áp dụng giao diện sáng cho cả Core và Full. Đồng bộ nhận diện NutriMate, thẻ, nút, trường nhập, hộp thoại và bộ chọn ngày với web mobile. Khung chính có năm tab ở đáy, Tài khoản và Thông báo ở thanh trên. Nút Quay lại từ màn chi tiết đưa về mục liên quan.
+- Tổ chức lại Hôm nay, tài khoản, Dinh dưỡng, thực đơn, mua sắm và Tiến độ theo nhóm thao tác. Đồng bộ giao diện Vận động, thực đơn dạng lịch, camera, đồng hồ và Health Connect. Thay đổi ở Android, dùng các hợp đồng API và schema hiện hành.
+- Xác minh Core và Full Debug bằng `gradlew.bat :app:assembleCoreDebug :app:assembleFullDebug :app:testCoreDebugUnitTest :app:testFullDebugUnitTest`. Mỗi variant có 46 unit test đạt. Kiểm tra UI trên emulator API 37 bằng dữ liệu kiểm thử và ADB reverse, gồm đăng nhập, chuyển tab, ghi nước, mở danh sách mua sắm, hồ sơ, thông báo và quay lại từ màn con. Khi thiết bị bật giao diện tối ở chiều rộng 320 dp và cỡ chữ 1,3×, giao diện app vẫn sáng và có đủ năm mục điều hướng.
+- Chạy `pnpm dev:product` dừng do thiếu `backend/.env` cho MySQL. Chưa nghiệm thu giao dịch với hệ thống thật, dữ liệu chéo Android/web hoặc camera, push và Health Connect trên thiết bị thật. Luồng đặt lại mật khẩu Android hiện nhận mã nhập tay. Web còn có luồng mở liên kết đặt lại. Việc bổ sung deep link Android để đối chiếu hành vi được để lại như hạng mục riêng.
+
+## Cập nhật 2026-12-12 · Phạm vi phụ trách
+
+Người dùng xác nhận phụ trách toàn bộ NutriMate (A–D) và phần tích hợp. Đã cập nhật hai tệp hướng dẫn agent, [ghi nhớ dự án](MEMORY.md), ngữ cảnh và nhật ký quyết định. Các trạng thái triển khai và kiểm chứng phía dưới thuộc các mốc đã ghi.
+
 ## Trạng thái bàn giao
 
 | Mốc | Trạng thái hiện tại |

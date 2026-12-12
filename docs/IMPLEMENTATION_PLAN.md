@@ -1,10 +1,12 @@
-# Kế hoạch triển khai đề xuất
+# Kế hoạch triển khai đề xuất cho phân hệ C
+
+Kế hoạch dưới đây ghi lại các mốc của C1–C3. Phạm vi phụ trách toàn bộ NutriMate từ 12/12/2026 được ghi trong [ghi nhớ dự án](MEMORY.md).
 
 ## Cập nhật 2026-12-01
 
 Người dùng quyết định thay gợi ý rule-based của C2 bằng gợi ý kết hợp AI cục bộ và thuật toán (DECISIONS.md 2026-12-01, SPEC mục 24.3). Đã triển khai trên nhánh `feat/c2-menu-ai`; còn thiếu test SQL/HTTP tự động cho preview có AI.
 
-## Chỉ đạo hiện hành ngày 2026-11-30
+## Chỉ đạo ngày 2026-11-30
 
 Sau lượt triển khai M4–M6 bỏ test, người dùng yêu cầu tái hiện runtime và sửa bug/xung đột. Chạy kiểm tra liên quan trên môi trường riêng và lưu bằng chứng trước/sau. Đã xác nhận bổ sung transaction cho FoodReader.get để sửa ranh giới công bố C1; giữ shape hiện có của readPlan và làm rõ tài liệu cho D. Tích hợp thật A/B/D vẫn cần adapter/migration/phiên nguồn. Hướng dẫn composition, FK và vận hành nằm trong `INTEGRATION_HANDOFF.md`; trạng thái thực tế ở `PROGRESS.md`.
 

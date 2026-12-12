@@ -1,22 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/nutrimate_page"
     android:orientation="vertical">
 
-    <HorizontalScrollView
-        android:id="@+id/navigationBar"
+    <LinearLayout
+        android:id="@+id/header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:scrollbars="none">
+        android:background="@color/white"
+        android:gravity="center_vertical"
+        android:visibility="gone"
+        android:minHeight="60dp"
+        android:paddingHorizontal="16dp">
 
-        <LinearLayout
-            android:id="@+id/navigation"
-            android:layout_width="wrap_content"
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/back"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/product_back"
+            android:scaleType="centerInside"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/brandMark"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:importantForAccessibility="no"
+            android:padding="7dp" />
+
+        <TextView
+            android:id="@+id/brand"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
+            android:layout_weight="1"
+            android:text="@string/app_name"
+            android:textColor="@color/nutrimate_primary"
+            android:textSize="21sp"
+            android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/notifications"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/product_notifications"
+            android:scaleType="centerInside" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/account"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/product_account"
+            android:scaleType="centerInside" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/headerDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/nutrimate_edge"
+        android:visibility="gone" />
 
     <ProgressBar
         android:id="@+id/progress"
@@ -32,19 +82,41 @@
         android:layout_height="wrap_content"
         android:accessibilityLiveRegion="polite"
         android:paddingHorizontal="20dp"
+        android:paddingVertical="10dp"
         android:visibility="gone" />
 
     <ScrollView
+        android:id="@+id/body"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:clipToPadding="false">
 
         <LinearLayout
             android:id="@+id/content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp" />
+            android:paddingHorizontal="18dp"
+            android:paddingTop="20dp"
+            android:paddingBottom="24dp" />
     </ScrollView>
+
+    <View
+        android:id="@+id/navigationDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/nutrimate_edge"
+        android:visibility="gone" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/navigation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/white"
+        android:visibility="gone"
+        app:itemHorizontalTranslationEnabled="false"
+        app:itemIconSize="22dp"
+        app:labelVisibilityMode="labeled" />
 </LinearLayout>

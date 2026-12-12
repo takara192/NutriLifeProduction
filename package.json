@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev:product": "node scripts/dev-product.mjs",
+    "dev:fastapi": "node scripts/dev-fastapi.mjs",
     "dev": "pnpm dev:product",
     "build": "pnpm -r run build",
     "build:apps": "pnpm --filter @nutrimate/web build:nutrition && pnpm --filter @nutrimate/web build:workout && pnpm --filter @nutrimate/web build:account",

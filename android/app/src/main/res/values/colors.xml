@@ -4,4 +4,9 @@
     <color name="white">#FFFFFFFF</color>
     <color name="nutrimate_primary">#245C44</color>
     <color name="nutrimate_page">#F6F8F4</color>
+    <color name="nutrimate_ink">#192B22</color>
+    <color name="nutrimate_muted">#52665A</color>
+    <color name="nutrimate_edge">#DBE5DC</color>
+    <color name="nutrimate_selected">#E7F1E8</color>
+    <color name="nutrimate_error">#A12726</color>
 </resources>

@@ -9,6 +9,7 @@ coverage/
 **/.env.*
 !**/.env.example
 !**/.env.test.example
+!**/.env.sqlserver.example
 backend/**/data/
 /back_end/data/
 **/.venv/

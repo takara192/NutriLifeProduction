@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { formatNumber, productRequest } from "./product-api";
 
-type Draft = { id: string; title: string; date: string; mealType: string; portions: string; energyPerPortion: string | null; ingredients: string[]; confirmed: boolean };
+type Draft = { id: string; title: string; date: string; mealType: string; portions: string; energyPerPortion: string | null; ingredients: string[]; confirmed: boolean; deleted?: boolean };
 
 export function PlanMeal() {
   const { id } = useParams();
@@ -20,7 +20,7 @@ export function PlanMeal() {
 
   return <><div className="nm-title"><div><h1>Ghi bữa từ thực đơn</h1><p>{draft ? `${draft.mealType} · ${draft.date}` : "Kiểm tra khẩu phần trước khi ghi nhật ký."}</p></div></div>
     {error && <p role="alert" className="nm-feedback nm-feedback-error">{error}</p>}
-    {draft ? <form className="nm-card nm-form nm-sign-in" onSubmit={async (event) => {
+    {draft?.deleted ? <p role="status">Bữa đã bị xóa. Hãy mở thực đơn và tạo bản nháp mới.</p> : draft ? <form className="nm-card nm-form nm-sign-in" onSubmit={async (event) => {
       event.preventDefault(); setBusy(true); setError("");
       try {
         await productRequest(`/api/v1/nutrition-plan-drafts/${encodeURIComponent(draft.id)}/confirm`, { method: "POST", body: JSON.stringify({ portions }) });

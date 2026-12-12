@@ -137,15 +137,25 @@ internal fun ProductActivity.renderTraining(state: ProductUiState) {
 internal fun ProductActivity.renderProgress(state: ProductUiState) {
     val data = state.data
     pickDay(state.screen, weekly = true)
-    label("${data.field("workoutCount", "0")} buổi · ${data.field("recordedDurationSeconds", "0")} giây vận động")
-    for (day in data.objects("days")) label("${day.field("date")} · ${day.field("workoutCount")} buổi")
-    action("Tra lịch sử một bài") {
+    val movement = card(fill = WorkoutUi.selected)
+    title("Vận động trong tuần", movement)
+    title("${data.field("workoutCount", "0")} buổi", movement)
+    val seconds = data.optLong("recordedDurationSeconds")
+    label(if (seconds >= 60) "${seconds / 60} phút ${seconds % 60} giây vận động" else "$seconds giây vận động", movement)
+    for (day in data.objects("days")) label("${day.field("date")} · ${day.field("workoutCount")} buổi", movement)
+    action("Tra lịch sử một bài", movement) {
         val exercises = data.objects("exercises")
         choose("Bài tập", exercises.map { it.field("name") }) { option ->
             model.show(state.screen.copy(page = ProductPage.EXERCISE, item = exercises[option].getString("id")))
         }
     }
-    action("Hỏi trợ lý tiến độ") {
+    action("Nhật ký và báo cáo theo nguồn", movement) { openJournal() }
+    val nutrition = card()
+    title("Dinh dưỡng trong tuần", nutrition)
+    for (day in data.objects("nutrition")) label("${day.field("date")} · ${day.field("meals")} bữa · ${day.field("calories", "—")} kcal", nutrition)
+    val assistant = card()
+    title("Trợ lý tiến độ", assistant)
+    action("Đặt câu hỏi", assistant) {
         form("Trợ lý tiến độ", "Hỏi") { layout ->
             val question = input(layout, "Ví dụ: Tuần này tôi tập bao nhiêu buổi?")
             ({ model.send("/api/workout/progress/questions", "POST", fields("question" to question.value(),
@@ -153,14 +163,11 @@ internal fun ProductActivity.renderProgress(state: ProductUiState) {
         }
     }
     state.result?.optJSONObject("data")?.let { answer ->
-        label(answer.field("answer", answer.field("message", answer.field("text"))))
-        for (evidence in answer.objects("evidence")) action(evidence.field("title", evidence.field("startedAt", "Xem buổi tập"))) {
+        label(answer.field("answer", answer.field("message", answer.field("text"))), assistant)
+        for (evidence in answer.objects("evidence")) action(evidence.field("title", evidence.field("startedAt", "Xem buổi tập")), assistant) {
             openJournal(workoutId = evidence.getString("id"))
         }
     }
-    action("Nhật ký và báo cáo theo nguồn") { openJournal() }
-    title("Dinh dưỡng trong tuần")
-    for (day in data.objects("nutrition")) label("${day.field("date")} · ${day.field("meals")} bữa · ${day.field("calories", "—")} kcal")
 }
 
 internal fun ProductActivity.renderExerciseHistory(state: ProductUiState) {

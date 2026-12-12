@@ -1,5 +1,8 @@
 <resources>
-    <string name="app_name">BaseAndroid</string>
+    <string name="product_back">Quay lại</string>
+    <string name="product_notifications">Thông báo</string>
+    <string name="product_account">Tài khoản</string>
+    <string name="app_name">NutriMate</string>
 
     <string name="sample_empty">No items yet</string>
     <string name="action_retry">Retry</string>

@@ -9,11 +9,16 @@ type Report = {
   workoutCount: number; recordedDurationSeconds: number; recordedDayCount: number;
   days: { date: string; workoutCount: number; recordedDurationSeconds: number }[];
 };
-type Answer = { message: string; evidence: { id: string; title: string; startedAt: string }[]; truncated: boolean };
+type Answer = { message: string; evidence: History[]; truncated: boolean };
 type Day = { date: string; mealCount: number; calories: number | null; plannedCalories: string | null; targetCalories: string | null };
 type Exercise = { id: string; name: string };
-type History = { id: string; title: string; startedAt: string };
+type History = { id: string; title: string; startedAt: string; kind?: "GUIDED" | "LEGACY" };
 type ExerciseHistory = { workouts: History[]; truncated: boolean; totals: { confirmedReps: number; confirmedSets: number; recordedSeconds: number; cameraSets: number; needsAdjustmentReps: number; unassessedReps: number; qualifiedHoldMs: number; unobservedHoldMs: number } };
+
+function workoutLink(item: History) {
+  const id = encodeURIComponent(item.id);
+  return item.kind === "GUIDED" ? `/workout?view=journal&entry=${id}` : `/workout#/workouts/${id}`;
+}
 
 export function ProgressPage() {
   const [week, setWeek] = useState(() => weekOf(dateInVietnam()));
@@ -37,7 +42,12 @@ export function ProgressPage() {
     void load<{ data: Report }>(`/api/workout/reports/workouts/weekly?weekStart=${week}`).then(({ data }) => setReport(data)).catch(() => {
       if (!signal.aborted) setLoadError("Chưa tải được báo cáo vận động.");
     });
-    void load<{ data: Exercise[] }>("/api/workout/exercise-types").then(({ data }) => setExercises(data)).catch(() => {});
+    void load<{ data: Exercise[] }>("/api/workout/progress/exercises")
+      .catch(error => {
+        if (error.status !== 404) throw error;
+        return load<{ data: Exercise[] }>("/api/workout/exercise-types");
+      })
+      .then(({ data }) => { if (!signal.aborted) setExercises(data); }).catch(() => {});
     void Promise.allSettled(Array.from({ length: 7 }, (_, index) => {
       const date = shiftDate(week, index);
       return load<{ data: { meals: unknown[]; summary: { calories: number } } }>(`/api/diary?date=${date}`).then(({ data }) => ({ date, mealCount: data.meals.length, calories: data.summary.calories }));
@@ -91,7 +101,7 @@ export function ProgressPage() {
         {history && (history.workouts.length ? <>
           <p className="nm-subtle">{history.workouts.length} buổi · {history.totals.confirmedSets} hiệp · {history.totals.confirmedReps} lần xác nhận · {formatNumber(history.totals.recordedSeconds / 60, 1)} phút đã ghi</p>
           {history.totals.cameraSets > 0 && <p className="nm-subtle">{history.totals.cameraSets} hiệp camera. {history.totals.needsAdjustmentReps} lần cần chỉnh, {history.totals.unassessedReps} lần thiếu quan sát.{history.totals.qualifiedHoldMs > 0 && ` Thời gian giữ đủ tiêu chí: ${formatNumber(history.totals.qualifiedHoldMs / 1000, 1)} giây.`}</p>}
-          <ul className="nm-evidence">{history.workouts.map((item) => <li key={item.id}><Link to={`/workout#/workouts/${encodeURIComponent(item.id)}`}>{item.title || "Buổi tập đã lưu"} <Icon name="arrow-up-right" /></Link></li>)}</ul>
+          <ul className="nm-evidence">{history.workouts.map((item) => <li key={item.id}><Link to={workoutLink(item)}>{item.title || "Buổi tập đã lưu"} <Icon name="arrow-up-right" /></Link></li>)}</ul>
           {history.truncated && <Link to="/workout">Chỉ tổng hợp 25 buổi mới nhất. Mở nhật ký để xem thêm.</Link>}
         </> : <p className="nm-subtle">Chưa có buổi nào ghi bài này trong tuần.</p>)}
       </section>
@@ -106,7 +116,7 @@ export function ProgressPage() {
       <div className="nm-quick-questions">{["Tôi đã tập bao nhiêu buổi?", "Tôi đã tập bao lâu?", "Lần tập gần nhất là khi nào?"].map((text) => <button type="button" key={text} disabled={asking} onClick={() => { setQuestion(text); void ask(text); }}>{text}</button>)}</div>
       <form className="nm-question-form" onSubmit={(event) => { event.preventDefault(); if (question.trim()) void ask(question.trim()); }}><input aria-label="Câu hỏi về tiến độ" maxLength={250} placeholder="Nhập câu hỏi của bạn" value={question} onChange={(event) => setQuestion(event.target.value)} /><button className="nm-button nm-button-primary" disabled={asking || !question.trim()}>{asking ? "Đang tra cứu…" : "Gửi câu hỏi"}</button></form>
       {askError && <p role="alert" className="nm-feedback-error">{askError}</p>}
-      {answer && <div className="nm-answer" role="status"><strong>{answer.message}</strong>{answer.evidence.length > 0 && <ul className="nm-evidence">{answer.evidence.map((item) => <li key={item.id}><Link to={`/workout#/workouts/${encodeURIComponent(item.id)}`}>{item.title || "Buổi tập đã lưu"} <Icon name="arrow-up-right" /></Link></li>)}</ul>}{answer.truncated && <Link to="/workout#/progress">Xem các buổi còn lại trong báo cáo</Link>}</div>}
+      {answer && <div className="nm-answer" role="status"><strong>{answer.message}</strong>{answer.evidence.length > 0 && <ul className="nm-evidence">{answer.evidence.map((item) => <li key={item.id}><Link to={workoutLink(item)}>{item.title || "Buổi tập đã lưu"} <Icon name="arrow-up-right" /></Link></li>)}</ul>}{answer.truncated && <Link to="/workout?view=journal">Mở nhật ký tập luyện</Link>}</div>}
     </section>
   </div>;
 }

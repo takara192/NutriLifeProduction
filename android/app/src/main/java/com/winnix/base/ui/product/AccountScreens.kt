@@ -19,20 +19,24 @@ internal fun ProductActivity.renderLogin() {
     val pending = model.state.value
     if (pending.verificationChallenge != null) {
         title("Xác thực Gmail")
-        label(pending.verificationEmail.orEmpty())
-        label("Nhập mã 6 chữ số từ Gmail. Mã có hiệu lực 10 phút; kiểm tra cả thư rác.")
-        val code = input(content, "Mã xác thực", type = InputType.TYPE_CLASS_NUMBER)
-        action("Xác thực Gmail") { model.verifyGmail(code.text.toString()) }
-        action("Gửi lại mã (cách nhau ít nhất 60 giây)") { model.resendGmailCode() }
+        val verification = card()
+        label(pending.verificationEmail.orEmpty(), verification)
+        label("Nhập mã 6 chữ số từ Gmail. Mã có hiệu lực 10 phút; kiểm tra cả thư rác.", verification)
+        val code = input(verification, "Mã xác thực", type = InputType.TYPE_CLASS_NUMBER)
+        primary("Xác thực Gmail", verification) { model.verifyGmail(code.text.toString()) }
+        action("Gửi lại mã (cách nhau ít nhất 60 giây)", verification) { model.resendGmailCode() }
         action("Quay về đăng nhập") { model.cancelGmailVerification() }
         return
     }
-    title("NutriMate")
-    val email = input(content, "Email", type = emailInput)
-    val password = input(content, "Mật khẩu", type = passwordInput)
-    action("Đăng nhập") { model.signIn(email.text.toString().trim(), password.text.toString()) }
-    action("Đăng nhập bằng Google") { model.startGoogle() }
-    action("Tạo tài khoản") {
+    WorkoutUi.heading(content, "NutriMate", 36f).setTextColor(WorkoutUi.green)
+    label("Dinh dưỡng và vận động hằng ngày")
+    val signIn = card()
+    title("Đăng nhập", signIn)
+    val email = input(signIn, "Email", type = emailInput)
+    val password = input(signIn, "Mật khẩu", type = passwordInput)
+    primary("Đăng nhập", signIn) { model.signIn(email.text.toString().trim(), password.text.toString()) }
+    action("Đăng nhập bằng Google", signIn) { model.startGoogle() }
+    action("Tạo tài khoản", signIn) {
         form("Tạo tài khoản", "Đăng ký") { layout ->
             val address = input(layout, "Gmail (@gmail.com)", email.text.toString(), emailInput)
             val secret = input(layout, "Mật khẩu", type = passwordInput)
@@ -40,14 +44,16 @@ internal fun ProductActivity.renderLogin() {
             send
         }
     }
-    action("Nhận mã xác thực Gmail") { model.requestGmailCode(email.text.toString().trim(), password.text.toString()) }
-    action("Quên mật khẩu") {
+    val access = card()
+    title("Hỗ trợ đăng nhập", access)
+    action("Nhận mã xác thực Gmail", access) { model.requestGmailCode(email.text.toString().trim(), password.text.toString()) }
+    action("Quên mật khẩu", access) {
         form("Quên mật khẩu", "Gửi email") { layout ->
             val address = input(layout, "Email", email.text.toString(), emailInput)
             ({ model.send("/api/auth/password/reset/request", "POST", fields("email" to address.text.toString()), destination = null) })
         }
     }
-    action("Nhập mã đặt lại mật khẩu") {
+    action("Nhập mã đặt lại mật khẩu", access) {
         form("Đặt lại mật khẩu", "Lưu mật khẩu mới") { layout ->
             val code = input(layout, "Mã đặt lại")
             val secret = input(layout, "Mật khẩu mới", type = passwordInput)
@@ -55,15 +61,16 @@ internal fun ProductActivity.renderLogin() {
                 "new_password" to secret.text.toString()), destination = null) })
         }
     }
-    action("Khôi phục phiên") { model.restore() }
+    action("Khôi phục phiên", access) { model.restore() }
     action("Mở buổi tập đã tải trên máy") { openWorkoutRun() }
 }
 
 internal fun ProductActivity.renderAccount(state: ProductUiState) {
     val profile = state.data
-    label(state.email.orEmpty())
-    label(profile.field("name", "Hồ sơ chưa có tên"))
-    action("Chỉnh hồ sơ") {
+    val identity = card(fill = WorkoutUi.selected)
+    title(profile.field("name", "Hồ sơ chưa có tên"), identity)
+    label(state.email.orEmpty(), identity)
+    primary("Chỉnh hồ sơ", identity) {
         form("Hồ sơ", "Lưu") { layout ->
             val name = input(layout, "Họ tên", profile.field("name"))
             val birth = input(layout, "Ngày sinh (YYYY-MM-DD)", profile.field("birth_date"))
@@ -78,9 +85,10 @@ internal fun ProductActivity.renderAccount(state: ProductUiState) {
                 "dietary_preferences" to preferences.value().words(), "allergies" to allergies.value().words())) })
         }
     }
-    title("Mục tiêu dinh dưỡng")
-    profile.objects("goals").forEach { goal -> label("${goal.field("effective_date")} · ${goal.field("calories_target")} kcal") }
-    action("Đặt mục tiêu theo ngày") {
+    val goals = card()
+    title("Mục tiêu dinh dưỡng", goals)
+    profile.objects("goals").forEach { goal -> label("${goal.field("effective_date")} · ${goal.field("calories_target")} kcal", goals) }
+    primary("Đặt mục tiêu theo ngày", goals) {
         form("Mục tiêu dinh dưỡng", "Lưu") { layout ->
             val date = input(layout, "Ngày áp dụng", productToday().toString())
             val calories = input(layout, "Năng lượng (kcal)")
@@ -92,7 +100,7 @@ internal fun ProductActivity.renderAccount(state: ProductUiState) {
                 "carbs_g" to carbs.value().decimalOrNull(), "fat_g" to fat.value().decimalOrNull())) })
         }
     }
-    action("Gợi ý lịch theo mô tả") {
+    action("Gợi ý lịch theo mô tả", goals) {
         form("Gợi ý lịch", "Tạo bản nháp") { layout ->
             val description = input(layout, "Ví dụ: Tôi tập 3 buổi, rảnh thứ Hai, Tư và Sáu lúc 18:00")
             ({ model.send("/api/goals/ai/draft", "POST", fields("text" to description.value()), showResult = true) })
@@ -100,11 +108,11 @@ internal fun ProductActivity.renderAccount(state: ProductUiState) {
     }
     state.result?.let { suggestion ->
         val schedule = suggestion.optJSONObject("draft")
-        if (schedule == null) label(suggestion.field("question", suggestion.field("message")))
+        if (schedule == null) label(suggestion.field("question", suggestion.field("message")), goals)
         else {
-            label("${schedule.field("sessions_per_week")} buổi mỗi tuần")
-            label(schedule.optJSONArray("free_days").words() + " · " + schedule.optJSONArray("reminder_times").words())
-            action("Xác nhận mục tiêu và lịch") {
+            label("${schedule.field("sessions_per_week")} buổi mỗi tuần", goals)
+            label(schedule.optJSONArray("free_days").words() + " · " + schedule.optJSONArray("reminder_times").words(), goals)
+            action("Xác nhận mục tiêu và lịch", goals) {
                 form("Xác nhận lịch", "Lưu") { layout ->
                     val date = input(layout, "Ngày áp dụng", productToday().toString())
                     val calories = input(layout, "Mục tiêu năng lượng (kcal)")
@@ -114,10 +122,11 @@ internal fun ProductActivity.renderAccount(state: ProductUiState) {
             }
         }
     }
-    title("Lịch nhắc")
+    val reminders = card()
+    title("Lịch nhắc", reminders)
     profile.objects("reminders").forEach { reminder ->
         val path = "/api/reminders/${reminder.getString("id")}"
-        action("${reminder.field("type")} · ${reminder.field("cron_pattern")}") {
+        action("${reminder.field("type")} · ${reminder.field("cron_pattern")}", reminders) {
             choose("Quản lý lịch nhắc", listOf("Chỉnh lịch", "Bật hoặc tắt", "Xóa")) { option ->
                 when (option) {
                     0 -> reminderForm(reminder)
@@ -127,12 +136,14 @@ internal fun ProductActivity.renderAccount(state: ProductUiState) {
             }
         }
     }
-    action("Tạo lịch nhắc") { reminderForm(null) }
-    action("Hộp thư thông báo") { show(ProductPage.NOTIFICATIONS) }
-    action("Bật thông báo trên thiết bị") { enablePush() }
-    action("Tắt thông báo trên thiết bị") { model.setPush(false) }
-    action("Thiết bị đăng nhập") { show(ProductPage.SESSIONS) }
-    action("Đổi mật khẩu") {
+    action("Tạo lịch nhắc", reminders) { reminderForm(null) }
+    action("Hộp thư thông báo", reminders) { show(ProductPage.NOTIFICATIONS) }
+    action("Bật thông báo trên thiết bị", reminders) { enablePush() }
+    action("Tắt thông báo trên thiết bị", reminders) { model.setPush(false) }
+    val security = card()
+    title("Bảo mật", security)
+    action("Thiết bị đăng nhập", security) { show(ProductPage.SESSIONS) }
+    action("Đổi mật khẩu", security) {
         form("Đổi mật khẩu", "Lưu") { layout ->
             val current = input(layout, "Mật khẩu hiện tại", type = passwordInput)
             val next = input(layout, "Mật khẩu mới", type = passwordInput)
@@ -140,7 +151,7 @@ internal fun ProductActivity.renderAccount(state: ProductUiState) {
                 "new_password" to next.text.toString())) })
         }
     }
-    action("Đăng xuất") { confirm("Đăng xuất khỏi thiết bị này?") { model.signOut() } }
+    action("Đăng xuất", security) { confirm("Đăng xuất khỏi thiết bị này?") { model.signOut() } }
 }
 
 private fun ProductActivity.reminderForm(existing: JSONObject?) {
